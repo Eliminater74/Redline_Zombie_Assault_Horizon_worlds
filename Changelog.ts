@@ -11,20 +11,20 @@ class Changelog extends hz.Component<typeof Changelog> {
     const textGizmo = this.entity.as(hz.TextGizmo);
     if (textGizmo) {
         textGizmo.text.set(
-            "=== UPDATE v26.1.4 (May 7) ===\n" +
+            "=== UPDATE v26.1.5 (Dec 12) ===\n" +
             "STABILITY & BUG FIXES\n\n" +
-            "• Zombie bodies now vanish on kill\n" +
-            "  - Fixed bodies staying on ground\n" +
-            "    and blocking wave completion\n" +
-            "• Fixed ghost zombie counts\n" +
-            "  - Waves now always end cleanly\n" +
-            "  - No more phantom zombies in\n" +
-            "    the active count\n" +
-            "• Freeze recovery: if a player\n" +
-            "  gets stuck/frozen the server\n" +
-            "  auto-teleports them back in\n" +
-            "• New zombie: Samurai joining\n" +
-            "  the horde soon\n\n" +
+            "• Wave reset no longer corrupts\n" +
+            "  the next wave's zombie count\n" +
+            "• Stuck deaths spawn one\n" +
+            "  replacement, not two\n" +
+            "• Low-health red tint only at\n" +
+            "  30% HP, not full health\n" +
+            "• Headshot popup matches real\n" +
+            "  damage (up to 7x)\n" +
+            "• Guns and knives retry equip\n" +
+            "  if Force Hold fails on spawn\n" +
+            "• Survival XP only if you are\n" +
+            "  still alive at wave clear\n\n" +
             "HOLD THE LINE. BREAK YOUR RECORD."
         );
     }

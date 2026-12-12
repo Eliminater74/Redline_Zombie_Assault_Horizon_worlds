@@ -7,13 +7,22 @@
 [![Repo Size](https://img.shields.io/github/repo-size/Eliminater74/Redline_Zombie_Assault_Horizon_worlds?style=flat&color=orange)](https://github.com/Eliminater74/Redline_Zombie_Assault_Horizon_worlds)
 [![TypeScript](https://img.shields.io/badge/TypeScript-4.7.4-3178C6?style=flat&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Platform](https://img.shields.io/badge/Platform-Meta%20Horizon%20Worlds-blueviolet?style=flat&logo=meta)](https://www.meta.com/horizon-worlds/)
-[![Version](https://img.shields.io/badge/Version-v26.1.4-red?style=flat)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-v26.1.5-red?style=flat)](CHANGELOG.md)
 
 A wave-based zombie survival game built in [Meta Horizon Worlds](https://www.meta.com/horizon-worlds/). Fight through endless waves of increasingly aggressive zombies, earn XP, level up, and compete on five separate leaderboards.
 
-**Current Version:** v26.1.4
+**Current Version:** v26.1.5
 
 ---
+
+## What's New — v26.1.5
+
+- **Wave reset is safe mid-spawn** — a spawn still in flight can no longer corrupt the next wave's zombie count
+- **Stuck deaths spawn one replacement** — a death with no killer no longer adds two extra zombies
+- **Low-health tint fixed** — the red overlay only appears at 30% HP
+- **Headshot callout matches damage** — the popup now goes up to 7x, same as the actual shot
+- **Weapon equip retries** — guns and knives retry Force Hold if it fails on spawn
+- **Survival XP** — the survival bonus is only paid if you are still alive when the wave clears
 
 ## What's New — v26.1.4
 

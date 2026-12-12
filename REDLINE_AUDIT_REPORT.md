@@ -1,5 +1,53 @@
 # Redline Audit Report
 
+## December 12, 2026 follow-up (v26.1.5)
+
+The May audit still holds. This pass re-read the wave, spawn, combat, weapon, HUD, voice, and XP paths and fixed the bugs that were still live. Nothing here was verified inside a running Horizon session. Publish a private test world before treating it as done.
+
+### Fixed in this pass
+- Spawn callbacks from a reset or the previous wave can no longer spend the next wave's zombie budget. See `SpawnManager.ts`.
+- A no-killer death queues one replacement, not two. Samurai-only worlds can start a wave. See `WaveManager.ts`.
+- The low-health vignette is no longer stuck on at full HP. The headshot label matches `Zombie.hitZombie`. The counter says "Preparing Wave..." while bundles download.
+- Gun and knife equip retries Force Hold and no longer throws when `.as()` returns null.
+- The voice-chat join retry is cancelled if the player leaves.
+- Survival XP requires the player to still be alive. Wave-clear XP is unchanged.
+
+### Scripts that may need a manual reattach
+No script was renamed. If the Desktop Editor shows "Cannot instantiate missing TS component" after this update, reattach the existing script from the script library. Do not recreate it under a new name.
+
+### Horizon checks that are already in good shape
+- `Vec3.lengthSquared()` is not used. Distance checks use a manual dot product.
+- Combat does not call `entity.getComponents()`. Zombies, weapons, and players are tracked by id.
+- `PropTypes.Number` / `String` / `Boolean` are the Horizon prop API. Those are not the UI primitive bug.
+- Major timers are stored and cleared in `cleanup()` or `dispose()`.
+
+### Still open — do not treat as fixed
+- Ammo pickups create a `SpawnController` per drop and never dispose it. Disposing it may delete the pickup, so this needs a live test before changing it. Long sessions can accumulate controllers.
+- HUD flash, combo, headshot, and join timers are short and are not all cancelled in `dispose()`.
+- Headshots are "hit more than 1.6m above the zombie root." Slopes and the samurai height offset can mis-label them.
+- `Knife.ts` damages whatever enters its trigger. There is no zombie-only check.
+- Late joiners are not added to `LevelManager.playersInGame`, so they do not earn wave-clear XP for a wave they joined mid-way.
+- Samurai will not appear until the prefab is assigned on the WaveManager entity in the editor.
+- This pass cannot prove published-world behavior. Test solo, 2 players, a late joiner, an invite from another world, respawn, weapon grab, a high wave, and a reset during spawn.
+
+### Worth adding next, in this order
+1. **Boss every 5th wave.** One named high-HP zombie. The lich slot is the natural prefab. Tell players "WAVE 5 — THE BUTCHER" before the spawn.
+2. **Kill streak callout and a saved best streak.** Combo already exists. Persist the best one next to kills.
+3. **Wave-clear sting and a louder music layer under 5 zombies.** The wave-start sound already exists. The clear is silent.
+4. **Accuracy.** Count shots fired in `Gun.fire` and hits in `hitZombie`. Show it on the stats panel.
+5. **On-death ammo chance scales with wave.** It is a flat 41.6% in `WaveManager`.
+6. **Admin "skip to wave N".** Skip currently only advances one wave.
+7. **Noesis HUD.** Do not rewrite all five HUD files at once. Prove one panel (the wave counter) binds per player, then migrate.
+
+### Health score after this pass
+- Stability: `23/25`
+- Correctness: `23/25`
+- Performance: `22/25`
+- Code Quality: `22/25`
+- Overall: `90/100`
+
+The missing points are unpublished multiplayer proof and the ammo-controller lifetime.
+
 ## Scope
 - Recursive file inventory completed for the project root, local docs, config, and gameplay scripts.
 - Deep behavior audit completed for the core gameplay systems: `WaveManager.ts`, `SpawnManager.ts`, `Zombie.ts`, `ZombieNav.ts`, `ZombieUpdateManager.ts`, `Gun.ts`, `WeaponManager.ts`, `PlayerManager.ts`, `HUD.ts`, `HUD_ProximitySensor.ts`, `LevelManager.ts`, `LeaderboardManager.ts`, `AmmoBox.ts`, and supporting event/config files.
@@ -130,7 +178,7 @@
 
 ## Remaining Risks
 - `HUD.ts` and its subcomponents use `dispose()` rather than `cleanup()`. This is likely correct for `ui.UIComponent`, but it should be validated in-world because lifecycle semantics differ from `hz.Component`.
-- `LevelManager.ts` still awards wave-survival XP to all tracked in-game players, not strictly confirmed alive players; that is a design-choice risk, not a crash bug.
+- `LevelManager.ts` survival XP now requires `alivePlayerIds`. Wave-clear XP is still paid to everyone who was in the match. That was fixed in v26.1.5.
 - `PlayerManager.ts` still relies on event-carried `hz.Player` objects for some non-health flows like quit/kill commands. Health is hardened, but broader player-reference normalization could still be improved.
 - `tsc --noEmit` could not be completed in the sandbox because Node resolves the original real workspace path under `c:\Users\elimi\AppData\...` and hits an `EPERM` lstat restriction before compilation starts.
 - Several non-core scripts were pattern-audited rather than behavior-simulated in-world. They appear structurally safe, but multiplayer gameplay validation is still needed for admin/NPC/portal edge cases.

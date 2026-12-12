@@ -2,6 +2,23 @@
 
 ---
 
+## [26.1.5] — 2026-12-12
+
+### Stability & Bug Fixes
+
+- **SpawnManager.ts** — In-flight spawn timers and `spawn()` promises are cancelled and generation-stamped on wave start, reset, and skip. A callback from the previous wave can no longer decrement the next wave's remaining count or spawn on a disposed controller. A spawn that resolves with no root entity is refunded and logged with the wave number.
+- **SpawnManager.ts** / **WaveManager.ts** — A zombie death with no killer now queues exactly one replacement. The old path refunded once in WaveManager and again when the controller lookup missed, so one stuck death added two zombies. Player kills still do not spawn a replacement. `newWave()` now accepts a world that only has the samurai prefab assigned.
+- **HUD.ts** — The low-health vignette used `health <= 30` while max health is 20, so the red tint never turned off. It now turns on at 6 HP (30%). The headshot callout uses the same bands as `Zombie.hitZombie` (2x through 7x). The counter says "Preparing Wave..." while bundles are downloading and no zombie is alive yet.
+- **Gun.ts** / **Knife.ts** — Force Hold / `attachToPlayer` is retried up to five times, 300ms apart, and null `.as()` casts no longer throw. Retries stop once the player grabs the gun or lets go of the knife.
+- **VoiceManager.ts** — The 2-second voice retry is tracked and cancelled in `cleanup()`, and both the retry and the 10-second sweep skip invalid player references.
+- **LevelManager.ts** — The survival XP bonus is paid only to players still in the alive set. The wave-clear bonus is unchanged.
+
+### Still needs a live test
+
+Desktop Editor, VR preview, and a published private session. Especially wave reset during a spawn, a solo published join (Force Hold), and a 2-player late join.
+
+---
+
 ## [26.1.4] — 2026-05-07
 
 ### Stability & Bug Fixes
