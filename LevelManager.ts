@@ -1,6 +1,7 @@
 import * as hz from 'horizon/core';
 import { Events } from 'Events';
 import { GameConfig } from 'GameConfig';
+import { alivePlayerIds } from 'GameState';
 import { PersistenceManager } from 'PersistenceManager';
 
 /**
@@ -187,12 +188,14 @@ class LevelManager extends hz.Component<typeof LevelManager> {
     for (const player of allPlayers) {
       // Only award if player was in the game
       if (this.playersInGame.has(player.id)) {
-        // Wave completion bonus (everyone in game gets this)
+        // Wave completion bonus (everyone who was in the match gets this)
         this.awardXP(player, waveXP, `Wave ${data.wave}`);
 
-        // Survival bonus (TODO: Could check if player is still alive)
-        // For now, award to all in-game players
-        this.awardXP(player, survivalXP, "Survival");
+        // Survival bonus only for players still alive when the wave clears.
+        // Dead players respawn on the next wave and should not get this.
+        if (alivePlayerIds.has(player.id)) {
+          this.awardXP(player, survivalXP, "Survival");
+        }
       }
     }
   }
