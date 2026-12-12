@@ -111,16 +111,6 @@ export class SpawnManager {
     this.startWatchdog(); 
   }
 
-  /**
-   * Called when a zombie dies by accident (stuck/suicide).
-   * Adds +1 to the spawn pool so it gets replaced.
-   */
-  public refundZombie(): void {
-      this.zombiesRemainingToSpawn++;
-      // We don't call spawnNextBatch immediately here; 
-      // handleZombieDeath will call checkAndRecycle -> spawnNextBatch
-  }
-
   public clearControllers(): void {
       // Advance generation so any in-flight death timers discard themselves.
       this.waveGeneration++;
@@ -513,7 +503,7 @@ export class SpawnManager {
       }
   }
 
-  public handleZombieDeath(zombie: hz.Entity): void {
+  public handleZombieDeath(zombie: hz.Entity, replace: boolean = false): void {
       let sc = this.zombieToController.get(zombie.id);
       if (!sc) {
           sc = this.controllers.find(c => {
@@ -525,6 +515,13 @@ export class SpawnManager {
       if (sc) {
         const controller = sc;
         this.zombieToController.delete(zombie.id);
+        // One replacement for a no-killer death (stuck, despawn, failsafe).
+        // Killer deaths must not add another zombie. The caller used to refund
+        // here AND the orphan branch below refunded again, so one stray death
+        // queued two extras and the wave count never matched.
+        if (replace && !this.isClearing) {
+          this.zombiesRemainingToSpawn++;
+        }
         this.dyingZombies.add(zombie);
         // BUG FIX: Track by ID — entity wrappers from rootEntities.get() vs event data are
         // different JS objects, so Set.has() by reference returns false. ID comparison is reliable.
@@ -558,15 +555,13 @@ export class SpawnManager {
                 this.checkAndRecycle(controller, zombie, gen);
             }, 500);
         }, ZOMBIE_REMOVAL_DELAY * 1000);
-      } else {
-        // BUG FIX: Guard against spurious refunds during forceKillAll() — isClearing is set
-        // during reset, so any zombie deaths that arrive (via broadcast) while clearing should
-        // be silently dropped rather than inflating zombiesRemainingToSpawn.
-        if (!this.isClearing) {
-            console.warn("[SpawnManager] Zombie death received with no controller match; issuing replacement.");
-            this.zombiesRemainingToSpawn++;
-            this.rebalanceAfterForcedRecycle();
-        }
+      } else if (replace && !this.isClearing) {
+        // No controller for this death. Issue one replacement only when the caller
+        // asked for it (no killer during a live wave). A normal kill with a missed
+        // lookup must not add another zombie, and deaths during forceKillAll are dropped.
+        console.warn("[SpawnManager] Zombie death received with no controller match; issuing one replacement.");
+        this.zombiesRemainingToSpawn++;
+        this.rebalanceAfterForcedRecycle();
       }
   }
 

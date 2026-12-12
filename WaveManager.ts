@@ -262,7 +262,8 @@ class WaveManager extends hz.Component<typeof WaveManager> {
       this.props.femaleZombie ||
       this.props.skeletonZombie ||
       this.props.lichZombie ||
-      this.props.henchmanZombie
+      this.props.henchmanZombie ||
+      this.props.samuraiZombie
     );
     if (!hasAnyZombieAsset) {
         console.error("[WaveManager] FATAL ERROR: No zombie assets assigned! Spawning cannot start.");
@@ -543,11 +544,9 @@ class WaveManager extends hz.Component<typeof WaveManager> {
     }
     const zombie = data.zombie;
 
-    // If a zombie dies without a player killer (stuck/despawn/failsafe),
-    // refund it back into the spawn pool so wave size remains consistent.
-    if (!data.killer && this.isSpawning && this.spawner) {
-      this.spawner.refundZombie();
-    }
+    // A death with no killer (stuck, despawn, failsafe) needs exactly one
+    // replacement. handleZombieDeath owns that increment. Calling refundZombie
+    // here as well double-counted when the controller lookup missed.
 
     // Chance to spawn ammo pickup
     // FIX: Unlimited drops during wave (Cleanup only happens at end of wave)
@@ -578,9 +577,10 @@ class WaveManager extends hz.Component<typeof WaveManager> {
         });
     }
     
-    // Hand off to Spawner
+    // Hand off to Spawner. replace=true only for no-killer deaths during a live wave.
     if (this.spawner) {
-        this.spawner.handleZombieDeath(zombie);
+        const replace = !data.killer && this.isSpawning;
+        this.spawner.handleZombieDeath(zombie, replace);
     }
   }
 
