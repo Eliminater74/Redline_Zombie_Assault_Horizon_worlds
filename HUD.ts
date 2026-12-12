@@ -508,7 +508,10 @@ export class HUD extends ui.UIComponent<typeof HUD> {
     this.waveTotal.set(waveSize);
     this.zombieDebugText.set(`A:${active} L:${loading} P:${pending} Q:${toSpawn}`);
     
-    if (isWaveStartSpawn) {
+    if (loading > 0 && active === 0) {
+      // Bundles are still downloading. "Spawning... 0 / N" looks like a hang.
+      this.zombieText.set('Preparing Wave...');
+    } else if (isWaveStartSpawn) {
       this.zombieText.set(`Spawning... 0 / ${totalLeft}`);
     } else {
       // Format: in-world alive / total left in this wave.
@@ -539,14 +542,15 @@ export class HUD extends ui.UIComponent<typeof HUD> {
   onPlayerHeadshot(player: hz.Player) {
     if (!player || !player.isValidReference.get()) return;
     
-    // Determine multiplier based on wave
+    // Keep this label in step with the damage multiplier in Zombie.hitZombie.
+    // The old HUD stopped at 4x from wave 8, while shots were already 5x-7x.
     const currentWave = this.currentWave;
     let mult = '2x';
-    if (currentWave >= 8) {
-      mult = '4x';
-    } else if (currentWave >= 4) {
-      mult = '3x';
-    }
+    if (currentWave >= 40) mult = '7x';
+    else if (currentWave >= 30) mult = '6x';
+    else if (currentWave >= 20) mult = '5x';
+    else if (currentWave >= 10) mult = '4x';
+    else if (currentWave >= 4) mult = '3x';
     
     // Show headshot indicator (Scoped to player)
     this.headshotMultiplier.set(mult, [player]);
