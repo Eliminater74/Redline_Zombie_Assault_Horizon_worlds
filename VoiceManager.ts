@@ -11,6 +11,7 @@ class VoiceManager extends hz.Component<typeof VoiceManager> {
   };
 
   private voiceInterval: number | null = null;
+  private joinRetryTimers: number[] = [];
 
   // HORIZON BUG WORKAROUND: Timer/Interval race conditions after destroy — cancel all timers in cleanup().
   cleanup(): void {
@@ -18,6 +19,8 @@ class VoiceManager extends hz.Component<typeof VoiceManager> {
       this.async.clearInterval(this.voiceInterval);
       this.voiceInterval = null;
     }
+    this.joinRetryTimers.forEach(timer => this.async.clearTimeout(timer));
+    this.joinRetryTimers = [];
   }
 
   start() {
@@ -31,8 +34,15 @@ class VoiceManager extends hz.Component<typeof VoiceManager> {
       hz.CodeBlockEvents.OnPlayerEnterWorld,
       (player) => {
           this.enforceVoice(player);
-          // RETRY: Try again after 2 seconds to ensure it sticks
-          this.async.setTimeout(() => this.enforceVoice(player), 2000);
+          // RETRY: Try again after 2 seconds to ensure it sticks.
+          // Store the handle so cleanup can cancel it, and skip players who already left.
+          const timer = this.async.setTimeout(() => {
+            const idx = this.joinRetryTimers.indexOf(timer);
+            if (idx > -1) this.joinRetryTimers.splice(idx, 1);
+            try { if (!player.isValidReference.get()) return; } catch { return; }
+            this.enforceVoice(player);
+          }, 2000);
+          this.joinRetryTimers.push(timer);
       }
     );
 
