@@ -48,6 +48,10 @@ export class SpawnManager {
   private waveGeneration = 0;
   // HORIZON BUG WORKAROUND: Timer/Interval race conditions after destroy — use number, not any.
   private spawnRetryTimer: number | null = null;
+  // Stagger and 90s spawn-timeout handles. Reset/skip must cancel these. A callback
+  // that outlives the wave will otherwise decrement the next wave's remaining count
+  // and call spawn() on a controller startWave already disposed.
+  private pendingSpawnTimers: number[] = [];
 
   constructor(world: hz.World, component: hz.Component<any>, async: any, props: any) {
     this.world = world;
@@ -60,6 +64,9 @@ export class SpawnManager {
    * Initializes the zombie pool for a new wave.
    */
   public startWave(totalZombies: number, health: number, speed: number, waveNum: number): void {
+     // Drop any spawn attempt still in flight from the previous wave before counters reset.
+     this.waveGeneration++;
+     this.clearPendingSpawnTimers();
      this.currentHealth = health;
      this.currentSpeed = speed;
      this.currentWave = waveNum;
@@ -119,6 +126,7 @@ export class SpawnManager {
       this.waveGeneration++;
       this.stopWatchdog();
       this.clearSpawnRetry();
+      this.clearPendingSpawnTimers();
       if (this.controllers) {
            this.controllers.forEach(sc => sc.dispose());
       }
@@ -137,6 +145,10 @@ export class SpawnManager {
    */
   public forceKillAll(): void {
       this.isClearing = true;
+      // HORIZON BUG WORKAROUND: Async spawn callbacks can resolve after a reset.
+      // Bump generation and cancel queued timers before zeroing counters.
+      this.waveGeneration++;
+      this.clearPendingSpawnTimers();
       this.clearSpawnRetry();
       if (this.controllers) {
           this.controllers.forEach(sc => {
@@ -165,6 +177,28 @@ export class SpawnManager {
           this.async.clearTimeout(this.spawnRetryTimer);
           this.spawnRetryTimer = null;
       }
+  }
+
+  private trackSpawnTimer(id: number): void {
+      this.pendingSpawnTimers.push(id);
+  }
+
+  private untrackSpawnTimer(id: number): void {
+      const idx = this.pendingSpawnTimers.indexOf(id);
+      if (idx > -1) this.pendingSpawnTimers.splice(idx, 1);
+  }
+
+  private clearPendingSpawnTimers(): void {
+      const timers = this.pendingSpawnTimers;
+      this.pendingSpawnTimers = [];
+      for (const id of timers) {
+          try { this.async.clearTimeout(id); } catch { /* already fired */ }
+      }
+  }
+
+  /** True when this spawn attempt belongs to a wave that has since been reset. */
+  private isStaleSpawn(gen: number): boolean {
+      return gen !== this.waveGeneration || this.isClearing;
   }
 
   private scheduleSpawnRetry(delayMs: number = 1000): void {
@@ -269,12 +303,16 @@ export class SpawnManager {
 		// All zombies load in parallel — no concurrency limit.
 		// load() is called explicitly so L shows in debug (confirms loading is happening).
 		// spawn() on an already-Loaded controller is near-instant (no re-download).
+		// HORIZON BUG WORKAROUND: spawn() can fail or resolve after a wave reset.
+		// Every callback is stamped with waveGeneration and ignored if the wave moved on.
+		const gen = this.waveGeneration;
 		availableWorkers.forEach((sc, index) => {
 			this.reservedControllers.add(sc);
 			if (this.isClearing || this.zombiesRemainingToSpawn <= 0) return;
 
-			this.async.setTimeout(() => {
-				if (this.isClearing || this.zombiesRemainingToSpawn <= 0) {
+			const staggerId = this.async.setTimeout(() => {
+				this.untrackSpawnTimer(staggerId);
+				if (this.isStaleSpawn(gen) || this.zombiesRemainingToSpawn <= 0) {
 					this.reservedControllers.delete(sc);
 					return;
 				}
@@ -287,10 +325,17 @@ export class SpawnManager {
 				// 90s timeout — bundles can take 30-60s to download on first visit.
 				// Aborting too early caused infinite retry loops (the download never cached).
 				let spawnSettled = false;
-				const timeoutId = this.async.setTimeout(() => {
-                    if (spawnSettled) return;
+				let timeoutId = 0;
+				const abandonSpawn = () => {
+					spawnSettled = true;
+					try { this.async.clearTimeout(timeoutId); } catch { /* already cleared */ }
+					this.untrackSpawnTimer(timeoutId);
+				};
+				timeoutId = this.async.setTimeout(() => {
+                    this.untrackSpawnTimer(timeoutId);
+                    if (this.isStaleSpawn(gen) || spawnSettled) return;
                     spawnSettled = true;
-                    console.warn("[SpawnManager] Spawn timed out (90s) — replacing controller and retrying.");
+                    console.warn(`[SpawnManager] Spawn timed out (90s) wave=${this.currentWave} — replacing controller and retrying.`);
                     if (this.pendingSpawnCount > 0) this.pendingSpawnCount--;
                     this.zombiesRemainingToSpawn++;
                     this.controllerTimestamps.delete(sc);
@@ -305,19 +350,39 @@ export class SpawnManager {
                     this.notifyUpdate();
                     this.scheduleSpawnRetry(1000);
                 }, 90000);
+				this.trackSpawnTimer(timeoutId);
 
 				// Skip load() if already Loaded (preloaded during lobby) — spawn() is near-instant.
 				// Otherwise call load() first; may take 30-60s on first Quest visit.
 				const alreadyLoaded = sc.currentState.get() === hz.SpawnState.Loaded;
 				(alreadyLoaded ? Promise.resolve() : sc.load())
 					.then(() => {
+						if (this.isStaleSpawn(gen)) {
+							abandonSpawn();
+							return Promise.reject('settled');
+						}
 						if (spawnSettled) return Promise.reject('settled');
 						return sc.spawn();
 					})
 					.then(() => {
-						if (spawnSettled) return;
-						spawnSettled = true;
-						this.async.clearTimeout(timeoutId);
+						if (this.isStaleSpawn(gen) || spawnSettled) {
+							abandonSpawn();
+							return;
+						}
+						abandonSpawn();
+
+						// HORIZON BUG WORKAROUND: spawn() can resolve with no entities after a cross-world invite.
+						const roots = sc.rootEntities.get();
+						if (!roots || roots.length === 0) {
+							console.warn(`[SpawnManager] Spawn returned no root entity wave=${this.currentWave} — refunding.`);
+							if (this.pendingSpawnCount > 0) this.pendingSpawnCount--;
+							this.controllerTimestamps.delete(sc);
+							this.reservedControllers.delete(sc);
+							this.zombiesRemainingToSpawn++;
+							this.notifyUpdate();
+							this.scheduleSpawnRetry(500);
+							return;
+						}
 
 						const candidates = this.getValidSpawnLocations();
 						if (candidates.length === 0) {
@@ -332,26 +397,14 @@ export class SpawnManager {
 						}
 
 						const location = this.pickSpawnLocation(candidates);
-						const roots = sc.rootEntities.get();
-						if (roots && roots.length > 0) {
-							const zombie = roots[0];
-							this.zombieToController.set(zombie.id, sc);
-							this.component.sendLocalEvent(location, Events.queueZombie, {
-								zombie,
-								health: this.currentHealth,
-								speed: this.currentSpeed,
-								wave: this.currentWave
-							});
-						} else {
-							console.warn("[SpawnManager] Spawned zombie has no root entity — refunding.");
-							if (this.pendingSpawnCount > 0) this.pendingSpawnCount--;
-							this.controllerTimestamps.delete(sc);
-							this.reservedControllers.delete(sc);
-							this.zombiesRemainingToSpawn++;
-							this.notifyUpdate();
-							this.scheduleSpawnRetry(500);
-							return;
-						}
+						const zombie = roots[0];
+						this.zombieToController.set(zombie.id, sc);
+						this.component.sendLocalEvent(location, Events.queueZombie, {
+							zombie,
+							health: this.currentHealth,
+							speed: this.currentSpeed,
+							wave: this.currentWave
+						});
 
 						this.pendingSpawnCount--;
 						this.controllerTimestamps.delete(sc);
@@ -360,10 +413,9 @@ export class SpawnManager {
 						this.spawnNextBatch();
 					})
 					.catch(e => {
-						if (spawnSettled || e === 'settled') return;
-						spawnSettled = true;
-						this.async.clearTimeout(timeoutId);
-						console.error("[SpawnManager] Spawn Error: " + e);
+						if (this.isStaleSpawn(gen) || spawnSettled || e === 'settled') return;
+						abandonSpawn();
+						console.error(`[SpawnManager] Spawn Error wave=${this.currentWave}: ${e}`);
 						if (this.pendingSpawnCount > 0) this.pendingSpawnCount--;
 						this.controllerTimestamps.delete(sc);
 						this.reservedControllers.delete(sc);
@@ -380,6 +432,7 @@ export class SpawnManager {
 						this.scheduleSpawnRetry(1000);
 					});
 			}, index * SPAWN_STAGGER_MS);
+			this.trackSpawnTimer(staggerId);
 		});
 	}
 
