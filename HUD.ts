@@ -364,15 +364,16 @@ export class HUD extends ui.UIComponent<typeof HUD> {
     // Validate player exists before updating
     if (!data.player || !data.player.isValidReference.get()) return;
 
-    const lastHealth = this.lastHealthMap.get(data.player.id) ?? 10;
+    const lastHealth = this.lastHealthMap.get(data.player.id) ?? 20;
     
     // Trigger flash if taking damage
     if (data.health < lastHealth) {
       this.triggerDamageFlash(data.player);
     }
     
-    // Low Health Warning Tint
-    if (data.health <= 30) {
+    // Low Health Warning Tint. Max health is 20. 30% of that is 6 HP.
+    // The old check used <= 30, which is above the max, so the red tint never turned off.
+    if (data.health <= 6) {
         this.lowHealthAlpha.set(0.3, [data.player]);
     } else {
         this.lowHealthAlpha.set(0.0, [data.player]);
