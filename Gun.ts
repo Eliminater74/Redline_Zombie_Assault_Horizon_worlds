@@ -39,6 +39,7 @@ export class GunController extends hz.Component<typeof GunController> {
   private handshakeTimer: number | null = null;
   private reloadTimer: number | null = null;
   private autoFireInterval: number | null = null;
+  private equipTimers: number[] = [];
   private shotSeq = 0;
 
   ammo = 0;
@@ -139,10 +140,43 @@ export class GunController extends hz.Component<typeof GunController> {
     this.ownership(this.owner);
 
     if (this.isLocal()) {
-      this.entity.as(hz.AttachableEntity).attachToPlayer(this.owner, hz.AttachablePlayerAnchor.Torso);
-      this.entity.as(hz.GrabbableEntity).setWhoCanGrab([this.owner]);
-
+      this.tryAttachToOwner(1);
       this.sendHUD();
+    }
+  }
+
+  // HORIZON BUG WORKAROUND: attachToPlayer (Force Hold) fails intermittently on
+  // player spawn in published sessions, and .as() can return null. Retry a few
+  // times. Stop if the player has already grabbed the gun so a late retry
+  // cannot pull it back to the torso.
+  private tryAttachToOwner(attempt: number): void {
+    if (!this.isLocal() || !this.isOwnerValid() || this.holding) return;
+    let ok = false;
+    try {
+      const grabbable = this.entity.as(hz.GrabbableEntity);
+      const attachable = this.entity.as(hz.AttachableEntity);
+      if (grabbable && attachable) {
+        grabbable.setWhoCanGrab([this.owner]);
+        attachable.attachToPlayer(this.owner, hz.AttachablePlayerAnchor.Torso);
+        ok = true;
+      }
+    } catch (e) {
+      console.warn(`[Gun] Attach attempt ${attempt} failed: ${e}`);
+    }
+    // Force Hold often fails without throwing. Keep trying until the player
+    // grabs the gun or the attempts run out.
+    if (this.holding) return;
+    if (attempt < 5) {
+      const timer = this.async.setTimeout(() => {
+        const idx = this.equipTimers.indexOf(timer);
+        if (idx > -1) this.equipTimers.splice(idx, 1);
+        this.tryAttachToOwner(attempt + 1);
+      }, 300);
+      this.equipTimers.push(timer);
+      return;
+    }
+    if (!ok) {
+      console.warn('[Gun] Attach failed after 5 tries; weapon stays grabbable.');
     }
   }
 
@@ -157,6 +191,8 @@ export class GunController extends hz.Component<typeof GunController> {
       this.reloadTimer = null;
     }
     this.stopAutoFireLoop();
+    this.equipTimers.forEach(timer => this.async.clearTimeout(timer));
+    this.equipTimers = [];
   }
 
   // Check if owner is still valid
@@ -196,12 +232,19 @@ export class GunController extends hz.Component<typeof GunController> {
 
   // -----------------------------------
   grab(isRight: boolean) {
-    this.entity.as(hz.AttachableEntity).detach();
+    const attachable = this.entity.as(hz.AttachableEntity);
+    if (attachable) {
+      try { attachable.detach(); } catch (e) { console.warn(`[Gun] detach failed: ${e}`); }
+    }
     this.handedness = isRight;
     this.holding = true;
 
     if (this.props.knife && this.webAndMobile()) {
-      this.props.knife.as(hz.GrabbableEntity)?.forceHold(this.owner, hz.Handedness.Left, false);
+      const knife = this.props.knife.as(hz.GrabbableEntity);
+      if (knife) {
+        try { knife.forceHold(this.owner, hz.Handedness.Left, false); }
+        catch (e) { console.warn(`[Gun] Knife forceHold failed: ${e}`); }
+      }
     }
 
     this.connectShoot();
@@ -213,7 +256,11 @@ export class GunController extends hz.Component<typeof GunController> {
     this.stopAutoFireLoop();
     this.holding = false;
     if (this.isOwnerValid()) {
-      this.entity.as(hz.AttachableEntity).attachToPlayer(this.owner, hz.AttachablePlayerAnchor.Torso);
+      const attachable = this.entity.as(hz.AttachableEntity);
+      if (attachable) {
+        try { attachable.attachToPlayer(this.owner, hz.AttachablePlayerAnchor.Torso); }
+        catch (e) { console.warn(`[Gun] Reattach failed: ${e}`); }
+      }
     }
   }
 

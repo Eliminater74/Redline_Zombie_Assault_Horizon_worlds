@@ -14,6 +14,8 @@ class Knife extends hz.Component<typeof Knife> {
   canHit: boolean = true;
   // BUG FIX: Store handle so cleanup() can cancel an in-flight cooldown when the knife is despawned.
   private hitCooldownTimer: number | null = null;
+  private equipTimers: number[] = [];
+  private released = false;
 
   preStart(): void {
     // Safety check for owner
@@ -32,6 +34,8 @@ class Knife extends hz.Component<typeof Knife> {
       this.async.clearTimeout(this.hitCooldownTimer);
       this.hitCooldownTimer = null;
     }
+    this.equipTimers.forEach(timer => this.async.clearTimeout(timer));
+    this.equipTimers = [];
   }
 
   start() {
@@ -46,8 +50,41 @@ class Knife extends hz.Component<typeof Knife> {
     this.ownership(this.owner);
     
     if (this.isLocal()) {
-      this.entity.as(hz.GrabbableEntity).setWhoCanGrab([this.owner])
-      this.entity.as(hz.GrabbableEntity).forceHold(this.owner, hz.Handedness.Left, true)
+      this.tryForceHold(1);
+    }
+  }
+
+  // HORIZON BUG WORKAROUND: forceHold fails intermittently when the player
+  // spawns, and .as(GrabbableEntity) can return null. Retry, then leave the
+  // knife grabbable. Stop once the player has let go so a retry cannot
+  // yank it back into the hand.
+  private tryForceHold(attempt: number): void {
+    if (!this.isLocal() || this.released || !this.owner) return;
+    let ok = false;
+    try {
+      const grabbable = this.entity.as(hz.GrabbableEntity);
+      if (grabbable) {
+        grabbable.setWhoCanGrab([this.owner]);
+        grabbable.forceHold(this.owner, hz.Handedness.Left, true);
+        ok = true;
+      }
+    } catch (e) {
+      console.warn(`[Knife] forceHold attempt ${attempt} failed: ${e}`);
+    }
+    // forceHold often fails without throwing on player spawn. Keep trying
+    // until the player lets go or the attempts run out.
+    if (this.released) return;
+    if (attempt < 5) {
+      const timer = this.async.setTimeout(() => {
+        const idx = this.equipTimers.indexOf(timer);
+        if (idx > -1) this.equipTimers.splice(idx, 1);
+        this.tryForceHold(attempt + 1);
+      }, 300);
+      this.equipTimers.push(timer);
+      return;
+    }
+    if (!ok) {
+      console.warn('[Knife] forceHold failed after 5 tries; knife stays grabbable.');
     }
   }
 
@@ -55,8 +92,16 @@ class Knife extends hz.Component<typeof Knife> {
     this.props.trigger?.owner.set(owner)
   }
 
-  letGo(){ 
-    this.entity.as(hz.AttachableEntity).attachToPlayer(this.owner, hz.AttachablePlayerAnchor.Torso)
+  letGo(){
+    this.released = true;
+    if (!this.owner) return;
+    const attachable = this.entity.as(hz.AttachableEntity);
+    if (!attachable) return;
+    try {
+      attachable.attachToPlayer(this.owner, hz.AttachablePlayerAnchor.Torso);
+    } catch (e) {
+      console.warn(`[Knife] Reattach failed: ${e}`);
+    }
   }
 
   hitZombie(zombie: hz.Entity){ 
