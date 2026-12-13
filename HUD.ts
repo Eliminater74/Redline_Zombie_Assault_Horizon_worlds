@@ -108,7 +108,7 @@ export class HUD extends ui.UIComponent<typeof HUD> {
   // PRESTART
   // ---------------------------------------------------------
   preStart(): void {
-    console.log("[HUD] Script Loaded v26.1.6");
+    console.log("[HUD] Script Loaded v26.1.7");
     
     // Initialize Sub-Components if not already done
     if (!this.proximitySensor) this.proximitySensor = new HUD_ProximitySensor(this);
@@ -624,6 +624,15 @@ export class HUD extends ui.UIComponent<typeof HUD> {
   // ---------------------------------------------------------
   // ROOT UI
   // ---------------------------------------------------------
+  private isPhone(): boolean {
+    try {
+      const local = this.world.getLocalPlayer();
+      return !!local && local.deviceType.get() === hz.PlayerDeviceType.Mobile;
+    } catch {
+      return false;
+    }
+  }
+
   initializeUI(): ui.UINode {
     // FIX: Initialize sensor here just in case initUI runs first
     if (!this.proximitySensor) this.proximitySensor = new HUD_ProximitySensor(this);
@@ -631,14 +640,18 @@ export class HUD extends ui.UIComponent<typeof HUD> {
     if (!this.playerList) this.playerList = new HUD_PlayerList(this);
     if (!this.playerStats) this.playerStats = new HUD_PlayerStats(this);
 
+    // Phone clients draw a joystick on the bottom left and action buttons on
+    // the bottom right, on top of this panel. Lift those HUD pieces.
+    const phone = this.isPhone();
+
     return ui.View({
       children: [
         this.damageOverlay(),
         this.playerList.createView(),
-        this.healthView(),
+        this.healthView(phone),
         this.zombieCounterView(),
-        this.ammoView(),
-        this.killFeed.createKillCounterView(),
+        this.ammoView(phone),
+        this.killFeed.createKillCounterView(phone),
         this.waveView(),
         this.proximitySensor.createView(), // DELEGATED VIEW
         this.killFeed.createDeathNotificationView(),
@@ -646,7 +659,7 @@ export class HUD extends ui.UIComponent<typeof HUD> {
         this.headshotIndicatorView(),
         this.comboIndicatorView(),
         this.playerStats.createView(),
-        this.clockView(),
+        this.clockView(phone),
         this.gameEndingOverlay(),
       ],
       style: {
@@ -684,14 +697,14 @@ export class HUD extends ui.UIComponent<typeof HUD> {
   // =========================================================
   // HEALTH BAR UI
   // =========================================================
-  healthView() {
+  healthView(phone: boolean = false) {
     return ui.View({
       children: [this.bar(), this.heartImage()],
       style: {
-        bottom: 0,
+        bottom: phone ? '12%' : 0,
         left: '50%',
         layoutOrigin: [0.5, 0],
-        width: '45%',
+        width: phone ? '58%' : '45%',
         height: 128,
         position: 'absolute',
       }
@@ -781,11 +794,16 @@ export class HUD extends ui.UIComponent<typeof HUD> {
   // =========================================================
   // AMMO UI
   // =========================================================
-  ammoView() {
+  ammoView(phone: boolean = false) {
     return ui.View({
       children: [this.ammoBarContainer(), this.ammoNumbers()],
       style: {
-        position: 'absolute', right: 32, bottom: 0, height: 128, width: 220, flexDirection: 'column',
+        position: 'absolute',
+        right: phone ? 12 : 32,
+        bottom: phone ? '22%' : 0,
+        height: 128,
+        width: 220,
+        flexDirection: 'column',
         justifyContent: 'flex-end',
       }
     });
@@ -1049,12 +1067,12 @@ export class HUD extends ui.UIComponent<typeof HUD> {
   // =========================================================
   // LOCAL CLOCK UI
   // =========================================================
-  clockView() {
+  clockView(phone: boolean = false) {
     return ui.View({
       style: {
         position: 'absolute',
-        bottom: 140,
-        right: 28,
+        bottom: phone ? '36%' : 140,
+        right: phone ? 12 : 28,
         flexDirection: 'column',
         alignItems: 'center',
         backgroundColor: 'rgba(0,0,0,0.7)',

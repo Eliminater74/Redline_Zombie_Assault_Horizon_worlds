@@ -2,6 +2,16 @@
 
 ---
 
+## [26.1.7] — 2026-12-12
+
+### Mobile
+
+- **Gun.ts** — Phones and desktop no longer have to grab the gun before they can shoot. On those devices the fire and reload buttons are connected as soon as the weapon equips. Aiming already used the camera. A phone tap that fires grab-end no longer disarms the gun. Controller haptics are skipped on mobile so a missing hand cannot throw during a shot. VR still requires a hand grab.
+- **HUD.ts** / **HUD_KillFeed.ts** — On a phone, the health bar, ammo, kill counter, and clock are lifted off the bottom corners so they are not covered by the virtual joystick or the jump button. VR and desktop keep the previous layout.
+- **Changelog.ts** / **notes.ts** — The in-world signs tell phone players how to fire and reload.
+
+---
+
 ## [26.1.6] — 2026-12-12
 
 ### Boss waves

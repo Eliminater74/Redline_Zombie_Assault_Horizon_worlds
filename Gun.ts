@@ -47,6 +47,11 @@ export class GunController extends hz.Component<typeof GunController> {
 
   firing = false;
   holding = false;
+  // True only while a VR hand is actually gripping the gun.
+  // Mobile and desktop stay armed without this, so attach retries can finish.
+  private physicallyHeld = false;
+  private shootConnected = false;
+  private reloadConnected = false;
   private nextShotAllowedAt = 0;
 
   handedness = true;
@@ -142,6 +147,23 @@ export class GunController extends hz.Component<typeof GunController> {
     if (this.isLocal()) {
       this.tryAttachToOwner(1);
       this.sendHUD();
+      // Phones and desktop have no hand grab. Arm fire and reload immediately.
+      if (this.webAndMobile()) this.armScreenControls();
+    }
+  }
+
+  private armScreenControls(): void {
+    if (!this.webAndMobile() || !this.isOwnerValid()) return;
+    this.holding = true;
+    this.handedness = true;
+    this.connectShoot();
+    this.connectReload();
+    if (this.props.knife) {
+      const knife = this.props.knife.as(hz.GrabbableEntity);
+      if (knife) {
+        try { knife.forceHold(this.owner, hz.Handedness.Left, false); }
+        catch (e) { console.warn(`[Gun] Knife forceHold failed: ${e}`); }
+      }
     }
   }
 
@@ -150,7 +172,7 @@ export class GunController extends hz.Component<typeof GunController> {
   // times. Stop if the player has already grabbed the gun so a late retry
   // cannot pull it back to the torso.
   private tryAttachToOwner(attempt: number): void {
-    if (!this.isLocal() || !this.isOwnerValid() || this.holding) return;
+    if (!this.isLocal() || !this.isOwnerValid() || this.physicallyHeld) return;
     let ok = false;
     try {
       const grabbable = this.entity.as(hz.GrabbableEntity);
@@ -165,7 +187,7 @@ export class GunController extends hz.Component<typeof GunController> {
     }
     // Force Hold often fails without throwing. Keep trying until the player
     // grabs the gun or the attempts run out.
-    if (this.holding) return;
+    if (this.physicallyHeld) return;
     if (attempt < 5) {
       const timer = this.async.setTimeout(() => {
         const idx = this.equipTimers.indexOf(timer);
@@ -232,6 +254,7 @@ export class GunController extends hz.Component<typeof GunController> {
 
   // -----------------------------------
   grab(isRight: boolean) {
+    this.physicallyHeld = true;
     const attachable = this.entity.as(hz.AttachableEntity);
     if (attachable) {
       try { attachable.detach(); } catch (e) { console.warn(`[Gun] detach failed: ${e}`); }
@@ -254,7 +277,7 @@ export class GunController extends hz.Component<typeof GunController> {
   letGo() {
     this.firing = false;
     this.stopAutoFireLoop();
-    this.holding = false;
+    this.physicallyHeld = false;
     if (this.isOwnerValid()) {
       const attachable = this.entity.as(hz.AttachableEntity);
       if (attachable) {
@@ -262,11 +285,19 @@ export class GunController extends hz.Component<typeof GunController> {
         catch (e) { console.warn(`[Gun] Reattach failed: ${e}`); }
       }
     }
+    // A phone tap can fire OnGrabEnd. Keep the on-screen fire button armed.
+    if (this.webAndMobile()) {
+      this.holding = true;
+      this.armScreenControls();
+      return;
+    }
+    this.holding = false;
   }
 
   // -----------------------------------
   connectShoot() {
-    if (!this.isLocal()) return;
+    if (!this.isLocal() || this.shootConnected) return;
+    this.shootConnected = true;
 
     const device = this.owner.deviceType.get();
     let input = device === hz.PlayerDeviceType.Mobile
@@ -303,8 +334,7 @@ export class GunController extends hz.Component<typeof GunController> {
         // HORIZON BUG WORKAROUND: Audio double-play — always stop before play on AudioGizmo.
         const dryFireAudio = this.props.dryFireSFX?.as(hz.AudioGizmo);
         if (dryFireAudio) { dryFireAudio.stop(); dryFireAudio.play({ fade: 0, players: [this.owner] }); }
-        (this.handedness ? this.owner.rightHand : this.owner.leftHand)
-          .playHaptics(50, hz.HapticStrength.Medium, hz.HapticSharpness.Sharp);
+        this.playHandHaptic(50, hz.HapticStrength.Medium, hz.HapticSharpness.Sharp);
     }
   }
 
@@ -340,8 +370,7 @@ export class GunController extends hz.Component<typeof GunController> {
         seq: ++this.shotSeq,
     });
 
-    (this.handedness ? this.owner.rightHand : this.owner.leftHand)
-      .playHaptics(this.weapon.shootDelayS * 500, hz.HapticStrength.Strong, hz.HapticSharpness.Coarse);
+    this.playHandHaptic(this.weapon.shootDelayS * 500, hz.HapticStrength.Strong, hz.HapticSharpness.Coarse);
   }
 
   // -----------------------------------
@@ -374,8 +403,7 @@ export class GunController extends hz.Component<typeof GunController> {
     const reloadAudio = this.props.reloadSFX?.as(hz.AudioGizmo);
     if (reloadAudio) { reloadAudio.stop(); reloadAudio.play({ fade: 0, players: [this.owner] }); }
 
-    (this.handedness ? this.owner.rightHand : this.owner.leftHand)
-      .playHaptics(50, hz.HapticStrength.Medium, hz.HapticSharpness.Soft);
+    this.playHandHaptic(50, hz.HapticStrength.Medium, hz.HapticSharpness.Soft);
 
     if (this.webAndMobile()) {
       this.owner.playAvatarGripPoseAnimationByName(hz.AvatarGripPoseAnimationNames.Reload);
@@ -492,6 +520,17 @@ export class GunController extends hz.Component<typeof GunController> {
   // -----------------------------------
   hideLine() {
     this.props.bulletLine?.position.set(new hz.Vec3(0, -100, 0));
+  }
+
+  // Phone hands have no controller haptics. A throw here used to be able to
+  // interrupt the rest of the shot on some mobile sessions.
+  private playHandHaptic(duration: number, strength: hz.HapticStrength, sharpness: hz.HapticSharpness): void {
+    if (!this.owner) return;
+    try {
+      if (this.owner.deviceType.get() === hz.PlayerDeviceType.Mobile) return;
+      const hand = this.handedness ? this.owner.rightHand : this.owner.leftHand;
+      hand.playHaptics(duration, strength, sharpness);
+    } catch (e) { /* no controller on this device */ }
   }
 
   // -----------------------------------

@@ -56,10 +56,12 @@ export class HUD_KillFeed {
   /**
    * Called to display the Kill Counter View (Bottom Left usually, or near ammo)
    */
-  createKillCounterView() {
+  createKillCounterView(phone: boolean = false) {
     return ui.View({
       style: {
-        position: 'absolute', left: 32, bottom: 0,
+        position: 'absolute',
+        left: phone ? 12 : 32,
+        bottom: phone ? '22%' : 0,
         flexDirection: 'row', alignItems: 'center',
         padding: 10, backgroundColor: 'rgba(0, 0, 0, 0.7)', borderRadius: 8, // Darker background for contrast
         borderColor: '#444', borderWidth: 2 // Added border for definition

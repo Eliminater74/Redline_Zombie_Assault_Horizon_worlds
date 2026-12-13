@@ -15,6 +15,9 @@ class Notes extends hz.Component<typeof Notes> {
             "1. When you join, weapons can take up to 30 seconds to spawn. Please wait!\n\n" +
             "2. If your weapons disappear or float away, DON'T PANIC!\n" +
             "   Our 'Watchdog' system will detect it and give you new ones in about 5 seconds.\n\n" +
+            "3. On a phone, aim with the camera.\n" +
+            "   The main button fires. The second button reloads.\n" +
+            "   You do not need to grab the gun.\n\n" +
             "(These are known Horizon bugs being worked around. Thanks for your patience!)"
         );
     }
