@@ -2,6 +2,14 @@
 
 ---
 
+## [26.1.8] — 2026-12-12
+
+### Fixed
+
+- **Events.ts** — The wave event now always carries `bossName` as a required string. Horizon’s typechecker drops optional fields from network events, so `{ wave, bossName }` was rejected as extra data on `{ wave: number }`. An empty string still means a normal wave. TypeScript stays at 4.7.4, which is the compiler the desktop editor uses.
+
+---
+
 ## [26.1.7] — 2026-12-12
 
 ### Mobile

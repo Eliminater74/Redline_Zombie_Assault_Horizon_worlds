@@ -296,7 +296,7 @@ export class HUD extends ui.UIComponent<typeof HUD> {
     const sub3 = this.connectNetworkEvent(
       player,
       Events.viewWave,
-      (data: { wave: number, bossName?: string }) => {
+      (data: { wave: number, bossName: string }) => {
         this.viewWave(data);
       }
     );
@@ -426,10 +426,10 @@ export class HUD extends ui.UIComponent<typeof HUD> {
   // ---------------------------------------------------------
   // WAVE UPDATE (With "Pop" Animation!)
   // ---------------------------------------------------------
-  viewWave(data: { wave: number, bossName?: string }) {
+  viewWave(data: { wave: number, bossName: string }) {
     this.currentWave = data.wave; // Synced with server
     this.wave.set(data.wave);
-    const boss = data.bossName ?? '';
+    const boss = data.bossName;
     this.bossName.set(boss);
     this.waveLabel.set(boss ? 'BOSS' : 'WAVE');
     this.waveBorder.set(boss ? '#ff4444' : '#00e5ff');

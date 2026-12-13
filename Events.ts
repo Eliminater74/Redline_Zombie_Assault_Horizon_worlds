@@ -75,7 +75,9 @@ export const Events = {
   }>('viewAmmo'),
 
   viewHealth: new hz.NetworkEvent<{ health: number, player: hz.Player }>('viewHealth'),
-  viewWave: new hz.NetworkEvent<{ wave: number, bossName?: string }>('viewWave'),
+  // bossName is required. Horizon drops optional network-event fields, and an
+  // empty string means a normal wave.
+  viewWave: new hz.NetworkEvent<{ wave: number, bossName: string }>('viewWave'),
   
   // STATS PANEL EVENT
   viewPlayerStats: new hz.NetworkEvent<{
