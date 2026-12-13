@@ -308,7 +308,7 @@ class WaveManager extends hz.Component<typeof WaveManager> {
     // 1. START WAVE IN SPAWNER
     const totalZombies = wave * spawnIncrease;
     this.isSpawning = true;
-    this.spawner.startWave(totalZombies, health, speed, wave);
+    this.spawner.startWave(totalZombies, health, speed, wave, this.bossNameFor(wave));
   }
 
   /**

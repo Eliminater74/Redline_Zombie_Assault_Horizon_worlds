@@ -80,6 +80,9 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
   private spawnHealth = 100;
   private spawnSpeed = 1.2;
   private spawnWave = 1;
+  /** Boss zombies are scaled up. Cleared on every revive so a reused mesh shrinks again. */
+  private isBossZombie = false;
+  private bossName = '';
   /** The player this zombie is currently targeting (sticky targeting) */
   private currentTarget: hz.Player | null = null;
   /** Recently hit-by player gets temporary aggro priority */
@@ -659,7 +662,7 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
    * Called when WaveManager wants to revive/spawn this zombie.
    * Handles both server-side and client-side initialization.
    */
-  reviveZombie(data: { zombie: hz.Entity, health?: number, speed?: number, wave?: number, position?: hz.Vec3 }): void {
+  reviveZombie(data: { zombie: hz.Entity, health?: number, speed?: number, wave?: number, position?: hz.Vec3, isBoss?: boolean, bossName?: string }): void {
     // FIX: Validate entity references before comparing IDs
     try {
         if (!data.zombie.isValidReference.get()) return;
@@ -672,6 +675,16 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
     if (data.health) this.spawnHealth = data.health;
     if (data.speed) this.spawnSpeed = data.speed;
     if (data.wave) this.spawnWave = data.wave;
+    this.isBossZombie = data.isBoss === true;
+    this.bossName = data.bossName ?? '';
+    if (this.isServer() && this.isBossZombie && this.bossName) {
+      this.world.ui.showPopupForEveryone(this.bossName, 5, {
+        fontSize: 8,
+        fontColor: hz.Color.fromHex('#ff4444'),
+        backgroundColor: hz.Color.fromHex('#1a0000'),
+        playSound: true,
+      });
+    }
 
     // Server-side initialization
     if (this.isServer()) {
@@ -737,7 +750,7 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
     this.agent.isImmobile.set(false);
     this.agent.avoidanceMask.set(1);
     this.agent.avoidanceLayer.set(1);
-    this.agent.avoidanceRadius.set(0.5);
+    this.agent.avoidanceRadius.set(this.isBossZombie ? 1.2 : 0.5);
     this.agent.usePhysicalSurfaceSnapping.set(this.props.snapToNavMesh);
     this.agent.baseOffset.set(this.props.heightOffset);
     // FIX: Removed duplicate baseOffset.set call (was causing unnecessary overhead)
@@ -764,7 +777,7 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
     // Wave-scaled aggression: faster attacks, wider reach, quicker brain at higher waves (caps at wave 30).
     const waveT = Math.min((this.spawnWave - 1) / 29, 1.0);
     this.attackCooldown = Math.round(2500 - waveT * 800);    // 2500ms → 1700ms
-    this.attackRange = 2.5 + waveT * 0.5;                   // 2.5m → 3.0m
+    this.attackRange = this.isBossZombie ? 4.5 : (2.5 + waveT * 0.5);
     this.waveThinkInterval = Math.round(200 - waveT * 80);   // 200ms → 120ms
     this.currentThinkInterval = this.waveThinkInterval;
 
@@ -813,6 +826,9 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
     this.reviveGraceUntil = Date.now() + 100;
     this.lastProcessedDamageSeq = 0;
     this.entity.visible.set(true);
+    // A reused boss mesh has to shrink again on the next normal revive.
+    const bodyScale = this.isBossZombie ? 2 : 1;
+    this.entity.scale.set(new hz.Vec3(bodyScale, bodyScale, bodyScale));
 
     // HORIZON BUG WORKAROUND: Freshly spawned entities can have collision/raycast desync for 1-2 frames.
     // Keep the collider disabled briefly, then enable it after a short grace period.
@@ -875,7 +891,9 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
     // HEADSHOT DETECTION: Check if hit position is above zombie's head height
     if (data.hitPos) {
         const myY = this.entity.position.get().y;
-        if ((data.hitPos.y - myY) > 1.6) {
+        // The giant's chest sits above a normal zombie's head. Raise the line with the scale.
+        const headLine = this.isBossZombie ? 3.2 : 1.6;
+        if ((data.hitPos.y - myY) > headLine) {
              // Calculate wave-scaled headshot multiplier
              let multiplier = 2;
              if (this.spawnWave >= 40) multiplier = 7;

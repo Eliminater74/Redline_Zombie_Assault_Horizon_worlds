@@ -44,6 +44,7 @@ export class SpawnManager {
   private bossController: hz.SpawnController | null = null;
   private bossHealth = 100;
   private bossSpeed = 1.0;
+  private bossName = '';
   private isClearing = false;
   private pendingSpawnCount = 0;
   private killedZombiesCount = 0;
@@ -68,13 +69,14 @@ export class SpawnManager {
   /**
    * Initializes the zombie pool for a new wave.
    */
-  public startWave(totalZombies: number, health: number, speed: number, waveNum: number): void {
+  public startWave(totalZombies: number, health: number, speed: number, waveNum: number, bossName: string = ''): void {
      // Drop any spawn attempt still in flight from the previous wave before counters reset.
      this.waveGeneration++;
      this.clearPendingSpawnTimers();
      this.currentHealth = health;
      this.currentSpeed = speed;
      this.currentWave = waveNum;
+     this.bossName = bossName;
      
       this.zombiesRemainingToSpawn = totalZombies;
       this.waveTotalZombies = totalZombies;
@@ -136,8 +138,10 @@ export class SpawnManager {
       }
       this.bossController = sc;
       this.bossLeft = 1;
-      this.bossHealth = Math.min(Math.round(this.currentHealth * 4), 2000);
-      this.bossSpeed = Math.max(0.9, this.currentSpeed * 0.85);
+      // Wave 5 normals are about 150 HP. 4x of that dies in a couple of headshots
+      // and looks identical, so the giant has to be an obvious bullet sponge.
+      this.bossHealth = Math.min(Math.max(800, Math.round(this.currentHealth * 8)), 4000);
+      this.bossSpeed = Math.max(0.55, this.currentSpeed * 0.55);
       this.controllers.push(sc);
   }
 
@@ -471,7 +475,9 @@ export class SpawnManager {
 							zombie,
 							health: spawningBoss ? this.bossHealth : this.currentHealth,
 							speed: spawningBoss ? this.bossSpeed : this.currentSpeed,
-							wave: this.currentWave
+							wave: this.currentWave,
+							isBoss: spawningBoss,
+							bossName: spawningBoss ? this.bossName : '',
 						});
 
 						this.pendingSpawnCount--;

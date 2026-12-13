@@ -2,8 +2,8 @@ import * as hz from 'horizon/core';
 
 export const Events = {
   // --- ZOMBIE EVENTS ---
-  queueZombie: new hz.LocalEvent<{ zombie: hz.Entity, health?: number, speed?: number, wave?: number }>('queueZombie'),
-  reviveZombie: new hz.NetworkEvent<{ zombie: hz.Entity, health?: number, speed?: number, wave?: number, position?: hz.Vec3 }>('reviveZombie'),
+  queueZombie: new hz.LocalEvent<{ zombie: hz.Entity, health?: number, speed?: number, wave?: number, isBoss: boolean, bossName: string }>('queueZombie'),
+  reviveZombie: new hz.NetworkEvent<{ zombie: hz.Entity, health?: number, speed?: number, wave?: number, position?: hz.Vec3, isBoss: boolean, bossName: string }>('reviveZombie'),
   zombieDeath: new hz.NetworkEvent<{ zombie: hz.Entity, killer?: hz.Player, deathPos?: hz.Vec3, seq?: number }>('zombieDeath'),
   hitZombie: new hz.NetworkEvent<{ damage: number, instigator?: hz.Player, hitPos?: hz.Vec3, seq?: number }>('hitZombie'),
   zombieHitAnim: new hz.NetworkEvent<{ zombie: hz.Entity }>('zombieHitAnim'),

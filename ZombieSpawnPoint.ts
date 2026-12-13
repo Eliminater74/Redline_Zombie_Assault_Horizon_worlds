@@ -15,7 +15,7 @@ class ZombieSpawnPoint extends hz.Component<typeof ZombieSpawnPoint> {
   static propsDefinition = {};
 
   /** Queue of zombies waiting for this spawn point */
-  private zombieQueue: { zombie: hz.Entity, health: number, speed: number, wave: number }[] = [];
+  private zombieQueue: { zombie: hz.Entity, health: number, speed: number, wave: number, isBoss: boolean, bossName: string }[] = [];
   private lastSpawnTime = 0;
   // HORIZON BUG WORKAROUND: Timer/Interval race conditions after destroy — store handle to cancel in cleanup().
   private queueInterval: number | null = null;
@@ -69,7 +69,7 @@ class ZombieSpawnPoint extends hz.Component<typeof ZombieSpawnPoint> {
   /**
    * Add a zombie to this spawn point’s queue
    */
-  private queueZombie(data: { zombie: hz.Entity, health: number, speed: number, wave: number }) {
+  private queueZombie(data: { zombie: hz.Entity, health: number, speed: number, wave: number, isBoss: boolean, bossName: string }) {
     if (data.zombie) {
       // FIX 2: Prevent adding the exact same zombie twice if event fires double.
       // HORIZON BUG WORKAROUND: Entity wrappers from different call sites are different
@@ -141,7 +141,9 @@ class ZombieSpawnPoint extends hz.Component<typeof ZombieSpawnPoint> {
             health: capturedItem.health,
             speed: capturedItem.speed,
             wave: capturedItem.wave,
-            position: capturedPos
+            position: capturedPos,
+            isBoss: capturedItem.isBoss,
+            bossName: capturedItem.bossName,
           });
         }, 200);
         this.pendingReviveTimers.push(reviveTimer);

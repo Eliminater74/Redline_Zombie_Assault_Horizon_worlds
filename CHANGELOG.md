@@ -2,6 +2,16 @@
 
 ---
 
+## [26.1.9] — 2026-12-12
+
+### Boss
+
+- The wave-5 boss was easy to miss. With no Lich prefab it used a normal model, about 4× health, and a small speed cut, so it died in the pack and only the red panel changed.
+- The boss is now twice as tall, at least 800 health (8× the wave, capped at 4000), and about half speed. Its reach and collision radius match the size. Headshots count only above the raised head, so chest shots on the giant are not headshots.
+- A red popup shows the boss name when that zombie actually revives. Normal zombies scale back to 1 so a reused mesh does not stay giant.
+
+---
+
 ## [26.1.8] — 2026-12-12
 
 ### Fixed
