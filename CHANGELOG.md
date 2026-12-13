@@ -2,6 +2,24 @@
 
 ---
 
+## [26.1.6] — 2026-12-12
+
+### Boss waves
+
+- **SpawnManager.ts** — Waves 5, 10, 15, and every 5th wave after that spawn one boss as part of the normal zombie count. The boss uses the lich prefab when it is assigned on WaveManager. Health is 4x the wave health, capped at 2000. Walk speed is 85% of the wave speed, and never below 0.9. If the lich asset is missing, a normal model is used and a warning is logged. A failed boss spawn builds a new lich controller instead of dropping the boss.
+- **WaveManager.ts** — The HUD is told the boss name when the wave number updates, including wave skip. Names cycle: THE BUTCHER, THE GRAVEKING, THE HOLLOW SAINT, THE RED WARDEN, THE BONE CHOIR.
+- **HUD.ts** — On a boss wave the top panel label changes from WAVE to BOSS, the border turns red, and the boss name is shown under the number.
+- **Events.ts** — `viewWave` carries an optional `bossName`.
+- **Changelog.ts** — The in-world sign tells players about boss waves.
+
+### Compile fix
+
+- **SpawnManager.ts** — Restored `refundZombie()`. Horizon reported `Property 'refundZombie' does not exist on type 'SpawnManager'` at WaveManager line 549. The method adds one replacement zombie and does nothing while a wave reset is clearing the board. The current death path still uses `handleZombieDeath(zombie, replace)` and does not call this method, so a stuck death is still counted once.
+
+Assign the Lich prefab on the Wave Manager entity in the desktop editor. Without it, the boss still has boss health but uses a normal zombie model.
+
+---
+
 ## [26.1.5] — 2026-12-12
 
 ### Stability & Bug Fixes

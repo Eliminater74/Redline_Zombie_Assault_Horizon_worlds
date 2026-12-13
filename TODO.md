@@ -44,7 +44,7 @@ Horizon Worlds has Noesis UI built into the editor. Migrating from `horizon/ui` 
 ## 🧟 ZOMBIE / GAMEPLAY
 
 - [ ] **Wave Difficulty Preview** — Before wave starts, flash "WAVE 5 — FAST ZOMBIES" or similar based on speed/health scaling.
-- [ ] **Boss Wave** — Every 5th wave spawns one high-HP named zombie (e.g. "THE BUTCHER") with different model.
+- [x] **Boss Wave** — Every 5th wave spawns one high-HP named zombie (e.g. "THE BUTCHER") with the lich model.
 - [ ] **Kill Bonus Rounds** — Random wave modifier: "DOUBLE XP ROUND", "HEADSHOTS ONLY FOR BONUS", etc.
 - [ ] **Zombie Variants by Wave** — Force lich/skeleton types on higher waves instead of random mix.
 - [ ] **On-Death Loot Scaling** — Higher waves = higher ammo drop chance (currently flat 41.6%).

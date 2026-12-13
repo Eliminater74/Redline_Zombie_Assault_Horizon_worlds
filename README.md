@@ -7,13 +7,18 @@
 [![Repo Size](https://img.shields.io/github/repo-size/Eliminater74/Redline_Zombie_Assault_Horizon_worlds?style=flat&color=orange)](https://github.com/Eliminater74/Redline_Zombie_Assault_Horizon_worlds)
 [![TypeScript](https://img.shields.io/badge/TypeScript-4.7.4-3178C6?style=flat&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Platform](https://img.shields.io/badge/Platform-Meta%20Horizon%20Worlds-blueviolet?style=flat&logo=meta)](https://www.meta.com/horizon-worlds/)
-[![Version](https://img.shields.io/badge/Version-v26.1.5-red?style=flat)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-v26.1.6-red?style=flat)](CHANGELOG.md)
 
 A wave-based zombie survival game built in [Meta Horizon Worlds](https://www.meta.com/horizon-worlds/). Fight through endless waves of increasingly aggressive zombies, earn XP, level up, and compete on five separate leaderboards.
 
-**Current Version:** v26.1.5
+**Current Version:** v26.1.6
 
 ---
+
+## What's New — v26.1.6
+
+- **Boss every 5th wave** — one lich with 4x health. Wave 5 is THE BUTCHER. The wave panel turns red and shows the name.
+- **Compile fix** — `refundZombie` is back on the spawn manager so Horizon can typecheck WaveManager.
 
 ## What's New — v26.1.5
 

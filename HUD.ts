@@ -40,7 +40,10 @@ export class HUD extends ui.UIComponent<typeof HUD> {
   ammoWidth = new ui.Binding<string>('100%');
   
   wave = new ui.Binding<number>(1);
-  waveScale = new ui.Binding<number>(1); 
+  waveScale = new ui.Binding<number>(1);
+  waveLabel = new ui.Binding<string>('WAVE');
+  bossName = new ui.Binding<string>('');
+  waveBorder = new ui.Binding<string>('#00e5ff'); 
 
   // Game End Notification
   gameEndVisible = new ui.Binding<boolean>(false);
@@ -105,7 +108,7 @@ export class HUD extends ui.UIComponent<typeof HUD> {
   // PRESTART
   // ---------------------------------------------------------
   preStart(): void {
-    console.log("[HUD] Script Loaded v26.1.5");
+    console.log("[HUD] Script Loaded v26.1.6");
     
     // Initialize Sub-Components if not already done
     if (!this.proximitySensor) this.proximitySensor = new HUD_ProximitySensor(this);
@@ -293,8 +296,8 @@ export class HUD extends ui.UIComponent<typeof HUD> {
     const sub3 = this.connectNetworkEvent(
       player,
       Events.viewWave,
-      (data: { wave: number }) => {
-        this.viewWave({ wave: data.wave }); 
+      (data: { wave: number, bossName?: string }) => {
+        this.viewWave(data);
       }
     );
     this.registerPlayerSubscription(player, sub3);
@@ -423,10 +426,14 @@ export class HUD extends ui.UIComponent<typeof HUD> {
   // ---------------------------------------------------------
   // WAVE UPDATE (With "Pop" Animation!)
   // ---------------------------------------------------------
-  viewWave(data: { wave: number }) {
+  viewWave(data: { wave: number, bossName?: string }) {
     this.currentWave = data.wave; // Synced with server
     this.wave.set(data.wave);
-    this.waveScale.set(1.5); 
+    const boss = data.bossName ?? '';
+    this.bossName.set(boss);
+    this.waveLabel.set(boss ? 'BOSS' : 'WAVE');
+    this.waveBorder.set(boss ? '#ff4444' : '#00e5ff');
+    this.waveScale.set(1.5);
     this.async.setTimeout(() => {
       this.waveScale.set(1.0);
     }, 300);
@@ -858,9 +865,9 @@ export class HUD extends ui.UIComponent<typeof HUD> {
     return ui.View({
       children: [
         ui.Text({
-          text: 'WAVE',
+          text: this.waveLabel,
           style: {
-            fontSize: 13, textAlign: 'center', color: '#00e5ff',
+            fontSize: 13, textAlign: 'center', color: this.waveBorder,
             fontFamily: 'Roboto-Mono', fontWeight: 'bold', letterSpacing: 3,
             marginBottom: -8,
           }
@@ -870,8 +877,17 @@ export class HUD extends ui.UIComponent<typeof HUD> {
           style: {
             fontSize: 60, textAlign: 'center',
             fontFamily: 'Roboto-Mono', color: '#ffffff', fontWeight: 'bold',
-            textShadowColor: '#00e5ff', textShadowOffset: [0, 0], textShadowRadius: 10,
+            textShadowColor: this.waveBorder, textShadowOffset: [0, 0], textShadowRadius: 10,
             transform: [{ scale: this.waveScale }],
+          }
+        }),
+        ui.Text({
+          text: this.bossName,
+          style: {
+            fontSize: 16, textAlign: 'center', color: '#ff4444',
+            fontFamily: 'Roboto-Mono', fontWeight: 'bold', letterSpacing: 1,
+            marginTop: 2,
+            display: this.bossName.derive(name => name ? 'flex' : 'none'),
           }
         })
       ],
@@ -880,7 +896,7 @@ export class HUD extends ui.UIComponent<typeof HUD> {
         layoutOrigin: [0.5, 0],
         flexDirection: 'column', alignItems: 'center',
         backgroundColor: 'rgba(0,0,0,0.75)',
-        borderRadius: 12, borderWidth: 2, borderColor: '#00e5ff',
+        borderRadius: 12, borderWidth: 2, borderColor: this.waveBorder,
         paddingTop: 8, paddingBottom: 10, paddingLeft: 20, paddingRight: 20,
       }
     });

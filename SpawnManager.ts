@@ -39,6 +39,11 @@ export class SpawnManager {
   private currentHealth = 100;
   private currentSpeed = 1.0;
   private currentWave = 1;
+  // One lich (or fallback) on every 5th wave. bossLeft stays 1 until that spawn is queued.
+  private bossLeft = 0;
+  private bossController: hz.SpawnController | null = null;
+  private bossHealth = 100;
+  private bossSpeed = 1.0;
   private isClearing = false;
   private pendingSpawnCount = 0;
   private killedZombiesCount = 0;
@@ -106,9 +111,70 @@ export class SpawnManager {
          this.controllers.push(sc);
      }
 
+    this.prepareBoss();
+
     // Kickstart
     this.spawnNextBatch();
     this.startWatchdog(); 
+  }
+
+  /** Every 5th wave, one pool slot is a high-HP lich. It counts as one of the wave's zombies. */
+  private prepareBoss(): void {
+      this.bossLeft = 0;
+      this.bossController = null;
+      this.bossHealth = this.currentHealth;
+      this.bossSpeed = this.currentSpeed;
+      if (this.currentWave <= 0 || this.currentWave % 5 !== 0) return;
+
+      const sc = this.createBossController();
+      if (!sc) {
+          console.warn(`[SpawnManager] Wave ${this.currentWave} is a boss wave but no zombie asset is assigned.`);
+          return;
+      }
+      if (!this.props.lichZombie) {
+          console.warn(`[SpawnManager] Wave ${this.currentWave} has no lich prefab. Boss will use a normal model with boss health. Assign lichZombie on WaveManager.`);
+      }
+      this.bossController = sc;
+      this.bossLeft = 1;
+      this.bossHealth = Math.min(Math.round(this.currentHealth * 4), 2000);
+      this.bossSpeed = Math.max(0.9, this.currentSpeed * 0.85);
+      this.controllers.push(sc);
+  }
+
+  private createBossController(): hz.SpawnController | null {
+      const prefab = this.props.lichZombie;
+      if (prefab) {
+          return new hz.SpawnController(prefab, new hz.Vec3(0, -1500, 0), hz.Quaternion.one, hz.Vec3.one);
+      }
+      return this.createFreshController();
+  }
+
+  private claimBoss(sc: hz.SpawnController): boolean {
+      if (this.bossLeft <= 0 || sc !== this.bossController) return false;
+      this.bossLeft = 0;
+      return true;
+  }
+
+  /** Put the boss back in the queue. If its controller was disposed, build another lich. */
+  private restoreBoss(sc: hz.SpawnController, disposed: boolean): void {
+      this.bossLeft = 1;
+      if (!disposed) return;
+      const fresh = this.createBossController();
+      if (!fresh) return;
+      this.bossController = fresh;
+      const idx = this.controllers.indexOf(sc);
+      if (idx > -1) this.controllers[idx] = fresh;
+      else this.controllers.push(fresh);
+  }
+
+  /**
+   * One extra zombie for a stuck or failsafe death.
+   * WaveManager used to call this directly. handleZombieDeath now owns that
+   * path, but this method stays so the call still typechecks.
+   */
+  public refundZombie(): void {
+      if (this.isClearing) return;
+      this.zombiesRemainingToSpawn++;
   }
 
   public clearControllers(): void {
@@ -127,6 +193,8 @@ export class SpawnManager {
       this.zombieToController.clear();
       this.controllerTimestamps.clear();
       this.pendingSpawnCount = 0;
+      this.bossLeft = 0;
+      this.bossController = null;
   }
 
   /**
@@ -158,6 +226,8 @@ export class SpawnManager {
       this.reservedControllers.clear();
       this.zombieToController.clear();
       this.controllerTimestamps.clear();
+      this.bossLeft = 0;
+      this.bossController = null;
       this.isClearing = false;
       this.notifyUpdate();
   }
@@ -296,6 +366,8 @@ export class SpawnManager {
 		// HORIZON BUG WORKAROUND: spawn() can fail or resolve after a wave reset.
 		// Every callback is stamped with waveGeneration and ignored if the wave moved on.
 		const gen = this.waveGeneration;
+		// Boss fires first so a full pool cannot skip it as the last staggered slot.
+		availableWorkers.sort((a, b) => (a === this.bossController ? -1 : b === this.bossController ? 1 : 0));
 		availableWorkers.forEach((sc, index) => {
 			this.reservedControllers.add(sc);
 			if (this.isClearing || this.zombiesRemainingToSpawn <= 0) return;
@@ -307,6 +379,7 @@ export class SpawnManager {
 					return;
 				}
 
+				const spawningBoss = this.claimBoss(sc);
 				this.zombiesRemainingToSpawn--;
 				this.pendingSpawnCount++;
 				this.controllerTimestamps.set(sc, Date.now());
@@ -332,7 +405,8 @@ export class SpawnManager {
                     this.reservedControllers.delete(sc);
                     const idx = this.controllers.indexOf(sc);
                     try { sc.dispose(); } catch {}
-                    if (idx > -1) {
+                    if (spawningBoss) this.restoreBoss(sc, true);
+                    if (idx > -1 && this.controllers[idx] === sc) {
                         const fresh = this.createFreshController();
                         if (fresh) this.controllers[idx] = fresh;
                         else this.controllers.splice(idx, 1);
@@ -369,6 +443,10 @@ export class SpawnManager {
 							this.controllerTimestamps.delete(sc);
 							this.reservedControllers.delete(sc);
 							this.zombiesRemainingToSpawn++;
+							if (spawningBoss) {
+								try { sc.dispose(); } catch {}
+								this.restoreBoss(sc, true);
+							}
 							this.notifyUpdate();
 							this.scheduleSpawnRetry(500);
 							return;
@@ -391,8 +469,8 @@ export class SpawnManager {
 						this.zombieToController.set(zombie.id, sc);
 						this.component.sendLocalEvent(location, Events.queueZombie, {
 							zombie,
-							health: this.currentHealth,
-							speed: this.currentSpeed,
+							health: spawningBoss ? this.bossHealth : this.currentHealth,
+							speed: spawningBoss ? this.bossSpeed : this.currentSpeed,
 							wave: this.currentWave
 						});
 

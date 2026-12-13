@@ -171,6 +171,28 @@ class WaveManager extends hz.Component<typeof WaveManager> {
     return this.world.getServerPlayer().id === this.entity.owner.get().id;
   }
 
+  /** Name shown on the HUD for every 5th wave. Empty on a normal wave. */
+  private bossNameFor(waveNum: number): string {
+    if (waveNum <= 0 || waveNum % 5 !== 0) return '';
+    const names = [
+      'THE BUTCHER',
+      'THE GRAVEKING',
+      'THE HOLLOW SAINT',
+      'THE RED WARDEN',
+      'THE BONE CHOIR',
+    ];
+    const index = Math.floor(waveNum / 5) - 1;
+    return names[((index % names.length) + names.length) % names.length];
+  }
+
+  private sendWaveToHud(): void {
+    if (!this.props.HUD) return;
+    this.sendNetworkEvent(this.props.HUD, Events.viewWave, {
+      wave,
+      bossName: this.bossNameFor(wave),
+    });
+  }
+
   // -------------------------------------------------------------------------
   // LIFECYCLE
   // -------------------------------------------------------------------------
@@ -483,10 +505,7 @@ class WaveManager extends hz.Component<typeof WaveManager> {
     health = Math.min(health * healthIncrease, maxHealth); 
     speed = Math.min(speed * SpeedIncrease, maxSpeed);
 
-    // Update HUD with new wave number
-    if (this.props.HUD) {
-      this.sendNetworkEvent(this.props.HUD, Events.viewWave, { wave });
-    }
+    this.sendWaveToHud();
     
     // Play new wave sound effect
     // HORIZON BUG WORKAROUND: Audio double-play — always stop before play on AudioGizmo.
@@ -544,9 +563,8 @@ class WaveManager extends hz.Component<typeof WaveManager> {
     }
     const zombie = data.zombie;
 
-    // A death with no killer (stuck, despawn, failsafe) needs exactly one
-    // replacement. handleZombieDeath owns that increment. Calling refundZombie
-    // here as well double-counted when the controller lookup missed.
+    // A death with no killer needs one replacement. handleZombieDeath owns that.
+    // Do not also increment here.
 
     // Chance to spawn ammo pickup
     // FIX: Unlimited drops during wave (Cleanup only happens at end of wave)
@@ -602,10 +620,7 @@ class WaveManager extends hz.Component<typeof WaveManager> {
     this.winConditionPending = false; // Reset flag for fresh game
     this.newWave();
     
-    // Update HUD with wave 1
-    if (this.props.HUD) {
-      this.sendNetworkEvent(this.props.HUD, Events.viewWave, { wave });
-    }
+    this.sendWaveToHud();
     
 
   }
@@ -696,9 +711,7 @@ class WaveManager extends hz.Component<typeof WaveManager> {
     health = Math.min(health * healthIncrease, maxHealth);
     speed = Math.min(speed * SpeedIncrease, maxSpeed);
 
-    if (this.props.HUD) {
-      this.sendNetworkEvent(this.props.HUD, Events.viewWave, { wave });
-    }
+    this.sendWaveToHud();
     
     // Restart
     this.waveTransitionTimer = this.async.setTimeout(() => {
