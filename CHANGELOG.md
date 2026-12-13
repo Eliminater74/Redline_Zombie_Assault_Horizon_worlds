@@ -1,5 +1,11 @@
 # Redline: Zombie Assault — Changelog
 
+**Current world version:** v26.1.9 (December 13, 2026)
+
+**TypeScript:** 4.7.4. That is the compiler shipped with the Horizon desktop editor, and it is the compiler the test build uses. A newer TypeScript on npm would not change this world. `package.json` and `editor_scripts` both stay on 4.7.4.
+
+This December update is what players see on the in-world changelog sign and the notes sign.
+
 ---
 
 ## [26.1.9] — 2026-12-12
@@ -9,6 +15,7 @@
 - The wave-5 boss was easy to miss. With no Lich prefab it used a normal model, about 4× health, and a small speed cut, so it died in the pack and only the red panel changed.
 - The boss is now twice as tall, at least 800 health (8× the wave, capped at 4000), and about half speed. Its reach and collision radius match the size. Headshots count only above the raised head, so chest shots on the giant are not headshots.
 - A red popup shows the boss name when that zombie actually revives. Normal zombies scale back to 1 so a reused mesh does not stay giant.
+- **Changelog.ts** / **notes.ts** / **README.md** / **VERSION** — The in-world signs and the repo notes list this December update for other players and creators. Version file is v26.1.9. TypeScript stays at 4.7.4.
 
 ---
 
@@ -61,7 +68,7 @@ Assign the Lich prefab on the Wave Manager entity in the desktop editor. Without
 
 ### Still needs a live test
 
-Desktop Editor, VR preview, and a published private session. Especially wave reset during a spawn, a solo published join (Force Hold), and a 2-player late join.
+Desktop editor test build, and a headset preview if one is connected. This world cannot publish a private build. Especially wave reset during a spawn, a solo join (Force Hold), and a 2-player late join.
 
 ---
 

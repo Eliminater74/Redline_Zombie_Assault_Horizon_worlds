@@ -11,13 +11,20 @@
 
 A wave-based zombie survival game built in [Meta Horizon Worlds](https://www.meta.com/horizon-worlds/). Fight through endless waves of increasingly aggressive zombies, earn XP, level up, and compete on five separate leaderboards.
 
-**Current Version:** v26.1.9
+**Current Version:** v26.1.9 (December 13, 2026)
+
+**TypeScript:** 4.7.4 — the Horizon desktop editor compiles the test build with this version. It was checked on December 13 and left unchanged.
 
 ---
 
 ## What's New — v26.1.9
 
 - **The boss is a giant** — twice as tall, about 8× health (at least 800), and about half speed. Its name pops up in red when it walks in. A missing Lich prefab no longer hides it in the crowd.
+- **In-world signs** — the changelog sign and the notes sign list the December updates, including TypeScript 4.7.4.
+
+## What's New — v26.1.8
+
+- **Boss name compiles** — `viewWave` always sends `bossName` as a required string. Horizon drops optional fields on network events.
 
 ## What's New — v26.1.7
 
@@ -57,6 +64,7 @@ See [CHANGELOG.md](CHANGELOG.md) for full version history.
 - Earn XP for every kill, headshot, wave clear, and survival bonus — level up to show your rank.
 - Compete for high scores on five persistent leaderboards: Waves, Kills, Headshots, Level, and Ammo Collected.
 - Solo or multiplayer — zombie targeting spreads across all players so no single player gets overwhelmed.
+- Phones can play. Aim with the camera. The main button fires and the second button reloads. You do not have to grab the gun. VR still grabs the gun by hand.
 
 ---
 
@@ -71,7 +79,8 @@ See [CHANGELOG.md](CHANGELOG.md) for full version history.
 - **Hit Rush** — wounding a zombie without killing it causes it to charge the shooter at 1.9× speed for 1.5 seconds
 - **Sound awareness** — zombies investigate gunshot and ammo pickup positions within range
 - **Stuck recovery** — persistently stuck zombies are automatically teleported to a valid position
-- **Zombie variants** — Female, Male, Skeleton, Lich, Henchman — Samurai coming soon
+- **Zombie variants** — Female, Male, Skeleton, Lich, Henchman, Samurai
+- **Boss every 5th wave** — one giant (THE BUTCHER on wave 5, then Graveking, Hollow Saint, Red Warden, Bone Choir). Twice as tall, at least 800 health, about half speed. The panel turns red and the name pops up.
 
 ### Spawn System
 
@@ -153,7 +162,7 @@ Scripts live in the Meta Horizon Worlds local script editor and are synced via t
 
 - Meta Horizon Worlds desktop app
 - Node.js (for TypeScript type checking locally)
-- `typescript` 4.7.4 (installed via `npm install`)
+- `typescript` 4.7.4 (installed via `npm install`). Do not bump this. The Horizon desktop editor and the test build both compile with 4.7.4.
 
 ### Type Checking
 
