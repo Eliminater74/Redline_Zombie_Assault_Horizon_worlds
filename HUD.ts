@@ -1,6 +1,8 @@
 import * as hz from 'horizon/core';
 import * as ui from 'horizon/ui';
 import { Events } from 'Events';
+import { GameConfig } from 'GameConfig';
+import { CLOCK_ZONES, clockZoneAt, formatZoneTime, nextClockZone, zoneOffsetMinutes } from 'PlayerClock';
 import { playerLookupMap } from 'GameState';
 import { HUD_ProximitySensor } from './HUD_ProximitySensor';
 import { HUD_KillFeed } from './HUD_KillFeed';
@@ -108,7 +110,7 @@ export class HUD extends ui.UIComponent<typeof HUD> {
   // PRESTART
   // ---------------------------------------------------------
   preStart(): void {
-    console.log("[HUD] Script Loaded v26.1.15");
+    console.log("[HUD] Script Loaded v26.1.16");
     
     // Initialize Sub-Components if not already done
     if (!this.proximitySensor) this.proximitySensor = new HUD_ProximitySensor(this);
@@ -1066,10 +1068,51 @@ export class HUD extends ui.UIComponent<typeof HUD> {
   }
 
   // =========================================================
-  // LOCAL CLOCK UI
+  // LOCAL CLOCK
+  // Zone 0 is US Eastern and follows daylight saving. A tap moves to the
+  // next zone and writes the index to PlayerData:tz on that player's profile.
   // =========================================================
+  loadTimeZone(player: hz.Player): number {
+    try {
+      const saved = this.world.persistentStorage.getPlayerVariable<number>(player, GameConfig.TZ_KEY);
+      if (typeof saved === 'number' && saved >= 0 && saved < CLOCK_ZONES.length) {
+        return Math.floor(saved);
+      }
+    } catch (e) {
+      this.warnTimezoneSave();
+    }
+    return 0;
+  }
+
+  cycleTimeZone(player: hz.Player) {
+    if (!player || !player.isValidReference.get()) return;
+    const current = this.playerZones.get(player.id) ?? 0;
+    const next = nextClockZone(current);
+    this.playerZones.set(player.id, next);
+    this.pushClock(player, Date.now());
+    try {
+      this.world.persistentStorage.setPlayerVariable(player, GameConfig.TZ_KEY, next);
+    } catch (e) {
+      this.warnTimezoneSave();
+    }
+  }
+
+  pushClock(player: hz.Player, utcMs: number) {
+    const zone = clockZoneAt(this.playerZones.get(player.id) ?? 0);
+    const offset = zoneOffsetMinutes(zone, utcMs);
+    this.clockTime.set(formatZoneTime(utcMs, offset), [player]);
+    this.clockZone.set(zone.name, [player]);
+  }
+
+  warnTimezoneSave() {
+    if (this.tzSaveWarned) return;
+    this.tzSaveWarned = true;
+    console.warn("[HUD] Clock zone could not be saved. In the desktop editor, add a Number variable named tz to the PlayerData group.");
+  }
+
   clockView(phone: boolean = false) {
-    return ui.View({
+    return ui.Pressable({
+      onClick: (player) => this.cycleTimeZone(player),
       style: {
         position: 'absolute',
         bottom: phone ? '36%' : 148,
@@ -1083,9 +1126,8 @@ export class HUD extends ui.UIComponent<typeof HUD> {
         paddingTop: 6, paddingBottom: 6, paddingLeft: 14, paddingRight: 14,
       },
       children: [
-        // Label
         ui.Text({
-          text: '🕐 SERVER TIME',
+          text: this.clockZone,
           style: {
             fontSize: 11,
             fontFamily: 'Roboto-Mono',

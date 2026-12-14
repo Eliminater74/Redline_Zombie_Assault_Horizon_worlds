@@ -26,6 +26,7 @@ export class GameConfig {
   private static readonly BASE_XP_KEY = "PlayerData:levelxp";
   private static readonly BASE_LEVEL_KEY = "PlayerData:plevel";
   private static readonly BASE_AMMO_KEY = "PlayerData:ammo";
+  private static readonly BASE_TZ_KEY = "PlayerData:tz";
 
   private static withVersion(baseKey: string): string {
     if (this.DATA_VERSION <= 1) return baseKey;
@@ -55,6 +56,11 @@ export class GameConfig {
 
   static get AMMO_KEY(): string {
     return this.withVersion(this.BASE_AMMO_KEY);
+  }
+
+  /** Zone index for the HUD clock. 0 is US Eastern. Number variable `tz` in the PlayerData group. */
+  static get TZ_KEY(): string {
+    return this.withVersion(this.BASE_TZ_KEY);
   }
 
   // Leaderboard Names (Match these in the World Editor!)

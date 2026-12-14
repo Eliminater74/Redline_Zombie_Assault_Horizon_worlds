@@ -19,6 +19,7 @@ class PersistenceDoctor extends Component<typeof PersistenceDoctor> {
     "PlayerData:xp",      
     "PlayerData:levelxp",
     "PlayerData:plevel",
+    "PlayerData:tz",
     "kills",
     "headshots",
     "wave",

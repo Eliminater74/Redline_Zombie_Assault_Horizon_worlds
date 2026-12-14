@@ -24,7 +24,9 @@ class Notes extends hz.Component<typeof Notes> {
             "   Wave 5 is still named THE BUTCHER.\n" +
             "   It is slow and takes a long time to kill.\n\n" +
             "5. Zombies that catch on a door or wall are pulled back onto the floor.\n\n" +
-            "Build v26.1.15 — TypeScript 4.7.4\n" +
+            "6. The clock starts on Eastern time.\n" +
+            "   Tap it to pick your zone. It stays on your profile.\n\n" +
+            "Build v26.1.16 — TypeScript 4.7.4\n" +
             "(The Horizon desktop editor compiles with 4.7.4.)\n\n" +
             "(These are known Horizon bugs being worked around. Thanks for your patience!)"
         );

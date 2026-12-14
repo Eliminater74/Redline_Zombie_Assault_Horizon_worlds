@@ -1,10 +1,20 @@
 # Redline: Zombie Assault — Changelog
 
-**Current world version:** v26.1.15 (December 14, 2026)
+**Current world version:** v26.1.16 (December 14, 2026)
 
 **TypeScript:** 4.7.4. That is the compiler shipped with the Horizon desktop editor, and it is the compiler the test build uses. A newer TypeScript on npm would not change this world. `package.json` and `editor_scripts` both stay on 4.7.4.
 
 This December update is what players see on the in-world changelog sign and the notes sign.
+
+---
+
+## [26.1.16] — 2026-12-14
+
+### HUD
+
+- **PlayerClock.ts** — Turns the server clock into a wall clock. Zone 0 is US Eastern and follows daylight saving (UTC−5 in winter, UTC−4 in summer). The list also has Central, Mountain, Arizona, Pacific, Alaska, Hawaii, UTC, UK, Europe, India, China, Japan, and Sydney.
+- **HUD.ts** — The clock label is the zone name instead of SERVER TIME. Each player sees their own zone. Tapping the clock moves to the next zone and saves the index with `setPlayerVariable` on `PlayerData:tz`. If that variable is not in the world yet, the clock still shows Eastern and the console asks for a Number variable named `tz` in the PlayerData group.
+- **GameConfig.ts** — `TZ_KEY` is `PlayerData:tz`.
 
 ---
 
