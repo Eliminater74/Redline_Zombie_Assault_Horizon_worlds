@@ -43,6 +43,9 @@ class LevelManager extends hz.Component<typeof LevelManager> {
   private processedZombieDeathSeq = new Map<string, number>();
   // HORIZON BUG WORKAROUND: Track one-shot join timers so cleanup() can cancel them.
   private pendingJoinTimers: number[] = [];
+  /** XP is counted in memory and written on a timer. A write per headshot stalls wave 30. */
+  private dirtyXpIds = new Set<number>();
+  private xpFlushTimer: number | null = null;
 
   private isServer(): boolean {
     return this.entity.owner.get().id === this.world.getServerPlayer().id;
@@ -65,6 +68,8 @@ class LevelManager extends hz.Component<typeof LevelManager> {
 
     // Load XP when players join
     this.connectCodeBlockEvent(this.entity, hz.CodeBlockEvents.OnPlayerEnterWorld, this.onPlayerEnter.bind(this));
+    this.connectCodeBlockEvent(this.entity, hz.CodeBlockEvents.OnPlayerExitWorld, this.onPlayerExit.bind(this));
+    this.xpFlushTimer = this.async.setInterval(() => this.flushDirtyXP(), 8000);
 
     console.log("[LevelManager] Initialized. Tracking XP and Levels.");
   }
@@ -120,8 +125,7 @@ class LevelManager extends hz.Component<typeof LevelManager> {
 
     this.playerXP.set(pid, newXP);
 
-    // Save to persistence and leaderboard
-    PersistenceManager.saveXP(this.world, player, newXP, newLevel);
+    this.dirtyXpIds.add(pid);
 
     // Send XP gain notification to player
     this.sendNetworkEvent(player, Events.xpGain, {
@@ -135,6 +139,8 @@ class LevelManager extends hz.Component<typeof LevelManager> {
     // Check for level up
     if (newLevel > oldLevel) {
       this.playerLevel.set(pid, newLevel);
+      PersistenceManager.saveXP(this.world, player, newXP, newLevel);
+      this.dirtyXpIds.delete(pid);
       console.log(`[LevelManager] ${player.name.get()} leveled up to ${newLevel}!`);
 
       this.sendNetworkEvent(player, Events.levelUp, {
@@ -212,7 +218,33 @@ class LevelManager extends hz.Component<typeof LevelManager> {
   }
 
   private onEndGame() {
+    this.flushDirtyXP();
     this.playersInGame.clear();
+  }
+
+  private flushDirtyXP(): void {
+    if (this.dirtyXpIds.size === 0) return;
+    const ids: number[] = [];
+    this.dirtyXpIds.forEach(id => ids.push(id));
+    this.dirtyXpIds.clear();
+    const players = this.world.getPlayers();
+    for (let i = 0; i < ids.length; i++) {
+      const player = players.find(p => p.id === ids[i]);
+      if (!player || !player.isValidReference.get()) continue;
+      const xp = this.playerXP.get(player.id) ?? 0;
+      const level = this.calculateLevel(xp);
+      PersistenceManager.saveXP(this.world, player, xp, level);
+    }
+  }
+
+  private onPlayerExit(player: hz.Player): void {
+    if (!this.dirtyXpIds.has(player.id)) return;
+    this.dirtyXpIds.delete(player.id);
+    try {
+      if (!player.isValidReference.get()) return;
+      const xp = this.playerXP.get(player.id) ?? 0;
+      PersistenceManager.saveXP(this.world, player, xp, this.calculateLevel(xp));
+    } catch (e) { /* player already gone */ }
   }
 
   private onPlayerEnter(player: hz.Player) {
@@ -255,6 +287,10 @@ class LevelManager extends hz.Component<typeof LevelManager> {
 
   // HORIZON BUG WORKAROUND: Cancel pending join timers if component is destroyed mid-game.
   cleanup(): void {
+    if (this.xpFlushTimer !== null) {
+      this.async.clearInterval(this.xpFlushTimer);
+      this.xpFlushTimer = null;
+    }
     this.pendingJoinTimers.forEach(t => this.async.clearTimeout(t));
     this.pendingJoinTimers = [];
   }

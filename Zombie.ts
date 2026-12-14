@@ -10,6 +10,21 @@ import { registerZombie, unregisterZombie, IUpdatable } from 'ZombieUpdateManage
 // Shared across all Zombie instances — tracks zombie count per target player for cooperative targeting in multiplayer.
 const targetPressure = new Map<number, number>();
 
+// One floating number per bullet stalls the world once a wave has dozens of
+// zombies and full-auto guns. Keep a few on screen, not one per hit.
+const damageFxTimes: number[] = [];
+const MAX_DAMAGE_FX = 8;
+const DAMAGE_FX_LIFE_MS = 1600;
+
+function canShowDamageFx(now: number): boolean {
+  while (damageFxTimes.length > 0 && now - damageFxTimes[0] > DAMAGE_FX_LIFE_MS) {
+    damageFxTimes.shift();
+  }
+  if (damageFxTimes.length >= MAX_DAMAGE_FX) return false;
+  damageFxTimes.push(now);
+  return true;
+}
+
 /**
  * ============================================================================
  * ZOMBIE AI CONTROLLER
@@ -124,6 +139,8 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
 
   /** Timestamp of last proximity alert sent to HUD */
   private lastProximityCheckTime = 0;
+  /** Last time this zombie showed a hit number and flinch. */
+  private lastDamageFxTime = 0;
 
   // ============================================================================
   // OPTIMIZATION: THROTTLING (Quest Performance)
@@ -959,31 +976,34 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
         this.agent.maxSpeed.set(this.spawnSpeed * 1.3);
     }
 
-    // FLOATING DAMAGE NUMBER
-    if (this.props.floatingDamageAsset) {
-        const offset = new hz.Vec3(
-            (Math.random() - 0.5) * 0.5, 
-            1.6 + Math.random() * 0.5, 
-            (Math.random() - 0.5) * 0.5
-        );
-        const spawnPos = (data.hitPos || this.entity.position.get()).add(offset);
-        
-        // HORIZON BUG WORKAROUND: SpawnGizmo null checks — spawnAsset can return null/empty; always null-check.
-        this.world.spawnAsset(this.props.floatingDamageAsset, spawnPos).then(entities => {
-             if (!entities || entities.length === 0) return;
-             const spawnedEntity = entities[0];
-             if (!spawnedEntity) return;
-             this.sendNetworkEvent(spawnedEntity, Events.initFloatingDamage, {
-                 amount: finalDamage,
-                 isHeadshot: finalDamage > data.damage
-             });
-        }).catch(e => {
-             console.error("[Zombie] Failed to spawn floating damage:", e);
-        });
-    }
+    // A number and a flinch at most a few times a second per zombie, and at
+    // most 8 numbers in the world. Wave 30 is 90 zombies at full health, so
+    // one networked object per bullet freezes clients and kicks them.
+    const fxNow = Date.now();
+    if (fxNow - this.lastDamageFxTime >= 300) {
+        this.lastDamageFxTime = fxNow;
+        this.sendNetworkBroadcastEvent(Events.zombieHitAnim, { zombie: this.entity });
 
-    // Trigger hit animation on all clients
-    this.sendNetworkBroadcastEvent(Events.zombieHitAnim, { zombie: this.entity });
+        if (this.props.floatingDamageAsset && canShowDamageFx(fxNow)) {
+            const offset = new hz.Vec3(
+                (Math.random() - 0.5) * 0.5,
+                1.6 + Math.random() * 0.5,
+                (Math.random() - 0.5) * 0.5
+            );
+            const spawnPos = (data.hitPos || this.entity.position.get()).add(offset);
+            this.world.spawnAsset(this.props.floatingDamageAsset, spawnPos).then(entities => {
+                 if (!entities || entities.length === 0) return;
+                 const spawnedEntity = entities[0];
+                 if (!spawnedEntity) return;
+                 this.sendNetworkEvent(spawnedEntity, Events.initFloatingDamage, {
+                     amount: finalDamage,
+                     isHeadshot: finalDamage > data.damage
+                 });
+            }).catch(e => {
+                 console.error("[Zombie] Failed to spawn floating damage:", e);
+            });
+        }
+    }
   }
 
   /**

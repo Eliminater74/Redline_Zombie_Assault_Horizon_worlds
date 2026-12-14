@@ -1,10 +1,20 @@
 # Redline: Zombie Assault — Changelog
 
-**Current world version:** v26.1.18 (December 14, 2026)
+**Current world version:** v26.1.19 (December 14, 2026)
 
 **TypeScript:** 4.7.4. That is the compiler shipped with the Horizon desktop editor, and it is the compiler the test build uses. A newer TypeScript on npm would not change this world. `package.json` and `editor_scripts` both stay on 4.7.4.
 
 This December update is what players see on the in-world changelog sign and the notes sign.
+
+---
+
+## [26.1.19] — 2026-12-14
+
+### Performance
+
+- **Zombie.ts** — Each hit used to spawn a networked damage number and broadcast a flinch to every client. Wave 30 is 90 zombies at the 450 health cap, so full-auto fire flooded the instance until it stopped responding and kicked people. A zombie now shows a number and a flinch at most once every 300ms, and at most 8 numbers exist at once.
+- **PlayerManager.ts** — Kills, headshots, and ammo were written to the profile and the leaderboards on every kill, every headshot bullet, and every ammo pickup. Those totals stay in memory and are written every 8 seconds, and again when the player leaves or the match ends.
+- **LevelManager.ts** — XP was saved on every headshot hit. The bar still updates immediately. The profile write waits for the same 8 second flush, a level-up, or the player leaving.
 
 ---
 

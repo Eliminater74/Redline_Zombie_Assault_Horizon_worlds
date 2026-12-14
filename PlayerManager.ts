@@ -71,6 +71,9 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
   private afkCheckTimer: number | null = null;
   private playerListTimer: number | null = null;
   private playerSnapshotTimer: number | null = null;
+  /** Players whose kills, headshots, or ammo still need a profile write. */
+  private dirtyStatIds = new Set<number>();
+  private statFlushTimer: number | null = null;
 
   // COMBO SYSTEM (Restored)
   private playerLastKillTime = new Map<number, number>();
@@ -112,6 +115,10 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
       this.async.clearInterval(this.playerSnapshotTimer);
       this.playerSnapshotTimer = null;
     }
+    if (this.statFlushTimer !== null) {
+      this.async.clearInterval(this.statFlushTimer);
+      this.statFlushTimer = null;
+    }
     this.pendingTimers.forEach(t => this.async.clearTimeout(t));
     this.pendingTimers = [];
     clearPlayerSnapshots();
@@ -137,6 +144,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
         this.refreshPlayerSnapshots();
         this.startPlayerSnapshotPolling();
         this.startPlayerListBroadcast();
+        this.startStatFlush();
     }
     
     this.setupEvents();
@@ -144,6 +152,33 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
 
   // HORIZON BUG WORKAROUND: Cache player wrappers/positions once on the server so
   // HUD proximity and zombie AI don't each call world.getPlayers()/position.get() on their own timers.
+  private startStatFlush(): void {
+    if (this.statFlushTimer !== null) this.async.clearInterval(this.statFlushTimer);
+    this.statFlushTimer = this.async.setInterval(() => this.flushDirtyStats(), 8000);
+  }
+
+  private flushDirtyStats(): void {
+    if (!this.isServer() || this.dirtyStatIds.size === 0) return;
+    const ids: number[] = [];
+    this.dirtyStatIds.forEach(id => ids.push(id));
+    this.dirtyStatIds.clear();
+    const players = this.world.getPlayers();
+    for (let i = 0; i < ids.length; i++) {
+      const player = players.find(p => p.id === ids[i]);
+      if (!player || !player.isValidReference.get()) continue;
+      this.writeStoredStats(player);
+    }
+  }
+
+  private writeStoredStats(player: hz.Player): void {
+    const kills = this.playerKills.get(player.id);
+    if (kills !== undefined) PersistenceManager.saveKills(this.world, player, kills);
+    const headshots = this.playerHeadshots.get(player.id);
+    if (headshots !== undefined) PersistenceManager.saveHeadshots(this.world, player, headshots);
+    const ammo = this.playerAmmo.get(player.id);
+    if (ammo !== undefined) PersistenceManager.saveAmmo(this.world, player, ammo);
+  }
+
   private startPlayerSnapshotPolling(): void {
     if (this.playerSnapshotTimer !== null) {
       this.async.clearInterval(this.playerSnapshotTimer);
