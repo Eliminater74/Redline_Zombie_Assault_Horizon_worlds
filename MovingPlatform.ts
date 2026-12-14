@@ -1,8 +1,20 @@
 import * as hz from 'horizon/core';
 
 /**
+ * Decks other scripts can follow. `home` is where the platform was when
+ * the world opened, copied so a later position.set cannot change it.
+ */
+export type MovingDeck = {
+  entity: hz.Entity;
+  home: hz.Vec3;
+};
+
+export const movingDecks: MovingDeck[] = [];
+
+/**
  * MOVING PLATFORM
  * Moves an entity between waypoints or randomly.
+ * Stays still when someone is spawning so the floor is still under them.
  */
 class MovingPlatform extends hz.Component<typeof MovingPlatform> {
   static propsDefinition = {
@@ -25,6 +37,11 @@ class MovingPlatform extends hz.Component<typeof MovingPlatform> {
     randomRadius: { type: hz.PropTypes.Number, default: 15 }, 
     randomMinHeight: { type: hz.PropTypes.Number, default: 5 },
     randomMaxHeight: { type: hz.PropTypes.Number, default: 15 },
+
+    // How long to stay still after the world opens and after each join.
+    // The avatar has no collision for the first few seconds, so a moving
+    // floor slides out from under the spawn and they fall onto the roof.
+    spawnHold: { type: hz.PropTypes.Number, default: 6.5 },
   };
 
   private waypoints: hz.Vec3[] = [];
@@ -34,9 +51,24 @@ class MovingPlatform extends hz.Component<typeof MovingPlatform> {
   private pauseTimer: number | null = null;
   private startPos: hz.Vec3 = hz.Vec3.zero;
   private targetPos: hz.Vec3 | null = null; // Fix: Allow null for safety check
+  /** World time (ms) before the platform is allowed to move. */
+  private holdUntil = 0;
+
+  preStart() {
+    // A join during play stops the deck until that player has collision.
+    this.connectCodeBlockEvent(
+      this.entity,
+      hz.CodeBlockEvents.OnPlayerEnterWorld,
+      () => this.extendHold()
+    );
+  }
 
   start() {
-    this.startPos = this.entity.position.get();
+    const here = this.entity.position.get();
+    this.startPos = new hz.Vec3(here.x, here.y, here.z);
+    this.rememberDeck(this.startPos);
+    // Cover players already in the world when this script starts.
+    this.extendHold();
 
     // 1. Collect Valid Waypoints
     const wps = [
@@ -46,17 +78,19 @@ class MovingPlatform extends hz.Component<typeof MovingPlatform> {
     ];
     this.waypoints = [];
     for (const wp of wps) {
-        if (wp) this.waypoints.push(wp.position.get());
+        if (!wp) continue;
+        // Copy. A live Vec3 from a child waypoint would move with the deck
+        // and the target would chase the platform forever.
+        const p = wp.position.get();
+        this.waypoints.push(new hz.Vec3(p.x, p.y, p.z));
     }
 
     // 2. Initialize State
     if (this.waypoints.length > 0) {
-        // WAYPOINT MODE
-        // Snap to first waypoint
-        this.entity.position.set(this.waypoints[0]);
-        
-        // Target is the SECOND waypoint (or loop back to first if only 1, but we checked length)
-        this.currentTargetIndex = 1 % this.waypoints.length;
+        // Stay where the world placed the platform. Snapping to waypoint 0
+        // on the first frame is what slides the floor away before a player
+        // finishes spawning. The first trip starts after the hold.
+        this.currentTargetIndex = 0;
         this.targetPos = this.waypoints[this.currentTargetIndex];
     } else {
         // RANDOM MODE
@@ -73,6 +107,7 @@ class MovingPlatform extends hz.Component<typeof MovingPlatform> {
   }
 
   onUpdate() {
+    if (Date.now() < this.holdUntil) return;
     if (this.isPaused || !this.targetPos) return;
 
     const currentPos = this.entity.position.get();
@@ -150,6 +185,8 @@ class MovingPlatform extends hz.Component<typeof MovingPlatform> {
   // BUG FIX: Was named dispose() — Horizon calls cleanup(), not dispose().
   // The 50ms update interval was running forever because dispose() was never invoked.
   cleanup() {
+    const deckIndex = movingDecks.findIndex(deck => deck.entity.id === this.entity.id);
+    if (deckIndex >= 0) movingDecks.splice(deckIndex, 1);
     if (this.updateInterval !== null) {
       this.async.clearInterval(this.updateInterval);
       this.updateInterval = null;

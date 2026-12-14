@@ -1,10 +1,19 @@
 # Redline: Zombie Assault — Changelog
 
-**Current world version:** v26.1.13 (December 14, 2026)
+**Current world version:** v26.1.14 (December 14, 2026)
 
 **TypeScript:** 4.7.4. That is the compiler shipped with the Horizon desktop editor, and it is the compiler the test build uses. A newer TypeScript on npm would not change this world. `package.json` and `editor_scripts` both stay on 4.7.4.
 
 This December update is what players see on the in-world changelog sign and the notes sign.
+
+---
+
+## [26.1.14] — 2026-12-14
+
+### Lobby
+
+- **MovingPlatform.ts** — The deck no longer jumps to the first waypoint the moment the world opens. It stays where it was built for 6.5 seconds at start, and again for 6.5 seconds each time a player joins, so the floor is still under them while the avatar gains collision. Waypoint positions are copied so a child waypoint cannot drag the target along with the deck.
+- **LobbySpawnGuard.ts** — A join is placed on a lobby spawn immediately and again across the next several seconds, because Horizon often drops the body back at the original spot after the first teleport. If the deck has already traveled, that spawn gizmo is shifted by the same amount before the teleport. Editors are placed on join. The catch zone under the platform still leaves editors alone.
 
 ---
 

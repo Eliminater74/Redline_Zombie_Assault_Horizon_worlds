@@ -12,7 +12,8 @@ class Notes extends hz.Component<typeof Notes> {
     if (textGizmo) {
         textGizmo.text.set(
             "⚠️ IMPORTANT NOTES ⚠️\n\n" +
-            "1. When you join, weapons can take up to 30 seconds to spawn. Please wait!\n\n" +
+            "1. When you join, you are placed on the moving lobby.\n" +
+            "   Weapons can take up to 30 seconds to spawn. Please wait!\n\n" +
             "2. If your weapons disappear or float away, DON'T PANIC!\n" +
             "   Our 'Watchdog' system will detect it and give you new ones in about 5 seconds.\n\n" +
             "3. On a phone, aim with the camera.\n" +
@@ -23,7 +24,7 @@ class Notes extends hz.Component<typeof Notes> {
             "   Wave 5 is still named THE BUTCHER.\n" +
             "   It is slow and takes a long time to kill.\n\n" +
             "5. Zombies that catch on a door or wall are pulled back onto the floor.\n\n" +
-            "Build v26.1.13 — TypeScript 4.7.4\n" +
+            "Build v26.1.14 — TypeScript 4.7.4\n" +
             "(The Horizon desktop editor compiles with 4.7.4.)\n\n" +
             "(These are known Horizon bugs being worked around. Thanks for your patience!)"
         );
