@@ -675,6 +675,10 @@ class WaveManager extends hz.Component<typeof WaveManager> {
   private placeSpeedDrops(count: number): void {
     if (!this.isServer() || !this.props.speedDrop || count <= 0) return;
     this.randomNavPoints(count).then(points => {
+      if (points.length === 0) {
+        console.warn("[WaveManager] No nav point for a speed drop.");
+        return;
+      }
       points.forEach(pos => this.spawnSpeedDrop(pos));
     }).catch(e => {
       console.warn("[WaveManager] Speed drop nav sample failed", e);
@@ -759,20 +763,22 @@ class WaveManager extends hz.Component<typeof WaveManager> {
   /** Drops the creator's speed object on a nav-mesh spot. Caps how many stay on the ground. */
   private spawnSpeedDrop(pos: hz.Vec3): void {
     const rot = hz.Quaternion.fromEuler(new hz.Vec3(0, Math.random() * 360, 0));
-    const sc = new hz.SpawnController(this.props.speedDrop!, pos, rot, hz.Vec3.one);
-    sc.spawn()
-      .then(() => {
-        const entities = sc.rootEntities.get();
-        if (!entities || entities.length === 0) {
+    // SpawnController reparents a template's children and Horizon rejects that.
+    this.world.spawnAsset(this.props.speedDrop!, pos, rot, hz.Vec3.one)
+      .then(entities => {
+        if (!entities || entities.length === 0 || !entities[0]) {
           console.warn("[WaveManager] speed drop returned no entities.");
           return;
         }
-        entities.forEach(e => {
-          if (!e) return;
-          try { e.visible.set(false); e.visible.set(true); } catch {}
-          this.spawnedSpeedDrops.push(e);
-        });
+        const root = entities[0];
+        try {
+          root.position.set(pos);
+          root.visible.set(false);
+          root.visible.set(true);
+        } catch {}
+        this.spawnedSpeedDrops.push(root);
         this.trimSpeedDrops(8);
+        console.log(`[WaveManager] Speed drop at ${pos.x.toFixed(1)}, ${pos.y.toFixed(1)}, ${pos.z.toFixed(1)}`);
       }).catch(e => {
         console.error("[WaveManager] Failed to spawn speed pickup:", e);
       });
