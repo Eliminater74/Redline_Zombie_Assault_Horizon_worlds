@@ -7,15 +7,20 @@
 [![Repo Size](https://img.shields.io/github/repo-size/Eliminater74/Redline_Zombie_Assault_Horizon_worlds?style=flat&color=orange)](https://github.com/Eliminater74/Redline_Zombie_Assault_Horizon_worlds)
 [![TypeScript](https://img.shields.io/badge/TypeScript-4.7.4-3178C6?style=flat&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Platform](https://img.shields.io/badge/Platform-Meta%20Horizon%20Worlds-blueviolet?style=flat&logo=meta)](https://www.meta.com/horizon-worlds/)
-[![Version](https://img.shields.io/badge/Version-v26.1.9-red?style=flat)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-v26.1.10-red?style=flat)](CHANGELOG.md)
 
 A wave-based zombie survival game built in [Meta Horizon Worlds](https://www.meta.com/horizon-worlds/). Fight through endless waves of increasingly aggressive zombies, earn XP, level up, and compete on five separate leaderboards.
 
-**Current Version:** v26.1.9 (December 13, 2026)
+**Current Version:** v26.1.10 (December 14, 2026)
 
 **TypeScript:** 4.7.4 — the Horizon desktop editor compiles the test build with this version. It was checked on December 13 and left unchanged.
 
 ---
+
+## What's New — v26.1.10
+
+- **Random boss model** — each boss wave rolls one assigned zombie: female, male, skeleton, lich, henchman, or samurai. The title still follows the wave (wave 5 is THE BUTCHER).
+- **The boss lasts** — at least 5000 health, and it only takes 45% of a hit. Headshots on a boss stay at 2× instead of the wave multiplier.
 
 ## What's New — v26.1.9
 
@@ -80,7 +85,7 @@ See [CHANGELOG.md](CHANGELOG.md) for full version history.
 - **Sound awareness** — zombies investigate gunshot and ammo pickup positions within range
 - **Stuck recovery** — persistently stuck zombies are automatically teleported to a valid position
 - **Zombie variants** — Female, Male, Skeleton, Lich, Henchman, Samurai
-- **Boss every 5th wave** — one giant (THE BUTCHER on wave 5, then Graveking, Hollow Saint, Red Warden, Bone Choir). Twice as tall, at least 800 health, about half speed. The panel turns red and the name pops up.
+- **Boss every 5th wave** — one giant whose model is a random assigned zombie. Titles stay THE BUTCHER, Graveking, Hollow Saint, Red Warden, Bone Choir. At least 5000 health, half speed, and it only takes 45% of a hit. The panel turns red and the name pops up.
 
 ### Spawn System
 

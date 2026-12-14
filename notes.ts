@@ -19,9 +19,10 @@ class Notes extends hz.Component<typeof Notes> {
             "   The main button fires. The second button reloads.\n" +
             "   You do not need to grab the gun.\n\n" +
             "4. Every 5th wave has one giant boss.\n" +
-            "   Wave 5 is THE BUTCHER. The name pops up in red.\n" +
-            "   It is slow and takes a lot of shots.\n\n" +
-            "Build v26.1.9 — TypeScript 4.7.4\n" +
+            "   The body is a random zombie each time.\n" +
+            "   Wave 5 is still named THE BUTCHER.\n" +
+            "   It is slow and takes a long time to kill.\n\n" +
+            "Build v26.1.10 — TypeScript 4.7.4\n" +
             "(The Horizon desktop editor compiles with 4.7.4.)\n\n" +
             "(These are known Horizon bugs being worked around. Thanks for your patience!)"
         );

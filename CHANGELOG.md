@@ -1,10 +1,20 @@
 # Redline: Zombie Assault — Changelog
 
-**Current world version:** v26.1.9 (December 13, 2026)
+**Current world version:** v26.1.10 (December 14, 2026)
 
 **TypeScript:** 4.7.4. That is the compiler shipped with the Horizon desktop editor, and it is the compiler the test build uses. A newer TypeScript on npm would not change this world. `package.json` and `editor_scripts` both stay on 4.7.4.
 
 This December update is what players see on the in-world changelog sign and the notes sign.
+
+---
+
+## [26.1.10] — 2026-12-14
+
+### Boss
+
+- **SpawnManager.ts** — Each boss wave rolls one random prefab from the zombies assigned on Wave Manager (female, male, skeleton, lich, henchman, samurai). A failed spawn rebuilds that same model. The next boss wave rolls again. Health is at least 5000 (20× the wave, capped at 15000).
+- **Zombie.ts** — Bosses take 45% of incoming damage. Headshots on a boss stay at 2×, so a sniper or rifle cannot delete the giant in a few shots.
+- **Changelog.ts** / **notes.ts** — The signs tell players the body is random and the fight is longer. The name cycle is unchanged.
 
 ---
 

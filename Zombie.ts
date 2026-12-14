@@ -894,13 +894,15 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
         // The giant's chest sits above a normal zombie's head. Raise the line with the scale.
         const headLine = this.isBossZombie ? 3.2 : 1.6;
         if ((data.hitPos.y - myY) > headLine) {
-             // Calculate wave-scaled headshot multiplier
+             // Boss headshots stay at 2x. The wave bands would erase a giant in a few shots.
              let multiplier = 2;
-             if (this.spawnWave >= 40) multiplier = 7;
-             else if (this.spawnWave >= 30) multiplier = 6;
-             else if (this.spawnWave >= 20) multiplier = 5;
-             else if (this.spawnWave >= 10) multiplier = 4;
-             else if (this.spawnWave >= 4) multiplier = 3;
+             if (!this.isBossZombie) {
+               if (this.spawnWave >= 40) multiplier = 7;
+               else if (this.spawnWave >= 30) multiplier = 6;
+               else if (this.spawnWave >= 20) multiplier = 5;
+               else if (this.spawnWave >= 10) multiplier = 4;
+               else if (this.spawnWave >= 4) multiplier = 3;
+             }
 
              finalDamage *= multiplier;
 
@@ -912,6 +914,9 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
              }
         }
     }
+
+    // The giant soaks most of a hit. Without this, an assault rifle deletes 5000 HP in a few seconds.
+    if (this.isBossZombie) finalDamage *= 0.45;
 
     // Apply damage
     this.currentHealth = Math.max(0, this.currentHealth - finalDamage);

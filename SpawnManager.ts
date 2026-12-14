@@ -45,6 +45,8 @@ export class SpawnManager {
   private bossHealth = 100;
   private bossSpeed = 1.0;
   private bossName = '';
+  /** Prefab rolled for this boss wave. A failed spawn rebuilds the same one. */
+  private bossPrefab: hz.Asset | null = null;
   private isClearing = false;
   private pendingSpawnCount = 0;
   private killedZombiesCount = 0;
@@ -120,37 +122,48 @@ export class SpawnManager {
     this.startWatchdog(); 
   }
 
-  /** Every 5th wave, one pool slot is a high-HP lich. It counts as one of the wave's zombies. */
+  /** Every 5th wave, one pool slot is a random assigned zombie with boss health. */
   private prepareBoss(): void {
       this.bossLeft = 0;
       this.bossController = null;
+      this.bossPrefab = null;
       this.bossHealth = this.currentHealth;
       this.bossSpeed = this.currentSpeed;
       if (this.currentWave <= 0 || this.currentWave % 5 !== 0) return;
 
-      const sc = this.createBossController();
-      if (!sc) {
+      const variants = this.assignedZombiePrefabs();
+      if (variants.length === 0) {
           console.warn(`[SpawnManager] Wave ${this.currentWave} is a boss wave but no zombie asset is assigned.`);
           return;
       }
-      if (!this.props.lichZombie) {
-          console.warn(`[SpawnManager] Wave ${this.currentWave} has no lich prefab. Boss will use a normal model with boss health. Assign lichZombie on WaveManager.`);
-      }
+      this.bossPrefab = variants[Math.floor(Math.random() * variants.length)];
+      const sc = this.createBossController();
+      if (!sc) return;
       this.bossController = sc;
       this.bossLeft = 1;
-      // Wave 5 normals are about 150 HP. 4x of that dies in a couple of headshots
-      // and looks identical, so the giant has to be an obvious bullet sponge.
-      this.bossHealth = Math.min(Math.max(800, Math.round(this.currentHealth * 8)), 4000);
+      // Wave 5 normals are about 150 HP. 8x of that died in a few headshots.
+      // 5000 HP plus the damage cut in Zombie.hitZombie is a real fight.
+      this.bossHealth = Math.min(Math.max(5000, Math.round(this.currentHealth * 20)), 15000);
       this.bossSpeed = Math.max(0.55, this.currentSpeed * 0.55);
       this.controllers.push(sc);
+      console.log(`[SpawnManager] Wave ${this.currentWave} boss rolled 1 of ${variants.length} zombie models. Health ${this.bossHealth}.`);
+  }
+
+  private assignedZombiePrefabs(): hz.Asset[] {
+      const variants: hz.Asset[] = [];
+      if (this.props.femaleZombie) variants.push(this.props.femaleZombie);
+      if (this.props.maleZombie) variants.push(this.props.maleZombie);
+      if (this.props.skeletonZombie) variants.push(this.props.skeletonZombie);
+      if (this.props.lichZombie) variants.push(this.props.lichZombie);
+      if (this.props.henchmanZombie) variants.push(this.props.henchmanZombie);
+      if (this.props.samuraiZombie) variants.push(this.props.samuraiZombie);
+      return variants;
   }
 
   private createBossController(): hz.SpawnController | null {
-      const prefab = this.props.lichZombie;
-      if (prefab) {
-          return new hz.SpawnController(prefab, new hz.Vec3(0, -1500, 0), hz.Quaternion.one, hz.Vec3.one);
-      }
-      return this.createFreshController();
+      const prefab = this.bossPrefab;
+      if (!prefab) return null;
+      return new hz.SpawnController(prefab, new hz.Vec3(0, -1500, 0), hz.Quaternion.one, hz.Vec3.one);
   }
 
   private claimBoss(sc: hz.SpawnController): boolean {
@@ -159,7 +172,7 @@ export class SpawnManager {
       return true;
   }
 
-  /** Put the boss back in the queue. If its controller was disposed, build another lich. */
+  /** Put the boss back in the queue. If its controller was disposed, rebuild the same model. */
   private restoreBoss(sc: hz.SpawnController, disposed: boolean): void {
       this.bossLeft = 1;
       if (!disposed) return;
@@ -317,13 +330,7 @@ export class SpawnManager {
    * Call once at game-server start so wave-1 spawn() skips the load step entirely.
    */
   public preloadPool(targetSize: number = MAX_CONCURRENT_ZOMBIES): void {
-      const variants: hz.Asset[] = [];
-      if (this.props.maleZombie) variants.push(this.props.maleZombie);
-      if (this.props.femaleZombie) variants.push(this.props.femaleZombie);
-      if (this.props.skeletonZombie) variants.push(this.props.skeletonZombie);
-      if (this.props.lichZombie) variants.push(this.props.lichZombie);
-      if (this.props.henchmanZombie) variants.push(this.props.henchmanZombie);
-      if (this.props.samuraiZombie) variants.push(this.props.samuraiZombie);
+      const variants = this.assignedZombiePrefabs();
       if (variants.length === 0) return;
 
       // Load one controller per variant first — guarantees all bundles get cached.
@@ -701,13 +708,7 @@ export class SpawnManager {
   }
 
   private createFreshController(): hz.SpawnController | null {
-      const variants: hz.Asset[] = [];
-      if (this.props.maleZombie) variants.push(this.props.maleZombie);
-      if (this.props.femaleZombie) variants.push(this.props.femaleZombie);
-      if (this.props.skeletonZombie) variants.push(this.props.skeletonZombie);
-      if (this.props.lichZombie) variants.push(this.props.lichZombie);
-      if (this.props.henchmanZombie) variants.push(this.props.henchmanZombie);
-      if (this.props.samuraiZombie) variants.push(this.props.samuraiZombie);
+      const variants = this.assignedZombiePrefabs();
       if (variants.length === 0) return null;
       const prefab = variants[Math.floor(Math.random() * variants.length)];
       return new hz.SpawnController(prefab, new hz.Vec3(0, -1500, 0), hz.Quaternion.one, hz.Vec3.one);

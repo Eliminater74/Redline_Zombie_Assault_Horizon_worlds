@@ -11,12 +11,17 @@ class Changelog extends hz.Component<typeof Changelog> {
     const textGizmo = this.entity.as(hz.TextGizmo);
     if (textGizmo) {
         textGizmo.text.set(
-            "=== UPDATE v26.1.9 (Dec 13) ===\n" +
+            "=== UPDATE v26.1.10 (Dec 14) ===\n" +
             "TypeScript 4.7.4\n" +
             "Horizon desktop editor\n\n" +
             "BOSS — every 5th wave\n" +
-            "• One giant, twice as tall\n" +
-            "• At least 800 health\n" +
+            "• The model is random\n" +
+            "  Female, male, skeleton,\n" +
+            "  lich, henchman, or samurai\n" +
+            "• A new roll every boss wave\n" +
+            "• Twice as tall, much tougher\n" +
+            "• At least 5000 health\n" +
+            "• Headshots hurt less\n" +
             "• About half speed\n" +
             "• Red panel says BOSS\n" +
             "• Name pops up in red\n" +
@@ -25,10 +30,7 @@ class Changelog extends hz.Component<typeof Changelog> {
             "• Wave 15 — THE HOLLOW SAINT\n" +
             "• Wave 20 — THE RED WARDEN\n" +
             "• Wave 25 — THE BONE CHOIR\n" +
-            "• Then the names repeat\n" +
-            "• Lich prefab is optional.\n" +
-            "  Without it, the boss is a\n" +
-            "  giant normal zombie.\n\n" +
+            "• Then the names repeat\n\n" +
             "PHONE\n" +
             "• Shoot without grabbing\n" +
             "• Main button fires\n" +
