@@ -82,6 +82,10 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
   // HORIZON BUG WORKAROUND: Timer/Interval race conditions — track ALL one-shot timers so
   // cleanup() can cancel them if the component is destroyed while they're still pending.
   private pendingTimers: number[] = [];
+  /** Active 2-minute speed boost timers, keyed by player id. */
+  private speedTimers = new Map<number, number>();
+  private readonly normalMoveSpeed = 4.5;
+  private readonly boostedMoveSpeed = 7.2;
 
   private isServer(): boolean {
     return this.entity.owner.get().id === this.world.getServerPlayer().id;
@@ -419,6 +423,32 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
       });
       // Refresh this player's HUD stats panel immediately.
       this.sendPlayerStats(data.player);
+  }
+
+  /** Walk speed 4.5 -> 7.2 for 2 minutes. Another pickup refreshes the timer. */
+  onSpeedPickedUp(data: { player: hz.Player }): void {
+      if (!this.isServer()) return;
+      const player = data.player;
+      try {
+          if (!player.isValidReference.get()) return;
+          player.locomotionSpeed.set(this.boostedMoveSpeed);
+          this.world.ui.showPopupForPlayer(player, "SPEED  2:00", 2);
+      } catch (e) {
+          console.warn("[PlayerManager] Speed boost failed", e);
+          return;
+      }
+      const existing = this.speedTimers.get(player.id);
+      if (existing !== undefined) this.async.clearTimeout(existing);
+      const timer = this.async.setTimeout(() => {
+          this.speedTimers.delete(player.id);
+          try {
+              if (player.isValidReference.get()) {
+                  player.locomotionSpeed.set(this.normalMoveSpeed);
+                  this.world.ui.showPopupForPlayer(player, "Speed wore off", 2);
+              }
+          } catch {}
+      }, 120000);
+      this.speedTimers.set(player.id, timer);
   }
 
   onPlayerHeadshot(data: { player: hz.Player }) {

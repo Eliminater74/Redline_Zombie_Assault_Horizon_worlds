@@ -1,8 +1,11 @@
 import * as hz from 'horizon/core';
+import * as nav from 'horizon/navmesh';
+import NavMeshManager from 'horizon/navmesh';
 import { Events } from 'Events';
 import { GameConfig } from 'GameConfig';
 import { SpawnManager } from 'SpawnManager';
 import { PersistenceManager } from 'PersistenceManager';
+import { spawnLocations } from 'ZombieSpawnPoint';
 
 // ============================================================================
 // WAVE MANAGER
@@ -82,6 +85,12 @@ export let speed = initSpeed;
 /** Probability (0-1) of spawning ammo on zombie death */
 const ammoChance = 0.416;
 
+/** Probability (0-1) of spawning a speed pickup on zombie death. Rarer than ammo. */
+const speedDropChance = 0.18;
+
+/** Speed pickups left on the ground between waves. */
+const SPEED_WAVE_CARRYOVER = 2;
+
 /** Seconds to wait before unloading dead zombie (for death animation) */
 const zombieRemovalDelay = 2.5;
 
@@ -106,6 +115,8 @@ class WaveManager extends hz.Component<typeof WaveManager> {
 
     /** Ammo pickup prefab asset */
     ammo: { type: hz.PropTypes.Asset },
+    /** Speed pickup prefab. Attach SpeedPickup.ts to the object, then assign it here. */
+    speedDrop: { type: hz.PropTypes.Asset },
     /** Reference to the HUD entity for UI updates */
     HUD: { type: hz.PropTypes.Entity },
     /** Sound effect played when a new wave starts */
@@ -123,6 +134,9 @@ class WaveManager extends hz.Component<typeof WaveManager> {
 
   /** Ammo entities currently on the ground */
   private spawnedAmmo: hz.Entity[] = [];
+  private spawnedSpeedDrops: hz.Entity[] = [];
+  /** The nav mesh the zombies walk. Speed pickups are snapped onto it. */
+  private speedNavMesh: nav.NavMesh | null = null;
   private processedZombieDeathSeq = new Map<string, number>();
 
   
@@ -300,6 +314,8 @@ class WaveManager extends hz.Component<typeof WaveManager> {
 
     // CLEANUP: Delete old ammo boxes from our tracking array
     this.cleanupOldAmmo();
+    this.cleanupOldSpeedDrops();
+    this.placeSpeedDrops(2);
 
     // Reset stall watchdog
     this.lastActiveCount = -1;
@@ -594,6 +610,10 @@ class WaveManager extends hz.Component<typeof WaveManager> {
           console.error("[WaveManager] Failed to spawn ammo pickup:", e);
         });
     }
+
+    if (Math.random() < speedDropChance && this.props.speedDrop) {
+      this.placeSpeedDrops(1);
+    }
     
     // Hand off to Spawner. replace=true only for no-killer deaths during a live wave.
     if (this.spawner) {
@@ -645,8 +665,136 @@ class WaveManager extends hz.Component<typeof WaveManager> {
       } catch (e) { /* Ignore if already deleted */ }
     });
     this.spawnedAmmo = [];
-    
+    this.spawnedSpeedDrops.forEach(drop => {
+      try { this.world.deleteAsset(drop, true); } catch (e) { /* already gone */ }
+    });
+    this.spawnedSpeedDrops = [];
   }
+
+  /** Puts speed pickups on random spots of the zombie nav mesh. */
+  private placeSpeedDrops(count: number): void {
+    if (!this.isServer() || !this.props.speedDrop || count <= 0) return;
+    this.randomNavPoints(count).then(points => {
+      points.forEach(pos => this.spawnSpeedDrop(pos));
+    }).catch(e => {
+      console.warn("[WaveManager] Speed drop nav sample failed", e);
+    });
+  }
+
+  private async randomNavPoints(count: number): Promise<hz.Vec3[]> {
+    const mesh = await this.zombieNavMesh();
+    const anchors = spawnLocations.filter(e => {
+      try { return e.isValidReference.get(); } catch { return false; }
+    });
+    const points: hz.Vec3[] = [];
+    if (!mesh || anchors.length === 0) return points;
+
+    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity, y = 0;
+    anchors.forEach(anchor => {
+      const p = anchor.position.get();
+      if (p.x < minX) minX = p.x;
+      if (p.x > maxX) maxX = p.x;
+      if (p.z < minZ) minZ = p.z;
+      if (p.z > maxZ) maxZ = p.z;
+      y += p.y;
+    });
+    y /= anchors.length;
+    const pad = 6;
+    const spanX = Math.max(4, (maxX - minX) + pad * 2);
+    const spanZ = Math.max(4, (maxZ - minZ) + pad * 2);
+
+    let tries = 0;
+    while (points.length < count && tries < count * 8) {
+      tries++;
+      const x = (minX - pad) + Math.random() * spanX;
+      const z = (minZ - pad) + Math.random() * spanZ;
+      const snapped = mesh.getNearestPoint(new hz.Vec3(x, y, z), 12);
+      if (!snapped) continue;
+      const dx = snapped.x - x;
+      const dz = snapped.z - z;
+      if ((dx * dx + dz * dz) > 36) continue;
+      const spot = new hz.Vec3(snapped.x, snapped.y + 0.35, snapped.z);
+      if (this.tooCloseToSpeedDrop(spot, points)) continue;
+      points.push(spot);
+    }
+    return points;
+  }
+
+  private tooCloseToSpeedDrop(spot: hz.Vec3, pending: hz.Vec3[]): boolean {
+    const near = (other: hz.Vec3) => {
+      const dx = other.x - spot.x;
+      const dz = other.z - spot.z;
+      return (dx * dx + dz * dz) < 16;
+    };
+    if (pending.some(near)) return true;
+    for (let i = 0; i < this.spawnedSpeedDrops.length; i++) {
+      try {
+        if (this.spawnedSpeedDrops[i].isValidReference.get() && near(this.spawnedSpeedDrops[i].position.get())) {
+          return true;
+        }
+      } catch {}
+    }
+    return false;
+  }
+
+  private async zombieNavMesh(): Promise<nav.NavMesh | null> {
+    if (this.speedNavMesh) return this.speedNavMesh;
+    const meshes = await NavMeshManager.getInstance(this.world).getNavMeshes();
+    const anchor = spawnLocations.find(e => {
+      try { return e.isValidReference.get(); } catch { return false; }
+    });
+    if (anchor) {
+      const pos = anchor.position.get();
+      for (let i = 0; i < meshes.length; i++) {
+        if (meshes[i].getNearestPoint(pos, 8)) {
+          this.speedNavMesh = meshes[i];
+          return meshes[i];
+        }
+      }
+    }
+    this.speedNavMesh = meshes.length > 0 ? meshes[0] : null;
+    return this.speedNavMesh;
+  }
+
+  /** Drops the creator's speed object on a nav-mesh spot. Caps how many stay on the ground. */
+  private spawnSpeedDrop(pos: hz.Vec3): void {
+    const rot = hz.Quaternion.fromEuler(new hz.Vec3(0, Math.random() * 360, 0));
+    const sc = new hz.SpawnController(this.props.speedDrop!, pos, rot, hz.Vec3.one);
+    sc.spawn()
+      .then(() => {
+        const entities = sc.rootEntities.get();
+        if (!entities || entities.length === 0) {
+          console.warn("[WaveManager] speed drop returned no entities.");
+          return;
+        }
+        entities.forEach(e => {
+          if (!e) return;
+          try { e.visible.set(false); e.visible.set(true); } catch {}
+          this.spawnedSpeedDrops.push(e);
+        });
+        this.trimSpeedDrops(8);
+      }).catch(e => {
+        console.error("[WaveManager] Failed to spawn speed pickup:", e);
+      });
+  }
+
+  private cleanupOldSpeedDrops(): void {
+    this.spawnedSpeedDrops = this.spawnedSpeedDrops.filter(e => {
+      try { return e.isValidReference.get(); } catch { return false; }
+    });
+    this.trimSpeedDrops(SPEED_WAVE_CARRYOVER);
+  }
+
+  private trimSpeedDrops(keepCount: number): void {
+    while (this.spawnedSpeedDrops.length > keepCount) {
+      const oldDrop = this.spawnedSpeedDrops.shift();
+      if (!oldDrop) continue;
+      try {
+        if (oldDrop.isValidReference.get()) this.world.deleteAsset(oldDrop, true);
+      } catch (e) { /* already gone */ }
+    }
+  }
+
   /**
    * Resets the current wave (e.g. if bugged).
    * Kills all zombies and restarts the wave logic.

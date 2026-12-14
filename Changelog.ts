@@ -11,18 +11,21 @@ class Changelog extends hz.Component<typeof Changelog> {
     const textGizmo = this.entity.as(hz.TextGizmo);
     if (textGizmo) {
         textGizmo.text.set(
-            "=== REDLINE v26.1.22 ===\n" +
+            "=== REDLINE v26.1.23 ===\n" +
             "December 14, 2026\n" +
             "TypeScript 4.7.4\n\n" +
             "WHAT'S NEW\n" +
+            "• Speed pickups appear around\n" +
+            "  the zombie floor\n" +
+            "  Walk into one, same as ammo\n" +
+            "  Faster for 2 minutes\n" +
             "• Damage numbers are gone\n" +
             "• Zombies split up and\n" +
             "  cut off a running player\n" +
             "• Boss model changes\n" +
             "  each boss wave\n" +
             "• High waves stay playable\n" +
-            "  Fewer hit numbers, and\n" +
-            "  stats save every few seconds\n" +
+            "  Stats save every few seconds\n" +
             "• Clock starts on Eastern\n" +
             "  Step into the lobby clock\n" +
             "  to change your zone\n" +
