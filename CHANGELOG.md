@@ -1,10 +1,19 @@
 # Redline: Zombie Assault — Changelog
 
-**Current world version:** v26.1.10 (December 14, 2026)
+**Current world version:** v26.1.11 (December 14, 2026)
 
 **TypeScript:** 4.7.4. That is the compiler shipped with the Horizon desktop editor, and it is the compiler the test build uses. A newer TypeScript on npm would not change this world. `package.json` and `editor_scripts` both stay on 4.7.4.
 
 This December update is what players see on the in-world changelog sign and the notes sign.
+
+---
+
+## [26.1.11] — 2026-12-14
+
+### Movement
+
+- **Zombie.ts** — On revive, the body snaps to the navmesh and then steps toward the nearest player, so a spawn point in a doorway does not leave the zombie inside the frame. Agent radius is narrower (0.35, boss 0.55) so the path can fit through a door. The boss is still twice as tall.
+- **ZombieNav.ts** — A zombie that barely moves is sidestepped after about a second and a half, and pulled to a nav point at least 1.8m away if that sidestep is still in the same doorway. The old recovery waited about half a minute and often teleported them onto the same tile. A path that resolves inside a wall falls back to a direct chase.
 
 ---
 

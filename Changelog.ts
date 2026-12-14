@@ -11,9 +11,15 @@ class Changelog extends hz.Component<typeof Changelog> {
     const textGizmo = this.entity.as(hz.TextGizmo);
     if (textGizmo) {
         textGizmo.text.set(
-            "=== UPDATE v26.1.10 (Dec 14) ===\n" +
+            "=== UPDATE v26.1.11 (Dec 14) ===\n" +
             "TypeScript 4.7.4\n" +
             "Horizon desktop editor\n\n" +
+            "DOORS AND WALLS\n" +
+            "• Zombies step off the doorway\n" +
+            "  when they spawn\n" +
+            "• If one stops in a door or\n" +
+            "  wall, it is pulled onto open\n" +
+            "  floor within a few seconds\n\n" +
             "BOSS — every 5th wave\n" +
             "• The model is random\n" +
             "  Female, male, skeleton,\n" +

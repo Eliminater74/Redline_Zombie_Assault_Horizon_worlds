@@ -11,15 +11,15 @@ import * as nav from 'horizon/navmesh';
 export class ZombieNavigator {
   // CONFIGURATION
   private readonly destCacheThresholdSq = 0.25; // 0.5m tolerance (Was 4.0/2m)
-  private readonly stuckCheckIntervalMs = 1500;
-  private readonly stuckMovementThreshold = 0.08;
+  private readonly stuckCheckIntervalMs = 700;
+  private readonly stuckMovementThreshold = 0.2;
   private readonly stuckSpeedThreshold = 0.12;
-  private readonly unstuckDirectChaseMs = 5000;
-  private readonly hopelessStuckAttemptLimit = 24;
-  private readonly longTermStuckWindowMs = 120000;
-  private readonly longTermStuckDistanceThreshold = 1.5;
-  private readonly longTermStuckHitLimit = 5;
-  private readonly teleportRecoveryRadius = 4.5;
+  private readonly unstuckDirectChaseMs = 4000;
+  private readonly hopelessStuckAttemptLimit = 4;
+  private readonly longTermStuckWindowMs = 8000;
+  private readonly longTermStuckDistanceThreshold = 1.2;
+  private readonly longTermStuckHitLimit = 2;
+  private readonly teleportRecoveryRadius = 6;
   
   // COMPONENTS
   private agent: nav.NavMeshAgent;
@@ -98,8 +98,8 @@ export class ZombieNavigator {
     this.lastStuckCheckPos = null;
     this.isUnstucking = false;
     this.lastTargetPos = null;
-    // FIX: Give 5 seconds grace period after spawn before checking for stuck
-    this.lastStuckCheckTime = Date.now() + 5000;
+    // A short grace so the spawn step can start, then a door wedge is pulled free.
+    this.lastStuckCheckTime = Date.now() + 1500;
     this.stuckAttempts = 0; // Reset Failsafe
     this.forceStuck = false; // Reset Loop Failsafe
     this.longTermStuckPos = null;
@@ -241,10 +241,28 @@ export class ZombieNavigator {
     }
     
     const nearest = this.navMesh!.getNearestPoint(pos, 2.0);
-    if (nearest) {
-        this.agent.destination.set(nearest);
-        this.cachedDestination = pos;
+    if (!nearest) return;
+
+    // A flank point inside a wall snaps back onto the zombie. Chase the player instead
+    // of pushing into the door frame.
+    const myPos = this.entity.position.get();
+    const ndx = nearest.x - myPos.x;
+    const ndz = nearest.z - myPos.z;
+    if ((ndx * ndx + ndz * ndz) < 0.36) {
+        const direct = this.navMesh!.getNearestPoint(pos, 6.0);
+        if (direct) {
+            const ddx = direct.x - myPos.x;
+            const ddz = direct.z - myPos.z;
+            if ((ddx * ddx + ddz * ddz) >= 0.36) {
+                this.agent.destination.set(direct);
+                this.cachedDestination = pos;
+            }
+        }
+        return;
     }
+
+    this.agent.destination.set(nearest);
+    this.cachedDestination = pos;
   }
 
   private checkIdleWander() {
@@ -322,6 +340,51 @@ export class ZombieNavigator {
       this.directChaseUntil = now + this.unstuckDirectChaseMs;
   }
 
+  /** A nav point at least 1.8m off the current tile, biased toward the player. */
+  private sampleEscapePoint(myPos: hz.Vec3, anchorPos: hz.Vec3): hz.Vec3 | null {
+      if (!this.navMesh) return null;
+
+      const dx = anchorPos.x - myPos.x;
+      const dz = anchorPos.z - myPos.z;
+      const mag = Math.sqrt(dx * dx + dz * dz);
+      const dirX = mag > 0.001 ? dx / mag : 0;
+      const dirZ = mag > 0.001 ? dz / mag : 1;
+      const minDistSq = 1.8 * 1.8;
+
+      const offsets: Array<[number, number]> = [
+          [dirX * 3.5, dirZ * 3.5],
+          [dirX * 5.5, dirZ * 5.5],
+          [-dirZ * 3.2, dirX * 3.2],
+          [dirZ * 3.2, -dirX * 3.2],
+          [-dirX * 3.2, -dirZ * 3.2],
+          [(-dirZ * 2.4) - (dirX * 2.2), (dirX * 2.4) - (dirZ * 2.2)],
+          [(dirZ * 2.4) - (dirX * 2.2), (-dirX * 2.4) - (dirZ * 2.2)],
+      ];
+
+      let chosen: hz.Vec3 | null = null;
+      let chosenPlayerDist = Infinity;
+      for (let i = 0; i < offsets.length; i++) {
+          const ox = offsets[i][0];
+          const oz = offsets[i][1];
+          const sampled = this.navMesh.getNearestPoint(
+              new hz.Vec3(myPos.x + ox, myPos.y, myPos.z + oz),
+              this.teleportRecoveryRadius,
+          );
+          if (!sampled) continue;
+          const sdx = sampled.x - myPos.x;
+          const sdz = sampled.z - myPos.z;
+          if ((sdx * sdx + sdz * sdz) < minDistSq) continue;
+          const pdx = sampled.x - anchorPos.x;
+          const pdz = sampled.z - anchorPos.z;
+          const playerDist = pdx * pdx + pdz * pdz;
+          if (playerDist < chosenPlayerDist) {
+              chosen = sampled;
+              chosenPlayerDist = playerDist;
+          }
+      }
+      return chosen;
+  }
+
   private teleportToNearestNavPoint(now: number, target: hz.Player | null): boolean {
       if (!this.navMesh) return false;
 
@@ -385,7 +448,7 @@ export class ZombieNavigator {
           if ((currentSpeed > this.stuckSpeedThreshold || hasTarget) && dist < this.stuckMovementThreshold) {
               this.stuckAttempts++;
               // Try a sidestep/backstep maneuver before escalating.
-              if (this.stuckAttempts >= 3) {
+              if (this.stuckAttempts >= 2) {
                    this.performUnstuck(now, target);
               }
               if (this.stuckAttempts >= this.hopelessStuckAttemptLimit) {

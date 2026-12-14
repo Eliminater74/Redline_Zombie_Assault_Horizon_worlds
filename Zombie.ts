@@ -714,35 +714,45 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
   finishReviveServer(): void {
     if (!this.navMesh) return;
 
-    // Snap to NavMesh
+    // Snap to NavMesh, then step toward the nearest player so a doorway
+    // spawn point does not leave the body inside the frame.
     const pos = this.entity.position.get();
-    const nearest = this.navMesh.getNearestPoint(pos, 5.0);
-    if (nearest) {
-      this.entity.position.set(nearest);
-    }
+    let place = this.navMesh.getNearestPoint(pos, 8.0) ?? pos;
 
-    // FIX: Immediately face the nearest player to prevent walking into walls
     const players = Array.from(playerLookupMap.values());
     const sourcePlayers = players.length > 0 ? players : this.world.getPlayers();
-    if (sourcePlayers.length > 0) {
-        let nearestPlayer = null as (hz.Player | null);
-        let minDstSq = Infinity;
-        const myPos = this.entity.position.get();
-
-        sourcePlayers.forEach(p => {
-            // HORIZON BUG WORKAROUND: Using manual dot product for squared distance. Do not use .distanceSquared().
-            const pPos = playerPositionCache.get(p.id) ?? p.position.get();
-            const dx = pPos.x - myPos.x, dy = pPos.y - myPos.y, dz = pPos.z - myPos.z;
-            const d = dx * dx + dy * dy + dz * dz;
-            if (d < minDstSq) {
-                minDstSq = d;
-                nearestPlayer = p;
-            }
-        });
-
-        if (nearestPlayer) {
-            this.entity.lookAt(nearestPlayer.position.get());
+    let nearestPlayer = null as (hz.Player | null);
+    let minDstSq = Infinity;
+    sourcePlayers.forEach(p => {
+        const pPos = playerPositionCache.get(p.id) ?? p.position.get();
+        const dx = pPos.x - place.x, dy = pPos.y - place.y, dz = pPos.z - place.z;
+        const d = dx * dx + dy * dy + dz * dz;
+        if (d < minDstSq) {
+            minDstSq = d;
+            nearestPlayer = p;
         }
+    });
+
+    if (nearestPlayer) {
+        const pPos = playerPositionCache.get(nearestPlayer.id) ?? nearestPlayer.position.get();
+        const dx = pPos.x - place.x;
+        const dz = pPos.z - place.z;
+        const mag = Math.sqrt(dx * dx + dz * dz);
+        if (mag > 1) {
+            const step = Math.min(2.5, mag * 0.4);
+            const ahead = this.navMesh.getNearestPoint(
+                new hz.Vec3(place.x + (dx / mag) * step, place.y, place.z + (dz / mag) * step),
+                3.0,
+            );
+            if (ahead) place = ahead;
+        }
+    }
+    this.entity.position.set(place);
+
+    // Face the nearest player so the first step is through the door, not into the wall.
+    if (nearestPlayer) {
+        const facePos = playerPositionCache.get(nearestPlayer.id) ?? nearestPlayer.position.get();
+        this.entity.lookAt(facePos);
     }
 
     // Reset NavMesh Agent Settings
@@ -750,7 +760,8 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
     this.agent.isImmobile.set(false);
     this.agent.avoidanceMask.set(1);
     this.agent.avoidanceLayer.set(1);
-    this.agent.avoidanceRadius.set(this.isBossZombie ? 1.2 : 0.5);
+    // A wide agent wedges in door frames. The boss is still visually huge.
+    this.agent.avoidanceRadius.set(this.isBossZombie ? 0.55 : 0.35);
     this.agent.usePhysicalSurfaceSnapping.set(this.props.snapToNavMesh);
     this.agent.baseOffset.set(this.props.heightOffset);
     // FIX: Removed duplicate baseOffset.set call (was causing unnecessary overhead)
