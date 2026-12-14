@@ -11,6 +11,8 @@ type ProximityState = {
   playerCheckInterval: number | null; // Timer ID
   currentThreatId: string;
   proximityTimeoutId: number | null; // Timer ID
+  // Recent zombie positions. The compass points at the group, not one stale id.
+  threats: Map<string, { x: number, y: number, z: number, seenAt: number }>;
   
   // PLAYER PROXIMITY
   nearestPlayerDist: number;
@@ -64,6 +66,7 @@ export class HUD_ProximitySensor {
         playerCheckInterval: null,
         currentThreatId: "",
         proximityTimeoutId: null,
+        threats: new Map(),
         nearestPlayerDist: 999,
         nearestPlayerPos: null,
         isTrackingPlayer: false,
@@ -175,21 +178,21 @@ export class HUD_ProximitySensor {
     
     if (data.targetId && data.targetId !== myId) return;
 
-    if (state.currentThreatId !== "" && 
-        data.id && 
-        data.id !== state.currentThreatId && 
-        data.dist > state.lastProximityDist) {
-      return; 
-    }
+    const threatId = data.id && data.id.length > 0 ? data.id : `${data.pos.x.toFixed(1)}:${data.pos.z.toFixed(1)}`;
+    state.threats.set(threatId, {
+      x: data.pos.x,
+      y: data.pos.y,
+      z: data.pos.z,
+      seenAt: Date.now(),
+    });
 
     state.isTrackingPlayer = false;
     this.sensorColor.set('#FFFF00', [player]);
     this.warningText.set('⚠ DANGER', [player]);
-    
-    state.currentThreatId = data.id ?? "";
+
+    state.currentThreatId = threatId;
     this.proximityDist.set(data.dist, [player]);
     state.lastProximityDist = data.dist;
-    
     state.lastThreatPos = new hz.Vec3(data.pos.x, data.pos.y, data.pos.z);
     
     this.updateVisibility(player, state);
@@ -201,10 +204,11 @@ export class HUD_ProximitySensor {
     
     const capturedId = state.currentThreatId;
     state.proximityTimeoutId = this.parent.async.setTimeout(() => {
-      if (state.currentThreatId === capturedId) {
+      state.threats.delete(capturedId);
+      if (state.threats.size === 0 && state.currentThreatId === capturedId) {
         this.proximityDist.set(999, [player]);
         state.lastProximityDist = 999;
-        state.lastThreatPos = null; 
+        state.lastThreatPos = null;
         state.currentThreatId = "";
         this.updateVisibility(player, state);
         this.checkPlayerProximity(player, state);
@@ -213,7 +217,7 @@ export class HUD_ProximitySensor {
   }
 
   private updateVisibility(player: hz.Player, state: ProximityState) {
-    const zombieNearby = state.lastProximityDist < 20;
+    const zombieNearby = state.threats.size > 0 || state.lastProximityDist < 20;
     const playerNearby = state.nearestPlayerDist < 15;
     const visible = (zombieNearby || playerNearby) && state.currentHealth > 0;
     
@@ -327,59 +331,108 @@ export class HUD_ProximitySensor {
     }
   }
 
+  /**
+   * Where the player is looking, flattened to the ground.
+   * Body rotation does not match the camera, so a zombie in front of the
+   * view was lighting the wrong diamond. Head look wins, then player.forward.
+   * Right is derived from that look so left and right stay matched to it.
+   */
+  private lookAxes(player: hz.Player): { fx: number, fz: number, rx: number, rz: number } | null {
+    let fwd = player.forward.get();
+    try {
+      const headFwd = player.head.forward.get();
+      const headHoriz = headFwd.x * headFwd.x + headFwd.z * headFwd.z;
+      if (headHoriz > 0.04) fwd = headFwd;
+    } catch { /* head pose is not available on this machine */ }
+
+    const horiz = fwd.x * fwd.x + fwd.z * fwd.z;
+    if (horiz < 0.0001) return null;
+    const inv = 1 / Math.sqrt(horiz);
+    const fx = fwd.x * inv;
+    const fz = fwd.z * inv;
+    // Left-handed Y-up: right = cross(up, forward) = (fz, 0, -fx)
+    return { fx, fz, rx: fz, rz: -fx };
+  }
+
   private updateSensorDirection(player: hz.Player, state: ProximityState) {
     try {
-      const targetPos = state.lastThreatPos;
+      const now = Date.now();
+      const playerPos = playerPositionCache.get(player.id) ?? player.position.get();
 
-      if (!targetPos || !state.isVisible) {
-        this.sensorUp.set(0.05, [player]);
-        this.sensorDown.set(0.05, [player]);
-        this.sensorLeft.set(0.05, [player]);
-        this.sensorRight.set(0.05, [player]);
-        return;
+      state.threats.forEach((threat, id) => {
+        if (now - threat.seenAt > 1000) state.threats.delete(id);
+      });
+
+      let dirX = 0;
+      let dirZ = 0;
+      let weightSum = 0;
+      let nearest = 999;
+      let nearestPos: hz.Vec3 | null = null;
+
+      state.threats.forEach((threat) => {
+        const dx = threat.x - playerPos.x;
+        const dy = threat.y - playerPos.y;
+        const dz = threat.z - playerPos.z;
+        const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        if (dist >= 20 || dist < 0.05) return;
+        if (dist < nearest) {
+          nearest = dist;
+          nearestPos = new hz.Vec3(threat.x, threat.y, threat.z);
+        }
+        const horiz = Math.sqrt(dx * dx + dz * dz);
+        if (horiz < 0.05) return;
+        // Closer zombies pull the diamond harder than ones at the edge of the range.
+        const weight = (20 - dist) / horiz;
+        dirX += (dx / horiz) * weight;
+        dirZ += (dz / horiz) * weight;
+        weightSum += weight;
+      });
+
+      let dist3d = nearest;
+      if (weightSum < 0.001) {
+        const targetPos = state.isTrackingPlayer ? state.nearestPlayerPos : state.lastThreatPos;
+        if (!targetPos || !state.isVisible) {
+          this.sensorUp.set(0.05, [player]);
+          this.sensorDown.set(0.05, [player]);
+          this.sensorLeft.set(0.05, [player]);
+          this.sensorRight.set(0.05, [player]);
+          return;
+        }
+        const dx = targetPos.x - playerPos.x;
+        const dy = targetPos.y - playerPos.y;
+        const dz = targetPos.z - playerPos.z;
+        const horizLen = Math.sqrt(dx * dx + dz * dz);
+        if (horizLen < 0.05) return;
+        dirX = dx / horizLen;
+        dirZ = dz / horizLen;
+        dist3d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+      } else {
+        dirX /= weightSum;
+        dirZ /= weightSum;
+        const mag = Math.sqrt(dirX * dirX + dirZ * dirZ);
+        if (mag < 0.001) return;
+        dirX /= mag;
+        dirZ /= mag;
+        if (nearestPos) state.lastThreatPos = nearestPos;
       }
 
-      const playerPos = player.position.get();
-      const playerRot = player.rotation.get();
-
-      const dx = targetPos.x - playerPos.x;
-      const dy = targetPos.y - playerPos.y;
-      const dz = targetPos.z - playerPos.z;
-      const horizLenSq = dx * dx + dz * dz;
-
-      if (horizLenSq < 0.001) return;
-
-      // FIX: Recalculate distance every tick from player's current pos to last known
-      // threat pos. This keeps the displayed distance accurate as the player moves,
-      // even when no new proximity event has arrived yet.
-      const dist3d = Math.sqrt(dx * dx + dy * dy + dz * dz);
       state.lastProximityDist = dist3d;
       this.proximityDist.set(dist3d, [player]);
 
-      const horizLen = Math.sqrt(horizLenSq);
-      const dirX = dx / horizLen;
-      const dirZ = dz / horizLen;
+      const axes = this.lookAxes(player);
+      if (!axes) return;
 
-      const forward = hz.Quaternion.mulVec3(playerRot, hz.Vec3.forward);
-      const right   = hz.Quaternion.mulVec3(playerRot, hz.Vec3.right);
+      const forwardDot = dirX * axes.fx + dirZ * axes.fz;
+      const rightDot = dirX * axes.rx + dirZ * axes.rz;
 
-      // Dot products: +1 = fully in that direction, 0 = perpendicular, -1 = opposite
-      const forwardDot = dirX * forward.x + dirZ * forward.z;
-      const rightDot   = dirX * right.x   + dirZ * right.z;
+      this.proximityAngle.set(Math.atan2(rightDot, forwardDot) * (180 / Math.PI), [player]);
 
-      const angle = Math.atan2(rightDot, forwardDot) * (180 / Math.PI);
-      this.proximityAngle.set(angle, [player]);
-
-      // FIX: Use dot products as per-diamond strength for smooth blending.
-      // A threat at 45° now lights up BOTH adjacent diamonds proportionally
-      // instead of snapping to whichever 90° zone it falls in.
-      const fwd = Math.max(0, forwardDot);   // in front  → top    diamond
-      const bck = Math.max(0, -forwardDot);  // behind    → bottom diamond
-      const rgt = Math.max(0, rightDot);     // to right  → right  diamond
-      const lft = Math.max(0, -rightDot);    // to left   → left   diamond
+      const fwd = Math.max(0, forwardDot);
+      const bck = Math.max(0, -forwardDot);
+      const rgt = Math.max(0, rightDot);
+      const lft = Math.max(0, -rightDot);
 
       const distanceIntensity = Math.max(0, 1 - (dist3d / 20));
-      const now = Date.now();
       const pulseSpeed = 150 - (distanceIntensity * 100);
       const pulse = (Math.sin(now / pulseSpeed) + 1) / 2;
 
@@ -389,13 +442,11 @@ export class HUD_ProximitySensor {
         return Math.min(1.0, (base + pulse * (0.4 + distanceIntensity * 0.3)) * strength);
       };
 
-      // HORIZON BUG WORKAROUND: Keep sensor mapping in player view space.
-      // A target on the player's left must light the left indicator, and a target on
-      // the player's right must light the right indicator. Do not swap these bindings.
-      this.sensorUp.set(getOpacity(fwd),    [player]);
-      this.sensorDown.set(getOpacity(bck),  [player]);
+      // Top is in front of the look direction. Left and right follow that same look.
+      this.sensorUp.set(getOpacity(fwd), [player]);
+      this.sensorDown.set(getOpacity(bck), [player]);
       this.sensorRight.set(getOpacity(rgt), [player]);
-      this.sensorLeft.set(getOpacity(lft),  [player]);
+      this.sensorLeft.set(getOpacity(lft), [player]);
 
     } catch (e) { }
   }
