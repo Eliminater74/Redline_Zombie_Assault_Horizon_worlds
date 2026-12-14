@@ -7,15 +7,19 @@
 [![Repo Size](https://img.shields.io/github/repo-size/Eliminater74/Redline_Zombie_Assault_Horizon_worlds?style=flat&color=orange)](https://github.com/Eliminater74/Redline_Zombie_Assault_Horizon_worlds)
 [![TypeScript](https://img.shields.io/badge/TypeScript-4.7.4-3178C6?style=flat&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Platform](https://img.shields.io/badge/Platform-Meta%20Horizon%20Worlds-blueviolet?style=flat&logo=meta)](https://www.meta.com/horizon-worlds/)
-[![Version](https://img.shields.io/badge/Version-v26.1.17-red?style=flat)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-v26.1.18-red?style=flat)](CHANGELOG.md)
 
 A wave-based zombie survival game built in [Meta Horizon Worlds](https://www.meta.com/horizon-worlds/). Fight through endless waves of increasingly aggressive zombies, earn XP, level up, and compete on five separate leaderboards.
 
-**Current Version:** v26.1.17 (December 14, 2026)
+**Current Version:** v26.1.18 (December 14, 2026)
 
 **TypeScript:** 4.7.4 — the Horizon desktop editor compiles the test build with this version. It was checked on December 13 and left unchanged.
 
 ---
+
+## What's New — v26.1.18
+
+- **Clock compiles** — `playerZones` is on the HUD class, so the test build no longer fails at the zone lookup.
 
 ## What's New — v26.1.17
 

@@ -92,8 +92,11 @@ export class HUD extends ui.UIComponent<typeof HUD> {
   private playerList!: HUD_PlayerList;
   private playerStats!: HUD_PlayerStats;
 
-  // Clock
+  // Clock. Each player has a zone index. 0 is US Eastern.
   clockTime = new ui.Binding<string>('');
+  clockZone = new ui.Binding<string>('EASTERN');
+  playerZones = new Map<number, number>();
+  tzSaveWarned = false;
   private clockInterval: number | null = null;
   // HUD FREEZE DETECTION: Track last clock tick to detect stalled intervals.
   // If more than 3s pass without a tick, the interval has silently stalled —
@@ -110,7 +113,7 @@ export class HUD extends ui.UIComponent<typeof HUD> {
   // PRESTART
   // ---------------------------------------------------------
   preStart(): void {
-    console.log("[HUD] Script Loaded v26.1.17");
+    console.log("[HUD] Script Loaded v26.1.18");
     
     // Initialize Sub-Components if not already done
     if (!this.proximitySensor) this.proximitySensor = new HUD_ProximitySensor(this);
@@ -161,22 +164,18 @@ export class HUD extends ui.UIComponent<typeof HUD> {
     const players = this.world.getPlayers();
     players.forEach(p => this.onPlayerJoin(p));
 
-    // Local clock — manual 12-hour format (toLocaleTimeString options unsupported in HW runtime).
-    const getTime = () => {
-      const d = new Date();
-      let h = d.getHours();
-      const m = d.getMinutes().toString().padStart(2, '0');
-      const s = d.getSeconds().toString().padStart(2, '0');
-      const ampm = h >= 12 ? 'PM' : 'AM';
-      h = h % 12 || 12;
-      return `${h}:${m}:${s} ${ampm}`;
-    };
-
     // HUD FREEZE DETECTION: Tick callback that tracks the last update time.
     // If the watchdog detects no tick for >3s it restarts the interval.
+    // Each player sees the server clock shifted into their saved zone.
     const tick = () => {
-      this.clockTime.set(getTime());
-      this.lastClockTick = Date.now();
+      const now = Date.now();
+      const players = this.world.getPlayers();
+      for (let i = 0; i < players.length; i++) {
+        const player = players[i];
+        if (!player.isValidReference.get()) continue;
+        this.pushClock(player, now);
+      }
+      this.lastClockTick = now;
     };
     tick();
     this.clockInterval = this.async.setInterval(tick, 1000);
@@ -271,6 +270,8 @@ export class HUD extends ui.UIComponent<typeof HUD> {
 
     // Start proximity check loop for this player
     this.proximitySensor.startPlayerProximityCheck(player);
+    this.playerZones.set(player.id, this.loadTimeZone(player));
+    this.pushClock(player, Date.now());
 
     // Register all network event listeners for this specific player
     // These will be automatically cleaned up on exit via registerPlayerSubscription
@@ -350,6 +351,7 @@ export class HUD extends ui.UIComponent<typeof HUD> {
     // 3. Clear State Maps
     this.lastHealthMap.delete(player.id);
     this.maxMagMap.delete(player.id);
+    this.playerZones.delete(player.id);
   }
 
   /**
@@ -1070,8 +1072,8 @@ export class HUD extends ui.UIComponent<typeof HUD> {
 
   // =========================================================
   // LOCAL CLOCK
-  // Zone 0 is US Eastern and follows daylight saving. A tap moves to the
-  // next zone and writes the index to PlayerData:tz on that player's profile.
+  // Zone 0 is US Eastern and follows daylight saving. A lobby trigger
+  // moves to the next zone and writes the index to PlayerData:tz.
   // =========================================================
   loadTimeZone(player: hz.Player): number {
     try {

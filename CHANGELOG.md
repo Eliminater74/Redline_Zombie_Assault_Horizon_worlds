@@ -1,10 +1,18 @@
 # Redline: Zombie Assault — Changelog
 
-**Current world version:** v26.1.17 (December 14, 2026)
+**Current world version:** v26.1.18 (December 14, 2026)
 
 **TypeScript:** 4.7.4. That is the compiler shipped with the Horizon desktop editor, and it is the compiler the test build uses. A newer TypeScript on npm would not change this world. `package.json` and `editor_scripts` both stay on 4.7.4.
 
 This December update is what players see on the in-world changelog sign and the notes sign.
+
+---
+
+## [26.1.18] — 2026-12-14
+
+### HUD
+
+- **HUD.ts** — `cycleTimeZone` used `this.playerZones`, but that field was not on the class, so the test build reported `Property 'playerZones' does not exist on type 'HUD'` at line 1090. The map, the zone label, and the save warning flag are on the class now. The clock tick writes each player's zone instead of the raw server hour.
 
 ---
 
