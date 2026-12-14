@@ -47,6 +47,8 @@ export class SpawnManager {
   private bossName = '';
   /** Prefab rolled for this boss wave. A failed spawn rebuilds the same one. */
   private bossPrefab: hz.Asset | null = null;
+  /** Asset id of the last boss model, so the next boss wave can pick a different one. */
+  private lastBossAssetId = '';
   private isClearing = false;
   private pendingSpawnCount = 0;
   private killedZombiesCount = 0;
@@ -131,12 +133,14 @@ export class SpawnManager {
       this.bossSpeed = this.currentSpeed;
       if (this.currentWave <= 0 || this.currentWave % 5 !== 0) return;
 
-      const variants = this.assignedZombiePrefabs();
-      if (variants.length === 0) {
+      const choices = this.bossChoices();
+      if (choices.length === 0) {
           console.warn(`[SpawnManager] Wave ${this.currentWave} is a boss wave but no zombie asset is assigned.`);
           return;
       }
-      this.bossPrefab = variants[Math.floor(Math.random() * variants.length)];
+      const pick = this.rollBossChoice(choices);
+      this.bossPrefab = pick.asset;
+      this.lastBossAssetId = pick.asset.id.toString();
       const sc = this.createBossController();
       if (!sc) return;
       this.bossController = sc;
@@ -146,7 +150,40 @@ export class SpawnManager {
       this.bossHealth = Math.min(Math.max(5000, Math.round(this.currentHealth * 20)), 15000);
       this.bossSpeed = Math.max(0.55, this.currentSpeed * 0.55);
       this.controllers.push(sc);
-      console.log(`[SpawnManager] Wave ${this.currentWave} boss rolled 1 of ${variants.length} zombie models. Health ${this.bossHealth}.`);
+      console.log(`[SpawnManager] Wave ${this.currentWave} boss is ${pick.name}. ${choices.length} different model(s) assigned. Health ${this.bossHealth}.`);
+      if (choices.length < 2) {
+          console.warn('[SpawnManager] Only one zombie prefab is assigned on Wave Manager, so every boss uses that model.');
+      }
+  }
+
+  /** One entry per assigned prefab. The same asset in two slots counts once. */
+  private bossChoices(): { name: string, asset: hz.Asset }[] {
+      const choices: { name: string, asset: hz.Asset }[] = [];
+      const seen = new Set<string>();
+      const add = (name: string, asset: hz.Asset | undefined) => {
+          if (!asset) return;
+          const key = asset.id.toString();
+          if (seen.has(key)) return;
+          seen.add(key);
+          choices.push({ name, asset });
+      };
+      add('FEMALE', this.props.femaleZombie);
+      add('MALE', this.props.maleZombie);
+      add('SKELETON', this.props.skeletonZombie);
+      add('LICH', this.props.lichZombie);
+      add('HENCHMAN', this.props.henchmanZombie);
+      add('SAMURAI', this.props.samuraiZombie);
+      return choices;
+  }
+
+  /** Pick a model, skipping the one used for the previous boss when another exists. */
+  private rollBossChoice(choices: { name: string, asset: hz.Asset }[]): { name: string, asset: hz.Asset } {
+      let pool = choices;
+      if (choices.length > 1 && this.lastBossAssetId) {
+          const others = choices.filter(choice => choice.asset.id.toString() !== this.lastBossAssetId);
+          if (others.length > 0) pool = others;
+      }
+      return pool[Math.floor(Math.random() * pool.length)];
   }
 
   private assignedZombiePrefabs(): hz.Asset[] {
@@ -470,6 +507,7 @@ export class SpawnManager {
 							this.controllerTimestamps.delete(sc);
 							this.reservedControllers.delete(sc);
 							this.zombiesRemainingToSpawn++;
+							if (spawningBoss) this.bossLeft = 1;
 							this.notifyUpdate();
 							this.scheduleSpawnRetry(500);
 							return;
@@ -501,13 +539,18 @@ export class SpawnManager {
 						this.controllerTimestamps.delete(sc);
 						this.reservedControllers.delete(sc);
 						this.zombiesRemainingToSpawn++;
-						// Dispose and replace — error may indicate a bad controller.
-						const idx = this.controllers.indexOf(sc);
+						// A failed boss spawn must come back as the same rolled model.
+						// Replacing it with a normal controller made every boss look random-or-missing.
 						try { sc.dispose(); } catch {}
-						if (idx > -1) {
-							const fresh = this.createFreshController();
-							if (fresh) this.controllers[idx] = fresh;
-							else this.controllers.splice(idx, 1);
+						if (spawningBoss) {
+							this.restoreBoss(sc, true);
+						} else {
+							const idx = this.controllers.indexOf(sc);
+							if (idx > -1) {
+								const fresh = this.createFreshController();
+								if (fresh) this.controllers[idx] = fresh;
+								else this.controllers.splice(idx, 1);
+							}
 						}
 						this.notifyUpdate();
 						this.scheduleSpawnRetry(1000);

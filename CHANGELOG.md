@@ -1,10 +1,18 @@
 # Redline: Zombie Assault — Changelog
 
-**Current world version:** v26.1.19 (December 14, 2026)
+**Current world version:** v26.1.20 (December 14, 2026)
 
 **TypeScript:** 4.7.4. That is the compiler shipped with the Horizon desktop editor, and it is the compiler the test build uses. A newer TypeScript on npm would not change this world. `package.json` and `editor_scripts` both stay on 4.7.4.
 
 This December update is what players see on the in-world changelog sign and the notes sign.
+
+---
+
+## [26.1.20] — 2026-12-14
+
+### Boss
+
+- **SpawnManager.ts** — The boss roll picked a prefab, then a spawn error threw that controller away and built a normal zombie instead. The wave still said BOSS, but the body was an ordinary model. A failed boss spawn now rebuilds the same rolled model. The next boss wave skips the previous model when Wave Manager has another prefab assigned. The console names the model (`FEMALE`, `MALE`, `SKELETON`, `LICH`, `HENCHMAN`, `SAMURAI`) and warns if only one prefab is assigned.
 
 ---
 
