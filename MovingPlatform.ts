@@ -138,6 +138,25 @@ class MovingPlatform extends hz.Component<typeof MovingPlatform> {
     }
   }
 
+  holdMs(): number {
+    const seconds = this.props.spawnHold ?? 6.5;
+    return Math.max(0, seconds) * 1000;
+  }
+
+  extendHold() {
+    const until = Date.now() + this.holdMs();
+    if (until > this.holdUntil) this.holdUntil = until;
+  }
+
+  rememberDeck(home: hz.Vec3) {
+    const existing = movingDecks.findIndex(deck => deck.entity.id === this.entity.id);
+    if (existing >= 0) {
+      movingDecks[existing].home = home;
+      return;
+    }
+    movingDecks.push({ entity: this.entity, home });
+  }
+
   startPause() {
     this.isPaused = true;
     // BUG FIX: Store handle so cleanup() can cancel an in-flight pause timer.

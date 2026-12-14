@@ -1,10 +1,18 @@
 # Redline: Zombie Assault — Changelog
 
-**Current world version:** v26.1.14 (December 14, 2026)
+**Current world version:** v26.1.15 (December 14, 2026)
 
 **TypeScript:** 4.7.4. That is the compiler shipped with the Horizon desktop editor, and it is the compiler the test build uses. A newer TypeScript on npm would not change this world. `package.json` and `editor_scripts` both stay on 4.7.4.
 
 This December update is what players see on the in-world changelog sign and the notes sign.
+
+---
+
+## [26.1.15] — 2026-12-14
+
+### Lobby
+
+- **MovingPlatform.ts** — `extendHold`, `holdMs`, and `rememberDeck` were called from `preStart` and `start` but were not in the class, so the desktop test build reported `Property 'extendHold' does not exist on type 'MovingPlatform'` at line 62. Those methods are in the class now. The 6.5 second hold can actually run.
 
 ---
 
