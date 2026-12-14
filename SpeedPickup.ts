@@ -125,11 +125,6 @@ class SpeedPickup extends hz.Component<typeof SpeedPickup> {
       if (!this.entity.isValidReference.get()) return;
     } catch { return; }
 
-    try {
-      const rotChange = hz.Quaternion.fromAxisAngle(hz.Vec3.up, 0.1 * Math.PI);
-      this.entity.rotation.set(this.entity.rotation.get().mul(rotChange));
-    } catch {}
-
     const now = Date.now();
     if (now - this.lastDistanceCheck < SPEED_PICKUP_PROXIMITY_CHECK_MS) return;
     this.lastDistanceCheck = now;

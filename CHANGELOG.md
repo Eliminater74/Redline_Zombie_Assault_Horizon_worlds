@@ -1,10 +1,19 @@
 # Redline: Zombie Assault — Changelog
 
-**Current world version:** v26.1.24 (December 14, 2026)
+**Current world version:** v26.1.25 (December 14, 2026)
 
 **TypeScript:** 4.7.4. That is the compiler shipped with the Horizon desktop editor, and it is the compiler the test build uses. A newer TypeScript on npm would not change this world. `package.json` and `editor_scripts` both stay on 4.7.4.
 
 This December update is what players see on the in-world changelog sign and the notes sign.
+
+---
+
+## [26.1.25] — 2026-12-14
+
+### Speed pickups
+
+- **SpeedPickup.ts** — The ball was static, and spinning it every frame made Horizon log `Unable to reparent static entity (velocity)`. The spin is off. The pickup still registers when you walk into it.
+- **WaveManager.ts** — Stopped setting the position a second time after spawn, which hit the same static-entity error.
 
 ---
 

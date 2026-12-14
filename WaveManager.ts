@@ -772,7 +772,6 @@ class WaveManager extends hz.Component<typeof WaveManager> {
         }
         const root = entities[0];
         try {
-          root.position.set(pos);
           root.visible.set(false);
           root.visible.set(true);
         } catch {}
