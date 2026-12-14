@@ -11,12 +11,13 @@ class Changelog extends hz.Component<typeof Changelog> {
     const textGizmo = this.entity.as(hz.TextGizmo);
     if (textGizmo) {
         textGizmo.text.set(
-            "=== REDLINE v26.1.16 ===\n" +
+            "=== REDLINE v26.1.17 ===\n" +
             "December 14, 2026\n" +
             "TypeScript 4.7.4\n\n" +
             "WHAT'S NEW\n" +
             "• Clock starts on Eastern\n" +
-            "  Tap it to change your zone\n" +
+            "  Step into the lobby clock\n" +
+            "  to change your zone\n" +
             "  It stays on your profile\n" +
             "• Joining puts you on the\n" +
             "  moving lobby, not the roof\n" +

@@ -25,8 +25,9 @@ class Notes extends hz.Component<typeof Notes> {
             "   It is slow and takes a long time to kill.\n\n" +
             "5. Zombies that catch on a door or wall are pulled back onto the floor.\n\n" +
             "6. The clock starts on Eastern time.\n" +
-            "   Tap it to pick your zone. It stays on your profile.\n\n" +
-            "Build v26.1.16 — TypeScript 4.7.4\n" +
+            "   Step into the lobby clock pad to change your zone.\n" +
+            "   It stays on your profile.\n\n" +
+            "Build v26.1.17 — TypeScript 4.7.4\n" +
             "(The Horizon desktop editor compiles with 4.7.4.)\n\n" +
             "(These are known Horizon bugs being worked around. Thanks for your patience!)"
         );

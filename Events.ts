@@ -153,4 +153,7 @@ export const Events = {
   // native engine layer and may unstick a frozen Horizon client before resorting to
   // a full AFK kill.
   freezeRecovery: new hz.NetworkEvent<{ player: hz.Player }>('freezeRecovery'),
+
+  // Lobby trigger asks the HUD to move this player's saved clock zone.
+  cycleClockZone: new hz.LocalEvent<{ player: hz.Player }>('cycleClockZone'),
 };

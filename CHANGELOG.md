@@ -1,10 +1,19 @@
 # Redline: Zombie Assault — Changelog
 
-**Current world version:** v26.1.16 (December 14, 2026)
+**Current world version:** v26.1.17 (December 14, 2026)
 
 **TypeScript:** 4.7.4. That is the compiler shipped with the Horizon desktop editor, and it is the compiler the test build uses. A newer TypeScript on npm would not change this world. `package.json` and `editor_scripts` both stay on 4.7.4.
 
 This December update is what players see on the in-world changelog sign and the notes sign.
+
+---
+
+## [26.1.17] — 2026-12-14
+
+### HUD
+
+- **HUD.ts** — The clock is a display again. A screen HUD in the headset cannot take a tap.
+- **ClockZoneButton.ts** — Attach to a trigger in the lobby. Walking into it steps that player's saved zone and a short popup names the new zone. Stepping in again within 0.8 seconds does not skip an extra zone.
 
 ---
 

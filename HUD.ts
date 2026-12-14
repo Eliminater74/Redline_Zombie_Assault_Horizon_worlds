@@ -110,7 +110,7 @@ export class HUD extends ui.UIComponent<typeof HUD> {
   // PRESTART
   // ---------------------------------------------------------
   preStart(): void {
-    console.log("[HUD] Script Loaded v26.1.16");
+    console.log("[HUD] Script Loaded v26.1.17");
     
     // Initialize Sub-Components if not already done
     if (!this.proximitySensor) this.proximitySensor = new HUD_ProximitySensor(this);
@@ -142,6 +142,7 @@ export class HUD extends ui.UIComponent<typeof HUD> {
     // Local Broadcasts (From other scripts on same client/server)
     this.connectLocalBroadcastEvent(Events.zombieProximity, this.onZombieProximity.bind(this));
     this.connectLocalBroadcastEvent(Events.playerHeadshot, (data) => this.onPlayerHeadshot(data.player));
+    this.connectLocalBroadcastEvent(Events.cycleClockZone, (data) => this.cycleTimeZone(data.player));
 
     // HUD HEALTH: Listen for a refresh request (from player trigger, admin, or server watchdog).
     // Re-requests current state from the server to unstick stale HUD data without the
@@ -1090,6 +1091,8 @@ export class HUD extends ui.UIComponent<typeof HUD> {
     const next = nextClockZone(current);
     this.playerZones.set(player.id, next);
     this.pushClock(player, Date.now());
+    const zoneName = clockZoneAt(next).name;
+    this.world.ui.showPopupForPlayer(player, `Clock: ${zoneName}`, 2);
     try {
       this.world.persistentStorage.setPlayerVariable(player, GameConfig.TZ_KEY, next);
     } catch (e) {
@@ -1111,8 +1114,7 @@ export class HUD extends ui.UIComponent<typeof HUD> {
   }
 
   clockView(phone: boolean = false) {
-    return ui.Pressable({
-      onClick: (player) => this.cycleTimeZone(player),
+    return ui.View({
       style: {
         position: 'absolute',
         bottom: phone ? '36%' : 148,
