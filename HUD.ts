@@ -108,7 +108,7 @@ export class HUD extends ui.UIComponent<typeof HUD> {
   // PRESTART
   // ---------------------------------------------------------
   preStart(): void {
-    console.log("[HUD] Script Loaded v26.1.11");
+    console.log("[HUD] Script Loaded v26.1.12");
     
     // Initialize Sub-Components if not already done
     if (!this.proximitySensor) this.proximitySensor = new HUD_ProximitySensor(this);
@@ -704,7 +704,7 @@ export class HUD extends ui.UIComponent<typeof HUD> {
         bottom: phone ? '12%' : 0,
         left: '50%',
         layoutOrigin: [0.5, 0],
-        width: phone ? '58%' : '45%',
+        width: phone ? '46%' : '34%',
         height: 128,
         position: 'absolute',
       }
@@ -799,11 +799,12 @@ export class HUD extends ui.UIComponent<typeof HUD> {
       children: [this.ammoBarContainer(), this.ammoNumbers()],
       style: {
         position: 'absolute',
-        right: phone ? 12 : 32,
+        right: phone ? 4 : 8,
         bottom: phone ? '22%' : 0,
         height: 128,
-        width: 220,
+        width: 240,
         flexDirection: 'column',
+        alignItems: 'flex-end',
         justifyContent: 'flex-end',
       }
     });
@@ -1071,8 +1072,8 @@ export class HUD extends ui.UIComponent<typeof HUD> {
     return ui.View({
       style: {
         position: 'absolute',
-        bottom: phone ? '36%' : 140,
-        right: phone ? 12 : 28,
+        bottom: phone ? '36%' : 148,
+        right: phone ? 4 : 8,
         flexDirection: 'column',
         alignItems: 'center',
         backgroundColor: 'rgba(0,0,0,0.7)',

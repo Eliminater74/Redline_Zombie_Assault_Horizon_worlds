@@ -1,10 +1,18 @@
 # Redline: Zombie Assault — Changelog
 
-**Current world version:** v26.1.11 (December 14, 2026)
+**Current world version:** v26.1.12 (December 14, 2026)
 
 **TypeScript:** 4.7.4. That is the compiler shipped with the Horizon desktop editor, and it is the compiler the test build uses. A newer TypeScript on npm would not change this world. `package.json` and `editor_scripts` both stay on 4.7.4.
 
 This December update is what players see on the in-world changelog sign and the notes sign.
+
+---
+
+## [26.1.12] — 2026-12-14
+
+### HUD
+
+- **HUD.ts** — The ammo panel was `right: 32` and 220 wide, so it sat on the centered health bar. It now anchors 8px from the right (4px on a phone), is 240 wide, and right-aligns its numbers. The health bar is 34% of the screen wide (46% on a phone) instead of 45% (58% on a phone). The clock uses the same right edge and sits just above the ammo.
 
 ---
 

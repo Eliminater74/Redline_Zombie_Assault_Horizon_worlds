@@ -11,7 +11,10 @@ class Changelog extends hz.Component<typeof Changelog> {
     const textGizmo = this.entity.as(hz.TextGizmo);
     if (textGizmo) {
         textGizmo.text.set(
-            "=== UPDATE v26.1.11 (Dec 14) ===\n" +
+            "=== UPDATE v26.1.12 (Dec 14) ===\n" +
+            "HUD\n" +
+            "• Ammo sits further right\n" +
+            "  so it clears the health bar\n\n" +
             "TypeScript 4.7.4\n" +
             "Horizon desktop editor\n\n" +
             "DOORS AND WALLS\n" +
