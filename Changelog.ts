@@ -11,10 +11,12 @@ class Changelog extends hz.Component<typeof Changelog> {
     const textGizmo = this.entity.as(hz.TextGizmo);
     if (textGizmo) {
         textGizmo.text.set(
-            "=== REDLINE v26.1.20 ===\n" +
+            "=== REDLINE v26.1.21 ===\n" +
             "December 14, 2026\n" +
             "TypeScript 4.7.4\n\n" +
             "WHAT'S NEW\n" +
+            "• Zombies split up and\n" +
+            "  cut off a running player\n" +
             "• Boss model changes\n" +
             "  each boss wave\n" +
             "• High waves stay playable\n" +

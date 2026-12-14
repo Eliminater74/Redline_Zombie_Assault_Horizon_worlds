@@ -168,10 +168,10 @@ export class ZombieNavigator {
         const deltaTime = (now - this.lastTargetTime) / 1000;
         if (deltaTime > 0 && deltaTime < 1) {
             const velocity = targetPos.sub(this.lastTargetPos).div(deltaTime);
-            const prediction = velocity.mul(0.5); // 0.5s lookahead
+            const prediction = velocity.mul(0.85); // Lead a runner instead of trailing the last step.
             // HORIZON BUG WORKAROUND: Vec3.magnitude()/lengthSquared() broken in HW — use manual dot product.
             const predMagSq = prediction.x * prediction.x + prediction.y * prediction.y + prediction.z * prediction.z;
-            if (predMagSq < 9) { // 3^2 = 9
+            if (predMagSq < 16) { // 4^2 = 16
                 predictedPos = targetPos.add(prediction);
             }
         }
@@ -184,8 +184,8 @@ export class ZombieNavigator {
     const _dtDx = myPos.x - targetPos.x, _dtDy = myPos.y - targetPos.y, _dtDz = myPos.z - targetPos.z;
     const distToTarget = Math.sqrt(_dtDx * _dtDx + _dtDy * _dtDy + _dtDz * _dtDz);
     
-    // Stop flanking if very close, or right after an unstuck maneuver.
-    if (distToTarget < 3.0 || now < this.directChaseUntil) {
+    // Close the last steps instead of orbiting just outside a hit.
+    if (distToTarget < 4.5 || now < this.directChaseUntil) {
         this.setAgentDestination(predictedPos);
         return;
     }

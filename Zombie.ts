@@ -9,6 +9,9 @@ import { registerZombie, unregisterZombie, IUpdatable } from 'ZombieUpdateManage
 
 // Shared across all Zombie instances — tracks zombie count per target player for cooperative targeting in multiplayer.
 const targetPressure = new Map<number, number>();
+// Stable approach sides so a pack splits instead of re-rolling the same weave.
+const approachSlots = [-70, -35, 0, 35, 70];
+let approachSlot = 0;
 
 // One floating number per bullet stalls the world once a wave has dozens of
 // zombies and full-auto guns. Keep a few on screen, not one per hit.
@@ -610,7 +613,10 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
         const aggroBonus = activeAggroTargetId !== null && player.id === activeAggroTargetId ? -6 : 0;
         // Cooperative targeting: in multiplayer, penalize players that already have many zombies on them.
         const pressure = potentialTargets.length > 1 ? (targetPressure.get(player.id) ?? 0) : 0;
-        const score = dist - healthBonus + antiClumpJitter + aggroBonus + pressure * 2.0;
+        // Prefer a player on this floor. A big height gap means a long path around.
+        const yGap = Math.abs(pPos.y - myPos.y);
+        const floorPenalty = yGap > 3.5 ? (yGap - 3.5) * 3 : 0;
+        const score = dist - healthBonus + antiClumpJitter + aggroBonus + pressure * 2.0 + floorPenalty;
 
         if (score < bestScore) {
             bestScore = score;
@@ -649,7 +655,7 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
     if (!this.currentTarget) {
         this.setTarget(bestTarget);
     } else if (bestTarget.id !== this.currentTarget.id) {
-        // Only switch if score improves by at least 5 points
+        // Only switch if the new target is clearly better.
         // HORIZON BUG WORKAROUND: Vec3.distanceSquared() unsupported in HW runtime.
         // Using manual dot product instead. Do not revert.
         const stCtPos = this.currentTarget.position.get();
@@ -658,9 +664,12 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
         const currentHp = playerHealthMap.get(this.currentTarget.id) ?? 10;
         const currentJitter = (this.currentTarget.id % 7) * 0.12;
         const currentAggroBonus = activeAggroTargetId !== null && this.currentTarget.id === activeAggroTargetId ? -6 : 0;
-        const currentScore = Math.sqrt(currentDistSq) - (10 - currentHp) * 1.5 + currentJitter + currentAggroBonus;
+        const currentPressure = potentialTargets.length > 1 ? (targetPressure.get(this.currentTarget.id) ?? 0) : 0;
+        const currentY = Math.abs(stCtPos.y - myPos.y);
+        const currentFloor = currentY > 3.5 ? (currentY - 3.5) * 3 : 0;
+        const currentScore = Math.sqrt(currentDistSq) - (10 - currentHp) * 1.5 + currentJitter + currentAggroBonus + currentPressure * 2.0 + currentFloor;
 
-        if (bestScore < currentScore - 5) {
+        if (bestScore < currentScore - 3) {
             this.setTarget(bestTarget);
         }
     }
@@ -815,6 +824,13 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
 
     // Reset Navigator (handles Staggering for Stuck Checks internally)
     this.navigator.reset();
+    // Boss walks in. Everyone else keeps one side so the pack does not stack.
+    if (this.isBossZombie) {
+      this.navigator.setPreferredFlankAngle(0);
+    } else {
+      this.navigator.setPreferredFlankAngle(approachSlots[approachSlot % approachSlots.length]);
+      approachSlot++;
+    }
 
     this.lastAnimSpeed = 0;
 
