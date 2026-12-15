@@ -687,33 +687,61 @@ class WaveManager extends hz.Component<typeof WaveManager> {
 
   private async randomNavPoints(count: number): Promise<hz.Vec3[]> {
     const mesh = await this.zombieNavMesh();
+    const serverId = this.world.getServerPlayer().id;
+    const players = this.world.getPlayers().filter(p => {
+      try { return p.id !== serverId; } catch { return false; }
+    });
     const anchors = spawnLocations.filter(e => {
       try { return e.isValidReference.get(); } catch { return false; }
     });
     const points: hz.Vec3[] = [];
-    if (!mesh || anchors.length === 0) return points;
+    if (players.length === 0 && anchors.length === 0) return points;
 
     let tries = 0;
-    while (points.length < count && tries < count * 12) {
+    while (points.length < count && tries < count * 10) {
       tries++;
-      const anchor = anchors[Math.floor(Math.random() * anchors.length)];
       let origin: hz.Vec3 | null = null;
-      try { origin = mesh.getNearestPoint(anchor.position.get(), 4); } catch { origin = null; }
+      if (players.length > 0) {
+        const player = players[Math.floor(Math.random() * players.length)];
+        try {
+          const feet = player.position.get();
+          origin = mesh ? mesh.getNearestPoint(feet, 6) : feet;
+          if (!origin) origin = feet;
+        } catch { origin = null; }
+      }
+      if (!origin && anchors.length > 0) {
+        const anchor = anchors[Math.floor(Math.random() * anchors.length)];
+        try {
+          const ap = anchor.position.get();
+          origin = mesh ? (mesh.getNearestPoint(ap, 4) ?? ap) : ap;
+        } catch { origin = null; }
+      }
       if (!origin) continue;
-      const ang = Math.random() * Math.PI * 2;
-      const dir = new hz.Vec3(Math.cos(ang), 0, Math.sin(ang));
-      const range = 3 + Math.random() * 8;
-      let travel = range * 0.5;
-      try {
-        const hit = mesh.raycast(origin, dir, range);
-        travel = hit.hit ? Math.max(1.2, hit.distance * 0.55) : range * 0.7;
-      } catch { continue; }
-      const raw = new hz.Vec3(origin.x + dir.x * travel, origin.y, origin.z + dir.z * travel);
-      const snapped = mesh.getNearestPoint(raw, 2);
-      if (!snapped) continue;
-      const spot = new hz.Vec3(snapped.x, snapped.y + 0.35, snapped.z);
+
+      let spot = new hz.Vec3(origin.x, origin.y + 0.75, origin.z);
+      if (mesh) {
+        const ang = Math.random() * Math.PI * 2;
+        const dir = new hz.Vec3(Math.cos(ang), 0, Math.sin(ang));
+        const range = 2.5 + Math.random() * 3;
+        let travel = 0;
+        try {
+          const hit = mesh.raycast(origin, dir, range);
+          if (hit.hit && hit.distance < 1.5) continue;
+          travel = hit.hit ? hit.distance * 0.55 : range;
+        } catch { continue; }
+        const raw = new hz.Vec3(origin.x + dir.x * travel, origin.y, origin.z + dir.z * travel);
+        const snapped = mesh.getNearestPoint(raw, 1.5);
+        if (!snapped) continue;
+        spot = new hz.Vec3(snapped.x, snapped.y + 0.75, snapped.z);
+      }
       if (this.tooCloseToSpeedDrop(spot, points)) continue;
       points.push(spot);
+    }
+    if (points.length < count && players.length > 0) {
+      try {
+        const feet = players[0].position.get();
+        points.push(new hz.Vec3(feet.x + 2.5, feet.y + 0.75, feet.z));
+      } catch {}
     }
     return points;
   }
@@ -754,6 +782,15 @@ class WaveManager extends hz.Component<typeof WaveManager> {
     return this.speedNavMesh;
   }
 
+  /** The group root and the ball mesh both have to be shown. A false pulse was hiding the drop. */
+  private showSpeedDrop(entity: hz.Entity): void {
+    try { entity.visible.set(true); } catch {}
+    try {
+      const kids = entity.children.get();
+      for (let i = 0; i < kids.length; i++) this.showSpeedDrop(kids[i]);
+    } catch {}
+  }
+
   /** Drops the creator's speed object on a nav-mesh spot. Caps how many stay on the ground. */
   private spawnSpeedDrop(pos: hz.Vec3): void {
     const rot = hz.Quaternion.fromEuler(new hz.Vec3(0, Math.random() * 360, 0));
@@ -765,13 +802,18 @@ class WaveManager extends hz.Component<typeof WaveManager> {
           return;
         }
         const root = entities[0];
-        try {
-          root.visible.set(false);
-          root.visible.set(true);
-        } catch {}
+        this.showSpeedDrop(root);
         this.spawnedSpeedDrops.push(root);
         this.trimSpeedDrops(8);
-        console.log(`[WaveManager] Speed drop at ${pos.x.toFixed(1)}, ${pos.y.toFixed(1)}, ${pos.z.toFixed(1)}`);
+        let landed = pos;
+        try { landed = root.position.get(); } catch {}
+        const dx = landed.x - pos.x;
+        const dy = landed.y - pos.y;
+        const dz = landed.z - pos.z;
+        console.log(`[WaveManager] Speed drop wanted ${pos.x.toFixed(1)}, ${pos.y.toFixed(1)}, ${pos.z.toFixed(1)} landed ${landed.x.toFixed(1)}, ${landed.y.toFixed(1)}, ${landed.z.toFixed(1)}`);
+        if ((dx * dx + dy * dy + dz * dz) > 16) {
+          console.warn("[WaveManager] Speed drop did not land on the requested spot. The asset root may be offset from the ball.");
+        }
       }).catch(e => {
         console.error("[WaveManager] Failed to spawn speed pickup:", e);
       });

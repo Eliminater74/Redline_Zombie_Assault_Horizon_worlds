@@ -1028,6 +1028,7 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
         // HORIZON BUG WORKAROUND: Broadcast ordering is not guaranteed.
         // A per-zombie death sequence lets listeners ignore duplicate or stale death packets.
         seq: ++this.deathSeq,
+        isBoss: this.isBossZombie,
     });
   }
 

@@ -22,7 +22,9 @@ class Notes extends hz.Component<typeof Notes> {
             "4. Every 5th wave has one giant boss.\n" +
             "   The body is a random zombie each time.\n" +
             "   Wave 5 is still named THE BUTCHER.\n" +
-            "   It is slow and takes a long time to kill.\n\n" +
+            "   Killing it restores full health,\n" +
+            "   gives a 2 minute speed boost,\n" +
+            "   and adds 10,000 XP.\n\n" +
             "5. Zombies that catch on a door or wall are pulled back onto the floor.\n" +
             "   They also split up and cut across when you run.\n\n" +
             "6. The clock starts on Eastern time.\n" +
@@ -32,7 +34,7 @@ class Notes extends hz.Component<typeof Notes> {
             "   Walk into one the same way you pick up ammo.\n" +
             "   You move faster for 2 minutes.\n" +
             "   Grabbing another one refreshes the 2 minutes.\n\n" +
-            "Build v26.1.28 — TypeScript 4.7.4\n" +
+            "Build v26.1.29 — TypeScript 4.7.4\n" +
             "(The Horizon desktop editor compiles with 4.7.4.)\n\n" +
             "(These are known Horizon bugs being worked around. Thanks for your patience!)"
         );

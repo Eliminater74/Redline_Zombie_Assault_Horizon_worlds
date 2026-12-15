@@ -11,17 +11,20 @@ class Changelog extends hz.Component<typeof Changelog> {
     const textGizmo = this.entity.as(hz.TextGizmo);
     if (textGizmo) {
         textGizmo.text.set(
-            "=== REDLINE v26.1.28 ===\n" +
+            "=== REDLINE v26.1.29 ===\n" +
             "December 15, 2026\n" +
             "TypeScript 4.7.4\n\n" +
             "WHAT'S NEW\n" +
             "• Zombies come at you again\n" +
             "  They cannot hit until they\n" +
             "  have had time to appear\n" +
-            "• Speed pickups stay on the\n" +
-            "  zombie floor, inside the walls\n" +
-            "  Walk into one, same as ammo\n" +
-            "  Popup says SPEED 2:00\n" +
+            "• Speed pickups drop near you\n" +
+            "  on the zombie floor\n" +
+            "• A boss kill restores health,\n" +
+            "  gives 2 minutes of speed,\n" +
+            "  and adds 10,000 XP\n" +
+            "• Your level no longer resets\n" +
+            "  when you join\n" +
             "• Damage numbers are gone\n" +
             "• Zombies split up and\n" +
             "  cut off a running player\n" +

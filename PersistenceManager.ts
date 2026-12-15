@@ -91,6 +91,11 @@ export class PersistenceManager {
     if (!player || !player.isValidReference.get()) return;
 
     try {
+       const stored = world.persistentStorage.getPlayerVariable<number>(player, GameConfig.XP_KEY);
+       if (typeof stored === 'number' && stored > xp) {
+         console.warn(`[Persistence] Kept XP ${stored} for ${player.name.get()}. Refused to save ${xp}.`);
+         return;
+       }
        // 1. Leaderboard (Level Sync)
        if (world.leaderboards) {
          world.leaderboards.setScoreForPlayer(GameConfig.LEADERBOARD_LEVEL, player, level, true);

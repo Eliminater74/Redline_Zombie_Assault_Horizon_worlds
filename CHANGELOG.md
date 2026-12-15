@@ -1,10 +1,21 @@
 # Redline: Zombie Assault — Changelog
 
-**Current world version:** v26.1.28 (December 15, 2026)
+**Current world version:** v26.1.29 (December 15, 2026)
 
 **TypeScript:** 4.7.4. That is the compiler shipped with the Horizon desktop editor, and it is the compiler the test build uses. A newer TypeScript on npm would not change this world. `package.json` and `editor_scripts` both stay on 4.7.4.
 
 This December update is what players see on the in-world changelog sign and the notes sign.
+
+---
+
+## [26.1.29] — 2026-12-15
+
+### Boss reward, XP, and speed drops
+
+- **PlayerManager.ts** — The player who kills a boss is healed to full (the bar's 100%), gets the 2 minute speed boost, and sees `BOSS KILL +10000 XP`.
+- **LevelManager.ts** — Boss kills add 10,000 XP. Joining no longer writes XP as 0 when the save has not loaded yet. A zero read is retried, and a stored level above 0 restores the XP for that level. Awards before the load finishes are kept and added on top.
+- **PersistenceManager.ts** — A save that is lower than the stored XP is refused, so a bad join cannot wipe the level leaderboard.
+- **WaveManager.ts** — Speed drops are placed a few meters from a player on the zombie floor. The log now shows where the ball was requested and where it actually landed. The mesh is forced visible.
 
 ---
 

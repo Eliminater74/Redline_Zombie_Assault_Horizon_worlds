@@ -336,7 +336,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
       });
   }
 
-  onZombieDeath(data: { zombie: hz.Entity, killer?: hz.Player, seq?: number }) {
+  onZombieDeath(data: { zombie: hz.Entity, killer?: hz.Player, seq?: number, isBoss?: boolean }) {
       // 1. Play Sound (Run on Client & Server) - always play, don't check playing flag
       try {
           const pos = data.zombie?.position?.get() ?? hz.Vec3.zero;
@@ -409,6 +409,15 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
       
       // Update HUD Stats
       this.sendPlayerStats(data.killer);
+
+      if (data.isBoss === true) {
+          this.setPlayerHealth(data.killer, 20);
+          if (this.props.HUD) {
+              this.sendNetworkEvent(this.props.HUD, Events.viewHealth, { health: 20, player: data.killer });
+          }
+          this.startSpeedBoost(data.killer, "BOSS KILL  +10000 XP  FULL HEALTH  SPEED");
+          console.log(`[PlayerManager] Boss reward for ${data.killer.name.get()}`);
+      }
   }
 
   onAmmoPickedUp(data: { player: hz.Player }): void {
@@ -430,13 +439,16 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
   /** Walk speed 4.5 -> 8 for 2 minutes. Another pickup refreshes the timer. */
   onSpeedPickedUp(data: { player: hz.Player }): void {
       if (!this.isServer()) return;
-      const player = data.player;
+      this.startSpeedBoost(data.player, "SPEED  2:00");
+  }
+
+  private startSpeedBoost(player: hz.Player, popup: string): void {
       try {
           if (!player.isValidReference.get()) return;
       } catch { return; }
       this.applyMoveSpeed(player, true);
       try {
-          this.world.ui.showPopupForPlayer(player, "SPEED  2:00", 2);
+          this.world.ui.showPopupForPlayer(player, popup, 3);
       } catch {}
       console.log(`[PlayerManager] Speed boost on for ${player.name.get()}`);
       const existing = this.speedTimers.get(player.id);

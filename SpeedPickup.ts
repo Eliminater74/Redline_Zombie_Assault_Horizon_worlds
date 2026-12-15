@@ -31,18 +31,7 @@ class SpeedPickup extends hz.Component<typeof SpeedPickup> {
   }
 
   start(): void {
-    this.entity.visible.set(true);
-    const forceVisible = () => {
-      try {
-        if (!this.isCollected && this.entity.isValidReference.get()) {
-          this.entity.visible.set(false);
-          this.entity.visible.set(true);
-        }
-      } catch {}
-    };
-    this.visTimers.push(this.async.setTimeout(forceVisible, 100));
-    this.visTimers.push(this.async.setTimeout(forceVisible, 500));
-    this.visTimers.push(this.async.setTimeout(forceVisible, 2000));
+    try { this.entity.visible.set(true); } catch {}
 
     const targetTrigger = this.props.trigger ?? this.entity;
     this.connectCodeBlockEvent(

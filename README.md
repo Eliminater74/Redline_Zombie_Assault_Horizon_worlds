@@ -7,19 +7,21 @@
 [![Repo Size](https://img.shields.io/github/repo-size/Eliminater74/Redline_Zombie_Assault_Horizon_worlds?style=flat&color=orange)](https://github.com/Eliminater74/Redline_Zombie_Assault_Horizon_worlds)
 [![TypeScript](https://img.shields.io/badge/TypeScript-4.7.4-3178C6?style=flat&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Platform](https://img.shields.io/badge/Platform-Meta%20Horizon%20Worlds-blueviolet?style=flat&logo=meta)](https://www.meta.com/horizon-worlds/)
-[![Version](https://img.shields.io/badge/Version-v26.1.28-red?style=flat)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-v26.1.29-red?style=flat)](CHANGELOG.md)
 
 A wave-based zombie survival game built in [Meta Horizon Worlds](https://www.meta.com/horizon-worlds/). Fight through endless waves of increasingly aggressive zombies, earn XP, level up, and compete on five separate leaderboards.
 
-**Current Version:** v26.1.28 (December 15, 2026)
+**Current Version:** v26.1.29 (December 15, 2026)
 
 **TypeScript:** 4.7.4 — the Horizon desktop editor compiles the test build with this version. It was checked on December 13 and left unchanged.
 
 ---
 
-## What's New — v26.1.28
+## What's New — v26.1.29
 
-- **Speed pickup actually boosts you** — running into the ball sets your speed on your client and pops up `SPEED  2:00`. Drops stay on the zombie floor inside the walls.
+- **Boss kill** — full health, 2 minutes of speed, and 10,000 XP.
+- **Level save** — joining no longer writes your XP back as 0.
+- **Speed drops** — placed a few meters from you. The console logs both the requested spot and where the ball actually landed.
 
 ## What's New — v26.1.25
 

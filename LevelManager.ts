@@ -31,6 +31,7 @@ class LevelManager extends hz.Component<typeof LevelManager> {
   private static readonly XP_PER_WAVE_BASE = 50;      // Multiplied by wave number
   private static readonly XP_PER_SURVIVAL_BASE = 5;   // Multiplied by wave number
   private static readonly XP_PER_VISIT = 100;         // Award for visiting (showWelcome)
+  private static readonly XP_PER_BOSS = 10000;
 
   // Persistence Keys (from GameConfig)
   private get XP_KEY(): string { return GameConfig.XP_KEY; }
@@ -46,6 +47,11 @@ class LevelManager extends hz.Component<typeof LevelManager> {
   /** XP is counted in memory and written on a timer. A write per headshot stalls wave 30. */
   private dirtyXpIds = new Set<number>();
   private xpFlushTimer: number | null = null;
+  /** False until persistent XP has been read. Awards wait, so a 0 default cannot overwrite a save. */
+  private xpLoaded = new Set<number>();
+  private xpLoadPending = new Set<number>();
+  private xpLoadAttempts = new Map<number, number>();
+  private pendingXP = new Map<number, number>();
 
   private isServer(): boolean {
     return this.entity.owner.get().id === this.world.getServerPlayer().id;
@@ -69,6 +75,10 @@ class LevelManager extends hz.Component<typeof LevelManager> {
     // Load XP when players join
     this.connectCodeBlockEvent(this.entity, hz.CodeBlockEvents.OnPlayerEnterWorld, this.onPlayerEnter.bind(this));
     this.connectCodeBlockEvent(this.entity, hz.CodeBlockEvents.OnPlayerExitWorld, this.onPlayerExit.bind(this));
+    const serverId = this.world.getServerPlayer().id;
+    this.world.getPlayers().forEach(p => {
+      if (p.id !== serverId) this.scheduleXPLoad(p, 2000);
+    });
     this.xpFlushTimer = this.async.setInterval(() => this.flushDirtyXP(), 8000);
 
     console.log("[LevelManager] Initialized. Tracking XP and Levels.");
@@ -117,6 +127,11 @@ class LevelManager extends hz.Component<typeof LevelManager> {
     if (!player) return;
 
     const pid = player.id;
+    if (!this.xpLoaded.has(pid)) {
+      this.pendingXP.set(pid, (this.pendingXP.get(pid) ?? 0) + amount);
+      console.log(`[LevelManager] Queued ${amount} XP (${reason}) for ${player.name.get()} until the save loads`);
+      return;
+    }
     const currentXP = this.playerXP.get(pid) ?? 0;
     const oldLevel = this.calculateLevel(currentXP);
 
@@ -238,51 +253,98 @@ class LevelManager extends hz.Component<typeof LevelManager> {
   }
 
   private onPlayerExit(player: hz.Player): void {
-    if (!this.dirtyXpIds.has(player.id)) return;
+    this.xpLoaded.delete(player.id);
+    this.xpLoadPending.delete(player.id);
+    this.xpLoadAttempts.delete(player.id);
+    if (!this.dirtyXpIds.has(player.id)) {
+      this.pendingXP.delete(player.id);
+      return;
+    }
     this.dirtyXpIds.delete(player.id);
     try {
       if (!player.isValidReference.get()) return;
       const xp = this.playerXP.get(player.id) ?? 0;
       PersistenceManager.saveXP(this.world, player, xp, this.calculateLevel(xp));
     } catch (e) { /* player already gone */ }
+    this.pendingXP.delete(player.id);
   }
 
   private onPlayerEnter(player: hz.Player) {
-    // Load player's XP from persistent storage — defer 2s for Horizon data to be ready.
-    const t = this.async.setTimeout(async () => {
-      // Remove from tracking array when fired
+    this.scheduleXPLoad(player, 2000);
+  }
+
+  private scheduleXPLoad(player: hz.Player, delayMs: number): void {
+    if (this.xpLoaded.has(player.id) || this.xpLoadPending.has(player.id)) return;
+    this.xpLoadPending.add(player.id);
+    const t = this.async.setTimeout(() => {
+      this.xpLoadPending.delete(player.id);
       const idx = this.pendingJoinTimers.indexOf(t);
       if (idx > -1) this.pendingJoinTimers.splice(idx, 1);
-
-      // Guard: player may have left during the 2s window
-      try { if (!player.isValidReference.get()) return; } catch { return; }
-
-      try {
-        // HORIZON BUG WORKAROUND: getPlayerVariable is synchronous on server; wrap in try/catch for safety.
-        const savedXP = this.world.persistentStorage.getPlayerVariable<number>(player, this.XP_KEY);
-        const xp = savedXP ?? 0;
-        const level = this.calculateLevel(xp);
-
-        this.playerXP.set(player.id, xp);
-        this.playerLevel.set(player.id, level);
-
-        console.log(`[LevelManager] Loaded ${player.name.get()}: Level ${level}, XP ${xp}`);
-
-        this.sendNetworkEvent(player, Events.levelSync, {
-          level,
-          totalXP: xp,
-          progress: this.getLevelProgress(xp),
-          xpToNext: this.xpForLevel(level + 1) - xp
-        });
-
-        PersistenceManager.saveXP(this.world, player, xp, level);
-      } catch (e) {
-        console.warn("[LevelManager] Failed to load XP for player:", e);
-        this.playerXP.set(player.id, 0);
-        this.playerLevel.set(player.id, 0);
-      }
-    }, 2000);
+      this.tryLoadXP(player);
+    }, delayMs);
     this.pendingJoinTimers.push(t);
+  }
+
+  /**
+   * A join used to read XP as 0 before Horizon finished loading the save,
+   * then write that 0 back. That is the reset. Zero is only accepted after
+   * three reads, and a stored level above 0 restores the XP for that level.
+   */
+  private tryLoadXP(player: hz.Player): void {
+    try { if (!player.isValidReference.get()) return; } catch { return; }
+    if (this.xpLoaded.has(player.id)) return;
+
+    const attempt = (this.xpLoadAttempts.get(player.id) ?? 0) + 1;
+    this.xpLoadAttempts.set(player.id, attempt);
+
+    let savedXP = 0;
+    let savedLevel = 0;
+    let readOk = false;
+    try {
+      const xpValue = this.world.persistentStorage.getPlayerVariable<number>(player, this.XP_KEY);
+      const levelValue = this.world.persistentStorage.getPlayerVariable<number>(player, this.LEVEL_KEY);
+      if (typeof xpValue === 'number') {
+        savedXP = xpValue;
+        readOk = true;
+      }
+      if (typeof levelValue === 'number') savedLevel = levelValue;
+    } catch (e) {
+      console.warn("[LevelManager] XP read failed", e);
+    }
+
+    const looksUnready = !readOk || (savedXP <= 0 && savedLevel <= 0 && attempt < 3);
+    if (looksUnready) {
+      console.log(`[LevelManager] XP not ready for ${player.name.get()} (try ${attempt})`);
+      if (attempt < 3) {
+        this.scheduleXPLoad(player, attempt === 1 ? 4000 : 7000);
+        return;
+      }
+    }
+
+    if (savedXP <= 0 && savedLevel > 0) {
+      savedXP = this.xpForLevel(savedLevel);
+      console.warn(`[LevelManager] ${player.name.get()} XP was 0 with level ${savedLevel}. Restored ${savedXP}.`);
+    }
+
+    const queued = this.pendingXP.get(player.id) ?? 0;
+    this.pendingXP.delete(player.id);
+    const total = savedXP + queued;
+    const level = Math.max(savedLevel, this.calculateLevel(total));
+    this.playerXP.set(player.id, total);
+    this.playerLevel.set(player.id, level);
+    this.xpLoaded.add(player.id);
+
+    console.log(`[LevelManager] Loaded ${player.name.get()}: Level ${level}, XP ${total} (saved ${savedXP}, queued ${queued})`);
+    this.sendNetworkEvent(player, Events.levelSync, {
+      level,
+      totalXP: total,
+      progress: this.getLevelProgress(total),
+      xpToNext: this.xpForLevel(level + 1) - total
+    });
+
+    if (queued > 0 || (savedXP > 0 && savedLevel > 0 && this.calculateLevel(savedXP) > savedLevel)) {
+      PersistenceManager.saveXP(this.world, player, total, level);
+    }
   }
 
   // HORIZON BUG WORKAROUND: Cancel pending join timers if component is destroyed mid-game.
