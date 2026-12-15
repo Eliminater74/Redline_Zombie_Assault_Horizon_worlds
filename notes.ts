@@ -26,13 +26,14 @@ class Notes extends hz.Component<typeof Notes> {
             "   gives a 2 minute speed boost,\n" +
             "   and adds 10,000 XP.\n\n" +
             "5. Zombies that catch on a door or wall are pulled back onto the floor.\n" +
-            "   They also split up and cut across when you run.\n\n" +
+            "   They walk toward you.\n" +
+            "   A new one cannot hit until it has appeared.\n\n" +
             "6. The clock starts on Eastern time.\n" +
             "   Step into the lobby clock pad to change your zone.\n" +
             "   It stays on your profile.\n\n" +
-            "7. Speed pickups show up around the zombie floor.\n" +
+            "7. Gold speed balls drop near you on the zombie floor.\n" +
             "   Walk into one the same way you pick up ammo.\n" +
-            "   You move faster for 2 minutes.\n" +
+            "   You move faster for 2 minutes. Popup says SPEED 2:00.\n" +
             "   Grabbing another one refreshes the 2 minutes.\n\n" +
             "Build v26.1.29 — TypeScript 4.7.4\n" +
             "(The Horizon desktop editor compiles with 4.7.4.)\n\n" +

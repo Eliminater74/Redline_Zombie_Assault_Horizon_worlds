@@ -19,9 +19,10 @@ A wave-based zombie survival game built in [Meta Horizon Worlds](https://www.met
 
 ## What's New — v26.1.29
 
+- **Speed balls** — gold balls drop near you on the zombie floor. Walk into one like ammo. Faster for 2 minutes. Popup says `SPEED 2:00`.
 - **Boss kill** — full health, 2 minutes of speed, and 10,000 XP.
 - **Level save** — joining no longer writes your XP back as 0.
-- **Speed drops** — placed a few meters from you. The console logs both the requested spot and where the ball actually landed.
+- **Zombies** — they walk toward you, and a new one cannot hit until it has appeared. Damage numbers are gone.
 
 ## What's New — v26.1.25
 

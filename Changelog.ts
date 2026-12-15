@@ -15,21 +15,31 @@ class Changelog extends hz.Component<typeof Changelog> {
             "December 15, 2026\n" +
             "TypeScript 4.7.4\n\n" +
             "WHAT'S NEW\n" +
-            "• Zombies come at you again\n" +
-            "  They cannot hit until they\n" +
-            "  have had time to appear\n" +
-            "• Speed pickups drop near you\n" +
-            "  on the zombie floor\n" +
-            "• A boss kill restores health,\n" +
+            "• Gold speed balls drop near\n" +
+            "  you on the zombie floor\n" +
+            "  Walk into one, same as ammo\n" +
+            "  You move faster for 2 minutes\n" +
+            "  Another one refreshes the timer\n" +
+            "  Popup says SPEED 2:00\n" +
+            "• Killing a boss restores\n" +
+            "  your health to full,\n" +
             "  gives 2 minutes of speed,\n" +
             "  and adds 10,000 XP\n" +
             "• Your level no longer resets\n" +
-            "  when you join\n" +
-            "• Damage numbers are gone\n" +
-            "• Zombies split up and\n" +
-            "  cut off a running player\n" +
-            "• Boss model changes\n" +
-            "  each boss wave\n" +
+            "  to 0 when you join\n" +
+            "• White damage numbers are gone\n" +
+            "• Zombies walk toward you\n" +
+            "  A new one cannot hit until\n" +
+            "  it has had time to appear\n" +
+            "• Zombies stuck in a door\n" +
+            "  or wall are pulled back\n" +
+            "  onto the floor\n" +
+            "• Every 5th wave is one boss\n" +
+            "  A random zombie, twice as tall\n" +
+            "  Slow, and hard to kill\n" +
+            "• Wave 5 is THE BUTCHER\n" +
+            "  Then Graveking, Hollow Saint,\n" +
+            "  Red Warden, Bone Choir\n" +
             "• High waves stay playable\n" +
             "  Stats save every few seconds\n" +
             "• Clock starts on Eastern\n" +
@@ -41,15 +51,7 @@ class Changelog extends hz.Component<typeof Changelog> {
             "• Radar points where you look\n" +
             "  and follows the zombie group\n" +
             "• Ammo no longer covers\n" +
-            "  the health bar\n" +
-            "• Zombies are pulled out of\n" +
-            "  doors and walls\n" +
-            "• Every 5th wave is a boss\n" +
-            "  A random zombie, twice as tall\n" +
-            "  Slow, and hard to kill\n" +
-            "• Wave 5 is THE BUTCHER\n" +
-            "  Then Graveking, Hollow Saint,\n" +
-            "  Red Warden, Bone Choir\n\n" +
+            "  the health bar\n\n" +
             "IMPORTANT\n" +
             "• Phone: aim with the camera\n" +
             "  Main button fires\n" +
