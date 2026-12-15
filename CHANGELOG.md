@@ -1,10 +1,20 @@
 # Redline: Zombie Assault — Changelog
 
-**Current world version:** v26.1.27 (December 15, 2026)
+**Current world version:** v26.1.28 (December 15, 2026)
 
 **TypeScript:** 4.7.4. That is the compiler shipped with the Horizon desktop editor, and it is the compiler the test build uses. A newer TypeScript on npm would not change this world. `package.json` and `editor_scripts` both stay on 4.7.4.
 
 This December update is what players see on the in-world changelog sign and the notes sign.
+
+---
+
+## [26.1.28] — 2026-12-15
+
+### Speed pickup
+
+- **SpeedPickup.ts** — Walking into the ball sets your speed on your own client and shows `SPEED  2:00`. It also tells the server, which starts the 2 minute timer. The popup was only on the server before, and that message never arrived, so the ball vanished and nothing else happened.
+- **PlayerManager.ts** — Listens for that pickup message again and applies the boost.
+- **WaveManager.ts** — Drops are placed by walking the zombie nav mesh from a spawn point and stopping before the edge, so they stay inside the walls.
 
 ---
 

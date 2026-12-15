@@ -76,10 +76,9 @@ class SpeedPickup extends hz.Component<typeof SpeedPickup> {
     } catch {}
     this.isCollected = true;
 
-    // Same path as ammo: tell that player's client directly. The server
-    // event only starts the 2 minute timer.
+    this.grantSpeed(player);
     try {
-      this.sendNetworkEvent(player, Events.applySpeedBoost, { boosted: true });
+      this.sendNetworkBroadcastEvent(Events.requestSpeedBoost, { player });
     } catch {}
     if (this.isServer()) {
       this.sendLocalBroadcastEvent(Events.speedPickedUp, { player });
@@ -108,6 +107,21 @@ class SpeedPickup extends hz.Component<typeof SpeedPickup> {
     this.despawn();
   }
 
+  /** The person who walked into it sets their own speed. The server popup is a backup. */
+  private grantSpeed(player: hz.Player): void {
+    let local: hz.Player | null = null;
+    try { local = this.world.getLocalPlayer(); } catch { return; }
+    if (!local || local.id !== player.id) return;
+    try {
+      local.locomotionSpeed.set(8);
+      local.sprintMultiplier.set(1.8);
+      this.world.ui.showPopupForPlayer(local, "SPEED  2:00", 2);
+      console.log("[SpeedPickup] Speed on for " + local.name.get());
+    } catch (e) {
+      console.warn("[SpeedPickup] Speed boost failed", e);
+    }
+  }
+
   private despawn(): void {
     if (this.isDespawning) return;
     this.isDespawning = true;
@@ -124,7 +138,7 @@ class SpeedPickup extends hz.Component<typeof SpeedPickup> {
   }
 
   private onTick(): void {
-    if (this.isCollected || !this.isServer()) return;
+    if (this.isCollected) return;
 
     try {
       if (!this.entity.isValidReference.get()) return;

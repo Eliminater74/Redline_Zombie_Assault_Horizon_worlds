@@ -56,6 +56,8 @@ export const Events = {
   giveAmmo: new hz.NetworkEvent<{}>('giveAmmo'),
   ammoPickedUp: new hz.LocalEvent<{ player: hz.Player }>('ammoPickedUp'),
   speedPickedUp: new hz.LocalEvent<{ player: hz.Player }>('speedPickedUp'),
+  // Client or server. The server starts the 2 minute timer.
+  requestSpeedBoost: new hz.NetworkEvent<{ player: hz.Player }>('requestSpeedBoost'),
   // Sent to the player who picked it up. Their client applies the move speed.
   applySpeedBoost: new hz.NetworkEvent<{ boosted: boolean }>('applySpeedBoost'),
   

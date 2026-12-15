@@ -693,30 +693,24 @@ class WaveManager extends hz.Component<typeof WaveManager> {
     const points: hz.Vec3[] = [];
     if (!mesh || anchors.length === 0) return points;
 
-    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity, y = 0;
-    anchors.forEach(anchor => {
-      const p = anchor.position.get();
-      if (p.x < minX) minX = p.x;
-      if (p.x > maxX) maxX = p.x;
-      if (p.z < minZ) minZ = p.z;
-      if (p.z > maxZ) maxZ = p.z;
-      y += p.y;
-    });
-    y /= anchors.length;
-    const pad = 6;
-    const spanX = Math.max(4, (maxX - minX) + pad * 2);
-    const spanZ = Math.max(4, (maxZ - minZ) + pad * 2);
-
     let tries = 0;
-    while (points.length < count && tries < count * 8) {
+    while (points.length < count && tries < count * 12) {
       tries++;
-      const x = (minX - pad) + Math.random() * spanX;
-      const z = (minZ - pad) + Math.random() * spanZ;
-      const snapped = mesh.getNearestPoint(new hz.Vec3(x, y, z), 12);
+      const anchor = anchors[Math.floor(Math.random() * anchors.length)];
+      let origin: hz.Vec3 | null = null;
+      try { origin = mesh.getNearestPoint(anchor.position.get(), 4); } catch { origin = null; }
+      if (!origin) continue;
+      const ang = Math.random() * Math.PI * 2;
+      const dir = new hz.Vec3(Math.cos(ang), 0, Math.sin(ang));
+      const range = 3 + Math.random() * 8;
+      let travel = range * 0.5;
+      try {
+        const hit = mesh.raycast(origin, dir, range);
+        travel = hit.hit ? Math.max(1.2, hit.distance * 0.55) : range * 0.7;
+      } catch { continue; }
+      const raw = new hz.Vec3(origin.x + dir.x * travel, origin.y, origin.z + dir.z * travel);
+      const snapped = mesh.getNearestPoint(raw, 2);
       if (!snapped) continue;
-      const dx = snapped.x - x;
-      const dz = snapped.z - z;
-      if ((dx * dx + dz * dz) > 36) continue;
       const spot = new hz.Vec3(snapped.x, snapped.y + 0.35, snapped.z);
       if (this.tooCloseToSpeedDrop(spot, points)) continue;
       points.push(spot);
