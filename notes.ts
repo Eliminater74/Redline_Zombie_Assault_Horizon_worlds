@@ -35,7 +35,7 @@ class Notes extends hz.Component<typeof Notes> {
             "   Walk into one the same way you pick up ammo.\n" +
             "   You move faster for 2 minutes. Popup says SPEED 2:00.\n" +
             "   Grabbing another one refreshes the 2 minutes.\n\n" +
-            "Build v26.1.30 — TypeScript 4.7.4\n" +
+            "Build v26.1.31 — TypeScript 4.7.4\n" +
             "(The Horizon desktop editor compiles with 4.7.4.)\n\n" +
             "(These are known Horizon bugs being worked around. Thanks for your patience!)"
         );

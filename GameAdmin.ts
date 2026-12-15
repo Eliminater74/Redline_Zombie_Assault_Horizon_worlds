@@ -1,46 +1,60 @@
 import * as hz from 'horizon/core';
 import { Events } from 'Events';
 import { AccessControl } from 'AccessControl';
+import { GameConfig } from 'GameConfig';
+import { PersistenceManager } from 'PersistenceManager';
 
 /**
  * GAME ADMIN
- * Consolidated script for all administrative triggers and game state controls.
- * Replaces ResetStation.ts and EndGameButton.ts.
- * 
- * FEATURES:
- * - Reset Station (10s Hold) -> Resets Game
- * - Force End Game (Trigger) -> Ends Game for Everyone
- * - Player Quit (Trigger) -> Removes Player from Game (to Lobby)
- * - Reset Wave (Trigger) -> Restarts current wave
- * - Skip Wave (Trigger) -> Skips to next wave
- * - Dynamic Status Display
+ * One script for every admin button. Attach it once.
+ * AdminPanel, AdminPortal, and KillBooster are retired.
+ *
+ * Anyone can use player quit and the two portal exits.
+ * Every other trigger checks the access list.
  */
 class GameAdmin extends hz.Component<typeof GameAdmin> {
   static propsDefinition = {
-    // --- DISPLAY ---
-    statusDisplay: { type: hz.PropTypes.Entity }, // Text gizmo for feedback
+    statusDisplay: { type: hz.PropTypes.Entity },
 
-    // --- TRIGGERS ---
-    resetGameTrigger: { type: hz.PropTypes.Entity }, // 10s Hold to Reset
-    extraResetTrigger: { type: hz.PropTypes.Entity }, // Optional second reset trigger
+    // Hold 10 seconds. Restarts the match.
+    resetGameTrigger: { type: hz.PropTypes.Entity },
+    extraResetTrigger: { type: hz.PropTypes.Entity },
 
-    endGameTrigger: { type: hz.PropTypes.Entity },   // Ends game for everyone (Global)
-    playerQuitTrigger: { type: hz.PropTypes.Entity }, // Ends game for hitting player (Local)
+    // Live match controls.
+    endGameTrigger: { type: hz.PropTypes.Entity },
+    playerQuitTrigger: { type: hz.PropTypes.Entity },
+    resetWaveTrigger: { type: hz.PropTypes.Entity },
+    skipWaveTrigger: { type: hz.PropTypes.Entity },
 
-    resetWaveTrigger: { type: hz.PropTypes.Entity }, // Restarts current wave
-    skipWaveTrigger: { type: hz.PropTypes.Entity },  // Skips to next wave
+    // Saved stats for the person who walks in, except the wipes noted below.
+    resetSavedWaveTrigger: { type: hz.PropTypes.Entity },
+    resetKillsTrigger: { type: hz.PropTypes.Entity },
+    resetHeadshotsTrigger: { type: hz.PropTypes.Entity },
+    globalResetTrigger: { type: hz.PropTypes.Entity },
+    boostKillsTrigger: { type: hz.PropTypes.Entity },
+    boostHeadshotsTrigger: { type: hz.PropTypes.Entity },
+    boostAmmoTrigger: { type: hz.PropTypes.Entity },
+    boostHealthTrigger: { type: hz.PropTypes.Entity },
+
+    // Door into the admin room, and the ways back out.
+    entryTrigger: { type: hz.PropTypes.Entity },
+    exitGameTrigger: { type: hz.PropTypes.Entity },
+    exitLobbyTrigger: { type: hz.PropTypes.Entity },
+    adminSpawn: { type: hz.PropTypes.Entity },
+    gameSpawn: { type: hz.PropTypes.Entity },
+    lobbySpawn: { type: hz.PropTypes.Entity },
+    deniedSFX: { type: hz.PropTypes.Entity },
+    grantedSFX: { type: hz.PropTypes.Entity },
   };
 
-  // State for Timer-based triggers (Reset Station)
   private isHolding = false;
   private holdTime = 0;
   private readonly holdDuration = 10;
   private holdTimer: number | null = null;
   private statusClearTimer: number | null = null;
 
-  start() { }
+  start() {}
 
-  // HORIZON BUG WORKAROUND: Timer/Interval race conditions after destroy — cancel all timers in cleanup().
   cleanup(): void {
     if (this.holdTimer !== null) {
       this.async.clearInterval(this.holdTimer);
@@ -54,155 +68,267 @@ class GameAdmin extends hz.Component<typeof GameAdmin> {
 
   preStart() {
     this.setupTriggers();
-    
-    // Listen for Status Report (for Reset Station display)
     this.connectNetworkBroadcastEvent(Events.statusReport, this.onStatusReport.bind(this));
   }
 
   private setupTriggers() {
-    // 1. GAME RESET (Hold 10s)
     this.setupHoldTrigger(this.props.resetGameTrigger);
     this.setupHoldTrigger(this.props.extraResetTrigger);
 
-    // 2. FORCE END GAME (Global)
     this.setupProtectedTrigger(this.props.endGameTrigger, "ENDING GAME...", (p) => {
-        this.sendNetworkBroadcastEvent(Events.requestForceEnd, { playerName: p.name.get() });
+      this.sendNetworkBroadcastEvent(Events.requestForceEnd, { playerName: p.name.get() });
     });
 
-    // 3. PLAYER QUIT (Local)
-    // Note: PlayerManager also listens for a Quit Trigger, but we handle it here if assigned
     if (this.props.playerQuitTrigger) {
-        this.connectCodeBlockEvent(
-            this.props.playerQuitTrigger,
-            hz.CodeBlockEvents.OnPlayerEnterTrigger,
-            (player: hz.Player) => {
-                 this.showStatus(`Goodbye ${player.name.get()}!`);
-                 this.sendNetworkBroadcastEvent(Events.killPlayer, { player, reason: "Quit Game" });
-            }
-        );
+      this.connectCodeBlockEvent(
+        this.props.playerQuitTrigger,
+        hz.CodeBlockEvents.OnPlayerEnterTrigger,
+        (player: hz.Player) => {
+          this.showStatus(`Goodbye ${player.name.get()}!`);
+          this.sendNetworkBroadcastEvent(Events.killPlayer, { player, reason: "Quit Game" });
+        }
+      );
     }
 
-    // 4. WAVE CONTROLS (Require Access)
-    this.setupProtectedTrigger(this.props.resetWaveTrigger, "RESETTING WAVE...", (p) => {
-        this.sendNetworkBroadcastEvent(Events.requestWaveReset, {});
+    this.setupProtectedTrigger(this.props.resetWaveTrigger, "RESTARTING WAVE...", () => {
+      this.sendNetworkBroadcastEvent(Events.requestWaveReset, {});
+    });
+    this.setupProtectedTrigger(this.props.skipWaveTrigger, "SKIPPING WAVE...", () => {
+      this.sendNetworkBroadcastEvent(Events.requestWaveSkip, {});
     });
 
-    this.setupProtectedTrigger(this.props.skipWaveTrigger, "SKIPPING WAVE...", (p) => {
-        this.sendNetworkBroadcastEvent(Events.requestWaveSkip, {});
-    });
-  }
+    this.setupProtectedTrigger(this.props.resetSavedWaveTrigger, "WIPING SAVED WAVE...", (p) => this.resetSavedWave(p));
+    this.setupProtectedTrigger(this.props.resetKillsTrigger, "RESET KILLS", (p) => this.resetKills(p));
+    this.setupProtectedTrigger(this.props.resetHeadshotsTrigger, "RESET HEADSHOTS", (p) => this.resetHeadshots(p));
+    this.setupProtectedTrigger(this.props.globalResetTrigger, "GLOBAL RESET", (p) => this.globalReset(p));
+    this.setupProtectedTrigger(this.props.boostKillsTrigger, "ADD 1000 KILLS", (p) => this.boostKills(p));
+    this.setupProtectedTrigger(this.props.boostHeadshotsTrigger, "ADD 1000 HEADSHOTS", (p) => this.boostHeadshots(p));
+    this.setupProtectedTrigger(this.props.boostAmmoTrigger, "ADD 1000 AMMO", (p) => this.boostAmmo(p));
+    this.setupProtectedTrigger(this.props.boostHealthTrigger, "FULL HEALTH", (p) => this.boostHealth(p));
 
-  // --- TRIGGER HELPERS ---
-
-  private setupInstantTrigger(trigger: hz.Entity | undefined, msg: string, action: (p: hz.Player) => void) {
-      if (!trigger) return;
-      this.connectCodeBlockEvent(trigger, hz.CodeBlockEvents.OnPlayerEnterTrigger, (player: hz.Player) => {
-          // console.log(`[GameAdmin] ${player.name.get()} triggered: ${msg}`);
-          this.showStatus(msg);
-          action(player);
-      });
+    if (this.props.entryTrigger) {
+      this.connectCodeBlockEvent(
+        this.props.entryTrigger,
+        hz.CodeBlockEvents.OnPlayerEnterTrigger,
+        (player: hz.Player) => this.tryTeleport(player, this.props.adminSpawn, true)
+      );
+    }
+    if (this.props.exitGameTrigger) {
+      this.connectCodeBlockEvent(
+        this.props.exitGameTrigger,
+        hz.CodeBlockEvents.OnPlayerEnterTrigger,
+        (player: hz.Player) => this.tryTeleport(player, this.props.gameSpawn, false)
+      );
+    }
+    if (this.props.exitLobbyTrigger) {
+      this.connectCodeBlockEvent(
+        this.props.exitLobbyTrigger,
+        hz.CodeBlockEvents.OnPlayerEnterTrigger,
+        (player: hz.Player) => this.tryTeleport(player, this.props.lobbySpawn, false)
+      );
+    }
   }
 
   private setupProtectedTrigger(trigger: hz.Entity | undefined, msg: string, action: (p: hz.Player) => void) {
-      if (!trigger) return;
-      this.connectCodeBlockEvent(trigger, hz.CodeBlockEvents.OnPlayerEnterTrigger, (player: hz.Player) => {
-          if (!this.checkAccess(player)) {
-              this.showStatus("❌ ACCESS DENIED");
-              return;
-          }
-          // console.log(`[GameAdmin] ${player.name.get()} PRO triggered: ${msg}`);
-          this.showStatus(msg);
-          action(player);
-      });
+    if (!trigger) return;
+    this.connectCodeBlockEvent(trigger, hz.CodeBlockEvents.OnPlayerEnterTrigger, (player: hz.Player) => {
+      if (!this.checkAccess(player)) {
+        this.showStatus("❌ ACCESS DENIED");
+        return;
+      }
+      this.showStatus(msg);
+      action(player);
+    });
   }
 
   private setupHoldTrigger(trigger: hz.Entity | undefined) {
-      if (!trigger) return;
-      
-      this.connectCodeBlockEvent(trigger, hz.CodeBlockEvents.OnPlayerEnterTrigger, (player: hz.Player) => {
-          if (this.isHolding) return;
-          
-          // Request status on enter
-          this.sendNetworkBroadcastEvent(Events.requestStatus, {});
-          
-          if (!this.checkAccess(player)) {
-              this.showStatus("❌ ACCESS DENIED");
-              return;
-          }
+    if (!trigger) return;
 
-          this.isHolding = true;
-          this.holdTime = 0;
-          this.startHoldLoop();
-      });
+    this.connectCodeBlockEvent(trigger, hz.CodeBlockEvents.OnPlayerEnterTrigger, (player: hz.Player) => {
+      if (this.isHolding) return;
+      this.sendNetworkBroadcastEvent(Events.requestStatus, {});
+      if (!this.checkAccess(player)) {
+        this.showStatus("❌ ACCESS DENIED");
+        return;
+      }
+      this.isHolding = true;
+      this.holdTime = 0;
+      this.startHoldLoop();
+    });
 
-      this.connectCodeBlockEvent(trigger, hz.CodeBlockEvents.OnPlayerExitTrigger, (player: hz.Player) => {
-          this.stopHoldLoop();
-      });
+    this.connectCodeBlockEvent(trigger, hz.CodeBlockEvents.OnPlayerExitTrigger, () => {
+      this.stopHoldLoop();
+    });
   }
 
   private checkAccess(player: hz.Player): boolean {
-      return AccessControl.hasAccess(player, this.entity);
+    return AccessControl.hasAccess(player, this.entity);
   }
 
-  // --- LOGIC ---
-
   private startHoldLoop() {
-      if (this.holdTimer) return;
-      
-      const text = this.props.statusDisplay?.as(hz.TextGizmo);
-      
-      this.holdTimer = this.async.setInterval(() => {
-          this.holdTime++;
-          const remaining = this.holdDuration - this.holdTime;
-          
-          if (text) text.text.set(`Hold to Reset: ${remaining}s`);
-          
-          if (this.holdTime >= this.holdDuration) {
-              this.triggerGameReset();
-          }
-      }, 1000);
+    if (this.holdTimer) return;
+    const text = this.props.statusDisplay?.as(hz.TextGizmo);
+    this.holdTimer = this.async.setInterval(() => {
+      this.holdTime++;
+      const remaining = this.holdDuration - this.holdTime;
+      if (text) text.text.set(`Hold to Reset: ${remaining}s`);
+      if (this.holdTime >= this.holdDuration) this.triggerGameReset();
+    }, 1000);
   }
 
   private stopHoldLoop() {
-      if (this.holdTimer) {
-          this.async.clearInterval(this.holdTimer);
-          this.holdTimer = null;
-      }
-      this.isHolding = false;
-      this.holdTime = 0;
-      this.showStatus(""); // Clear text
+    if (this.holdTimer) {
+      this.async.clearInterval(this.holdTimer);
+      this.holdTimer = null;
+    }
+    this.isHolding = false;
+    this.holdTime = 0;
+    this.showStatus("");
   }
 
   private triggerGameReset() {
-      this.stopHoldLoop();
-      this.showStatus("🔄 GAME RESETTING...");
-      const localPlayer = this.world.getLocalPlayer();
-      const playerName = localPlayer?.name.get() ?? "Admin";
-      this.sendNetworkBroadcastEvent(Events.requestGameReset, { playerName });
+    this.stopHoldLoop();
+    this.showStatus("GAME RESETTING...");
+    const localPlayer = this.world.getLocalPlayer();
+    const playerName = localPlayer?.name.get() ?? "Admin";
+    this.sendNetworkBroadcastEvent(Events.requestGameReset, { playerName });
+  }
+
+  private resetSavedWave(player: hz.Player) {
+    try {
+      const serverId = this.world.getServerPlayer().id;
+      let count = 0;
+      this.world.getPlayers().forEach(p => {
+        if (p.id === serverId) return;
+        PersistenceManager.resetWaveOnly(this.world, p);
+        count++;
+      });
+      this.showStatus(`Saved wave wiped for ${count}`);
+      console.log(`[GameAdmin] Saved wave wiped for ${count} by ${player.name.get()}`);
+    } catch (e) {
+      this.showStatus("Error wiping saved wave");
+    }
+  }
+
+  private resetKills(player: hz.Player) {
+    try {
+      PersistenceManager.resetKillsOnly(this.world, player);
+      this.sendNetworkBroadcastEvent(Events.updateKillCount, { count: 0, player });
+      this.showStatus(`Kills reset for ${player.name.get()}`);
+    } catch (e) {
+      this.showStatus("Error resetting kills");
+    }
+  }
+
+  private resetHeadshots(player: hz.Player) {
+    try {
+      PersistenceManager.resetHeadshotsOnly(this.world, player);
+      this.showStatus(`Headshots reset for ${player.name.get()}`);
+    } catch (e) {
+      this.showStatus("Error resetting headshots");
+    }
+  }
+
+  private async boostKills(player: hz.Player) {
+    try {
+      const current = await this.world.persistentStorage.getPlayerVariable<number>(player, GameConfig.KILLS_KEY) ?? 0;
+      const newKills = current + 1000;
+      this.world.persistentStorage.setPlayerVariable(player, GameConfig.KILLS_KEY, newKills);
+      this.world.leaderboards.setScoreForPlayer(GameConfig.LEADERBOARD_KILLS, player, newKills, true);
+      this.sendNetworkBroadcastEvent(Events.updateKillCount, { count: newKills, player });
+      this.showStatus(`+1000 Kills. Total: ${newKills}`);
+    } catch (e) {
+      this.showStatus("Error adding kills");
+    }
+  }
+
+  private async boostHeadshots(player: hz.Player) {
+    try {
+      const current = await this.world.persistentStorage.getPlayerVariable<number>(player, GameConfig.HEADSHOTS_KEY) ?? 0;
+      const newHS = current + 1000;
+      this.world.persistentStorage.setPlayerVariable(player, GameConfig.HEADSHOTS_KEY, newHS);
+      this.world.leaderboards.setScoreForPlayer(GameConfig.LEADERBOARD_HEADSHOTS, player, newHS, true);
+      this.showStatus(`+1000 Headshots. Total: ${newHS}`);
+    } catch (e) {
+      this.showStatus("Error adding headshots");
+    }
+  }
+
+  private boostAmmo(player: hz.Player) {
+    try {
+      this.sendNetworkEvent(player, Events.fillGun, {});
+      this.showStatus(`+1000 Ammo for ${player.name.get()}`);
+    } catch (e) {
+      this.showStatus("Error adding ammo");
+    }
+  }
+
+  private boostHealth(player: hz.Player) {
+    try {
+      this.sendNetworkBroadcastEvent(Events.adminHeal, { player });
+      this.showStatus(`Full health for ${player.name.get()}`);
+    } catch (e) {
+      this.showStatus("Error filling health");
+    }
+  }
+
+  private globalReset(player: hz.Player) {
+    console.warn(`[GameAdmin] Global reset by ${player.name.get()}. Online players only.`);
+    try {
+      const players = this.world.getPlayers();
+      players.forEach(p => PersistenceManager.resetAllStats(this.world, p));
+      this.showStatus(`Wiped ${players.length} online players`);
+    } catch (e) {
+      this.showStatus("Error wiping online players");
+    }
+  }
+
+  private tryTeleport(player: hz.Player, targetSpawn: hz.Entity | undefined, requireAccess: boolean) {
+    if (requireAccess && !this.checkAccess(player)) {
+      this.playSfx(this.props.deniedSFX);
+      this.showStatus("❌ ACCESS DENIED");
+      return;
+    }
+    if (!targetSpawn) {
+      console.warn("[GameAdmin] No spawn set for this door.");
+      return;
+    }
+    const spawn = targetSpawn.as(hz.SpawnPointGizmo);
+    if (!spawn) {
+      console.error("[GameAdmin] Target is not a spawn point.");
+      return;
+    }
+    spawn.teleportPlayer(player);
+    this.playSfx(this.props.grantedSFX);
+    this.showStatus("✅ ACCESS GRANTED");
+  }
+
+  private playSfx(entity: hz.Entity | undefined) {
+    try {
+      const audio = entity?.as(hz.AudioGizmo);
+      if (!audio) return;
+      audio.stop();
+      audio.play();
+    } catch {}
   }
 
   private showStatus(msg: string) {
-      const display = this.props.statusDisplay?.as(hz.TextGizmo);
-      if (display) {
-          display.text.set(msg);
-          // Auto-clear after 3s — cancel any previous pending clear first to avoid stacking.
-          if (!this.isHolding) {
-              if (this.statusClearTimer !== null) {
-                  this.async.clearTimeout(this.statusClearTimer);
-              }
-              this.statusClearTimer = this.async.setTimeout(() => {
-                  this.statusClearTimer = null;
-                  display.text.set("");
-              }, 3000);
-          }
-      }
+    const display = this.props.statusDisplay?.as(hz.TextGizmo);
+    if (!display) return;
+    display.text.set(msg);
+    if (this.isHolding) return;
+    if (this.statusClearTimer !== null) this.async.clearTimeout(this.statusClearTimer);
+    this.statusClearTimer = this.async.setTimeout(() => {
+      this.statusClearTimer = null;
+      display.text.set("");
+    }, 3000);
   }
 
   private onStatusReport(data: { wave: number, zombies: number, total: number, isSpawning: boolean, uptime: number }) {
-      if (this.isHolding) return; // Don't overwrite countdown
-      const msg = `STATUS:\nWave: ${data.wave}\nZombies: ${data.zombies}/${data.total}\nSpawning: ${data.isSpawning ? "Yes" : "No"}\nUptime: ${data.uptime}s`;
-      const display = this.props.statusDisplay?.as(hz.TextGizmo);
-      if (display) display.text.set(msg);
+    if (this.isHolding) return;
+    const msg = `STATUS:\nWave: ${data.wave}\nZombies: ${data.zombies}/${data.total}\nSpawning: ${data.isSpawning ? "Yes" : "No"}\nUptime: ${data.uptime}s`;
+    const display = this.props.statusDisplay?.as(hz.TextGizmo);
+    if (display) display.text.set(msg);
   }
 }
 
