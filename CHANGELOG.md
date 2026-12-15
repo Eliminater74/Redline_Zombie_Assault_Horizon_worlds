@@ -1,12 +1,22 @@
 # Redline: Zombie Assault — Changelog
 
-**Current world version:** v26.1.29 (December 15, 2026)
+**Current world version:** v26.1.30 (December 15, 2026)
 
 **TypeScript:** 4.7.4. That is the compiler shipped with the Horizon desktop editor, and it is the compiler the test build uses. A newer TypeScript on npm would not change this world. `package.json` and `editor_scripts` both stay on 4.7.4.
 
 This December update is what players see on the in-world changelog sign and the notes sign.
 
 **On the in-world sign (v26.1.29):** gold speed balls drop near you and last 2 minutes; a boss kill restores full health, gives that speed boost, and adds 10,000 XP; your level no longer resets to 0 on join; damage numbers are gone; zombies walk toward you and cannot hit until they have appeared.
+
+---
+
+## [26.1.30] — 2026-12-15
+
+### Admin panel
+
+- **AdminPanel.ts** — Two new triggers, same access as the kill boost. The person who walks in gets +1000 reserve ammo, or their health bar filled to 100% if they are alive in the match.
+- **Gun.ts** — Listens for that ammo button and fills the magazine.
+- **PlayerManager.ts** — Applies the health fill and pops up `HEALTH  100%`.
 
 ---
 

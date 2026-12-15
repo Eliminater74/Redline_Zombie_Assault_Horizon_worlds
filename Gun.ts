@@ -137,6 +137,7 @@ export class GunController extends hz.Component<typeof GunController> {
 
     // Now it's safe to bind network events
     this.connectNetworkEvent(this.owner, Events.giveAmmo, this.giveAmmo.bind(this));
+    this.connectNetworkEvent(this.owner, Events.fillGun, this.adminBoostAmmo.bind(this));
     this.connectNetworkEvent(this.owner, Events.applySpeedBoost, (data: { boosted: boolean }) => {
       try {
         this.owner.locomotionSpeed.set(data.boosted ? 8 : 4.5);
@@ -506,6 +507,15 @@ export class GunController extends hz.Component<typeof GunController> {
   }
 
   // -----------------------------------
+  /** Admin button. Adds 1000 reserve and fills the magazine. */
+  adminBoostAmmo() {
+    if (!this.isLocal()) return;
+    this.totalAmmo += 1000;
+    this.ammo = this.weapon.magSize;
+    this.sendHUD();
+    console.log(`[Gun] Admin ammo +1000 for ${this.owner.name.get()}`);
+  }
+
   giveAmmo() {
     if (!this.isLocal()) return;
 

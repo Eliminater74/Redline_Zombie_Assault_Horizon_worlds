@@ -223,6 +223,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     this.connectLocalBroadcastEvent(Events.attackSFX, this.attackSFX.bind(this));
     this.connectLocalBroadcastEvent(Events.newWave, this.newWave.bind(this));
     this.connectLocalBroadcastEvent(Events.healPlayer, this.healPlayer.bind(this));
+    this.connectNetworkBroadcastEvent(Events.adminHeal, this.onAdminHeal.bind(this));
     
     this.connectNetworkBroadcastEvent(Events.syncState, this.onSyncState.bind(this));
 
@@ -602,6 +603,21 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
       const rand = Math.floor(Math.random() * this.aliveSpawnPoints.length);
       this.aliveSpawnPoints[rand].as(hz.SpawnPointGizmo)?.teleportPlayer(player);
     }
+  }
+
+  /** Admin panel button. Fills the person who pressed it to 100% while they are alive. */
+  onAdminHeal(data: { player: hz.Player }): void {
+    if (!this.isServer()) return;
+    const player = data.player;
+    try { if (!player.isValidReference.get()) return; } catch { return; }
+    const hp = this.getPlayerHealth(player);
+    if (hp === undefined || hp <= 0) {
+      console.log(`[PlayerManager] Admin heal skipped for ${player.name.get()}`);
+      return;
+    }
+    this.setPlayerHealth(player, 20);
+    if (this.props.HUD) this.sendNetworkEvent(this.props.HUD, Events.viewHealth, { health: 20, player });
+    try { this.world.ui.showPopupForPlayer(player, "HEALTH  100%", 2); } catch {}
   }
 
   healPlayer(data: { amount: number; player: hz.Player }) {

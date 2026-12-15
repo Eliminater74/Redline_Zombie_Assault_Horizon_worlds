@@ -54,6 +54,10 @@ export const Events = {
   // --- PLAYER EVENTS ---
   hitPlayer: new hz.LocalEvent<{ player: hz.Player, pos: hz.Vec3 }>('hitPlayer'),
   giveAmmo: new hz.NetworkEvent<{}>('giveAmmo'),
+  // Sent to the player who used the admin ammo button. Their gun adds 1000 reserve.
+  fillGun: new hz.NetworkEvent<{}>('fillGun'),
+  // The player who used the admin health button. Server fills them to 100%.
+  adminHeal: new hz.NetworkEvent<{ player: hz.Player }>('adminHeal'),
   ammoPickedUp: new hz.LocalEvent<{ player: hz.Player }>('ammoPickedUp'),
   speedPickedUp: new hz.LocalEvent<{ player: hz.Player }>('speedPickedUp'),
   // Client or server. The server starts the 2 minute timer.

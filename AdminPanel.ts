@@ -25,6 +25,8 @@ class AdminPanel extends hz.Component<typeof AdminPanel> {
     // Boost triggers (add 1000)
     boostKillsTrigger: { type: hz.PropTypes.Entity },
     boostHeadshotsTrigger: { type: hz.PropTypes.Entity },
+    boostAmmoTrigger: { type: hz.PropTypes.Entity },
+    boostHealthTrigger: { type: hz.PropTypes.Entity },
   };
 
   //--------------------------------------------------
