@@ -11,7 +11,7 @@ class Changelog extends hz.Component<typeof Changelog> {
     const textGizmo = this.entity.as(hz.TextGizmo);
     if (textGizmo) {
         textGizmo.text.set(
-            "=== REDLINE v26.1.31 ===\n" +
+            "=== REDLINE v26.1.32 ===\n" +
             "December 15, 2026\n" +
             "TypeScript 4.7.4\n\n" +
             "WHAT'S NEW\n" +
@@ -21,6 +21,8 @@ class Changelog extends hz.Component<typeof Changelog> {
             "  You move faster for 2 minutes\n" +
             "  Another one refreshes the timer\n" +
             "  Popup says SPEED 2:00\n" +
+            "  Grabbing one removes it\n" +
+            "  for everyone\n" +
             "• Killing a boss restores\n" +
             "  your health to full,\n" +
             "  gives 2 minutes of speed,\n" +

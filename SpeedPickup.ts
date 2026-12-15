@@ -41,6 +41,7 @@ class SpeedPickup extends hz.Component<typeof SpeedPickup> {
     );
 
     this.connectNetworkBroadcastEvent(Events.endGame, this.despawn.bind(this));
+    this.connectNetworkBroadcastEvent(Events.despawnSpeed, this.onDespawnRequest.bind(this));
     this.connectLocalBroadcastEvent(Events.newWave, this.onNewWave.bind(this));
 
     registerTransientEntityUpdate(this.entity.id.toString(), this, SPEED_PICKUP_TICK_MS, this.onTick.bind(this));
@@ -93,6 +94,18 @@ class SpeedPickup extends hz.Component<typeof SpeedPickup> {
       }
     } catch {}
 
+    try {
+      this.sendNetworkBroadcastEvent(Events.despawnSpeed, { id: this.entity.id.toString() });
+    } catch {}
+    this.despawn();
+  }
+
+  /** Ammo does this too. The grabber's client was hiding the ball only for themselves. */
+  private onDespawnRequest(data: { id: string }): void {
+    try {
+      if (!this.entity.isValidReference.get()) return;
+      if (data.id !== this.entity.id.toString()) return;
+    } catch { return; }
     this.despawn();
   }
 
@@ -116,13 +129,19 @@ class SpeedPickup extends hz.Component<typeof SpeedPickup> {
     this.isDespawning = true;
     this.isCollected = true;
 
-    try {
-      if (this.entity.isValidReference.get()) this.entity.visible.set(false);
-    } catch {}
+    this.hideAll(this.entity);
 
     if (!this.isServer()) return;
     try {
-      if (this.entity.isValidReference.get()) this.world.deleteAsset(this.entity);
+      if (this.entity.isValidReference.get()) this.world.deleteAsset(this.entity, true);
+    } catch {}
+  }
+
+  private hideAll(entity: hz.Entity): void {
+    try { entity.visible.set(false); } catch {}
+    try {
+      const kids = entity.children.get();
+      for (let i = 0; i < kids.length; i++) this.hideAll(kids[i]);
     } catch {}
   }
 

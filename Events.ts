@@ -69,6 +69,8 @@ export const Events = {
   requestWeaponInit: new hz.NetworkEvent<{ requestor: hz.Player }>('requestWeaponInit'), // Client -> Server handshake
   initializeWeapon: new hz.NetworkEvent<{ player: hz.Player }>('initializeWeapon'),
   despawnAmmo: new hz.NetworkEvent<{ id: string }>('despawnAmmo'), // FIX: Server-side cleanup request
+  // Same as ammo. Every client hides the ball, and the server deletes it.
+  despawnSpeed: new hz.NetworkEvent<{ id: string }>('despawnSpeed'),
   forceCleanupAmmo: new hz.NetworkEvent<{ keepCount: number }>('forceCleanupAmmo'), // FIX: Broadcast to purge invisible/collected ammo
   healPlayer: new hz.LocalEvent<{ amount: number, player: hz.Player }>('healPlayer'),
   killPlayer: new hz.NetworkEvent<{ player: hz.Player, reason?: string }>('killPlayer'), // Command to kill a player
