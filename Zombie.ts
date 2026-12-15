@@ -121,8 +121,10 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
   // entity state to clients that received the entity after the reviveZombie broadcast.
   private visibilityPulseTimer: number | null = null;
   private reviveGraceUntil = 0;
-  /** No damage until the mesh has had time to show up on clients. */
+  /** No movement or damage until the mesh has had time to show up on clients. */
   private attackReadyAt = 0;
+  private appearHeld = false;
+  private readonly appearDelayMs = 8000;
   private visPulseTimers: number[] = [];
   private lastProcessedDamageSeq = 0;
   private lastProcessedGunshotSeq = 0;
@@ -343,10 +345,22 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
 
     // 2. VISIBILITY WATCHDOG
     if (this.alive && !this.entity.visible.get()) {
-        this.entity.visible.set(true);
+        try { this.entity.visible.set(true); } catch (e) {}
         try { 
             const col = this.props.collider as any;
             if (col && col.isValidReference.get() && !col.as(hz.TriggerGizmo)) col.collidable.set(true);
+        } catch (e) {}
+    }
+
+    const appearNow = Date.now();
+    if (this.alive && appearNow < this.attackReadyAt) {
+        try { this.agent.isImmobile.set(true); } catch (e) {}
+        return;
+    }
+    if (this.appearHeld && appearNow >= this.attackReadyAt) {
+        this.appearHeld = false;
+        try {
+            if (this.alive) this.agent.isImmobile.set(false);
         } catch (e) {}
     }
 
@@ -691,6 +705,7 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
     if (data.wave) this.spawnWave = data.wave;
     this.isBossZombie = data.isBoss === true;
     this.bossName = data.bossName ?? '';
+    this.holdUntilVisible();
     if (this.isServer() && this.isBossZombie && this.bossName) {
       this.world.ui.showPopupForEveryone(this.bossName, 5, {
         fontSize: 8,
@@ -821,30 +836,46 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
     }
 
     this.lastAnimSpeed = 0;
+  }
 
-    // INVISIBLE ZOMBIE FIX (Horizon platform bug workaround):
-    // SpawnController.spawn() replicates the entity, but clients with higher latency
-    // may receive it AFTER the reviveZombie broadcast fires. Those clients' Zombie
-    // component never runs finishReviveClient(), leaving the entity in a stale invisible
-    // state. A delayed false→true toggle on the server forces Horizon to emit a fresh
-    // visibility replication packet that late-syncing clients will catch.
-    // Same-value sets are deduped by Horizon — the false→true toggle is intentional.
-    this.attackReadyAt = Date.now() + 2500;
+  /** Invisible bodies were reaching players. Hold still and do not hit until the mesh can arrive. */
+  private holdUntilVisible(): void {
+    if (this.appearHeld) return;
+    this.appearHeld = true;
+    this.attackReadyAt = Date.now() + this.appearDelayMs;
+    if (this.attackDamageTimer !== null) {
+      this.async.clearTimeout(this.attackDamageTimer);
+      this.attackDamageTimer = null;
+    }
+    try {
+      this.agent.clearDestination();
+      this.agent.isImmobile.set(true);
+    } catch (e) {}
     this.visPulseTimers.forEach(t => this.async.clearTimeout(t));
     this.visPulseTimers = [];
-    // One toggle is not enough. Horizon often shows the mesh a few seconds late.
-    [400, 1200, 2500].forEach(delay => {
+    [500, 1500, 3000, 5000, 8000].forEach(delay => {
       const timer = this.async.setTimeout(() => {
         if (!this.alive) return;
-        try {
-          if (this.entity.isValidReference.get()) {
-            this.entity.visible.set(false);
-            this.entity.visible.set(true);
-          }
-        } catch (e) {}
+        this.pulseVisible();
       }, delay);
       this.visPulseTimers.push(timer);
     });
+  }
+
+  private pulseVisible(): void {
+    const flip = (entity: hz.Entity) => {
+      try {
+        entity.visible.set(false);
+        entity.visible.set(true);
+      } catch (e) {}
+      try {
+        const kids = entity.children.get();
+        for (let i = 0; i < kids.length; i++) flip(kids[i]);
+      } catch (e) {}
+    };
+    try {
+      if (this.entity.isValidReference.get()) flip(this.entity);
+    } catch (e) {}
   }
 
   /**
@@ -861,7 +892,6 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
     this.moving = true;
     this.isDead = false; // FIX: Ensure death flag is cleared on client
     this.reviveGraceUntil = Date.now() + 100;
-    this.attackReadyAt = Date.now() + 2500;
     this.lastProcessedDamageSeq = 0;
     this.entity.visible.set(true);
     // A reused boss mesh has to shrink again on the next normal revive.
@@ -1019,6 +1049,7 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
     // Prevent double-death
     if (this.isDead) return;
     this.isDead = true;
+    this.appearHeld = false;
 
     this.trySpawnLoot();
     this.sendNetworkBroadcastEvent(Events.zombieDeath, {
@@ -1165,6 +1196,7 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
 
         // Check if target is still in range
         const target = this.closePlayer;
+        if (Date.now() < this.attackReadyAt) return;
         if (target && this.alive && target.isValidReference.get()) {
              // HORIZON BUG WORKAROUND: Vec3.distanceSquared() unsupported in HW runtime.
              const tgtPos = target.position.get();

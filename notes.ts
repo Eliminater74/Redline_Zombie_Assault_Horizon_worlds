@@ -27,7 +27,7 @@ class Notes extends hz.Component<typeof Notes> {
             "   and adds 10,000 XP.\n\n" +
             "5. Zombies that catch on a door or wall are pulled back onto the floor.\n" +
             "   They walk toward you.\n" +
-            "   A new one cannot hit until it has appeared.\n\n" +
+            "   A new one stands still and cannot hit for 8 seconds.\n\n" +
             "6. The clock starts on Eastern time.\n" +
             "   Step into the lobby clock pad to change your zone.\n" +
             "   It stays on your profile.\n\n" +
@@ -36,7 +36,7 @@ class Notes extends hz.Component<typeof Notes> {
             "   You move faster for 2 minutes. Popup says SPEED 2:00.\n" +
             "   Grabbing another one refreshes the 2 minutes.\n" +
             "   When someone grabs one, it disappears for everyone.\n\n" +
-            "Build v26.1.32 — TypeScript 4.7.4\n" +
+            "Build v26.1.33 — TypeScript 4.7.4\n" +
             "(The Horizon desktop editor compiles with 4.7.4.)\n\n" +
             "(These are known Horizon bugs being worked around. Thanks for your patience!)"
         );
