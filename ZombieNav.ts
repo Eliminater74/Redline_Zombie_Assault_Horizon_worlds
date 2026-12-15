@@ -168,10 +168,10 @@ export class ZombieNavigator {
         const deltaTime = (now - this.lastTargetTime) / 1000;
         if (deltaTime > 0 && deltaTime < 1) {
             const velocity = targetPos.sub(this.lastTargetPos).div(deltaTime);
-            const prediction = velocity.mul(0.85); // Lead a runner instead of trailing the last step.
+            const prediction = velocity.mul(0.35);
             // HORIZON BUG WORKAROUND: Vec3.magnitude()/lengthSquared() broken in HW — use manual dot product.
             const predMagSq = prediction.x * prediction.x + prediction.y * prediction.y + prediction.z * prediction.z;
-            if (predMagSq < 16) { // 4^2 = 16
+            if (predMagSq < 4) {
                 predictedPos = targetPos.add(prediction);
             }
         }
@@ -184,45 +184,30 @@ export class ZombieNavigator {
     const _dtDx = myPos.x - targetPos.x, _dtDy = myPos.y - targetPos.y, _dtDz = myPos.z - targetPos.z;
     const distToTarget = Math.sqrt(_dtDx * _dtDx + _dtDy * _dtDy + _dtDz * _dtDz);
     
-    // Close the last steps instead of orbiting just outside a hit.
+    // Close the last steps straight in.
     if (distToTarget < 4.5 || now < this.directChaseUntil) {
         this.setAgentDestination(predictedPos);
         return;
     }
 
-    // Update flank angle (2s – 5s cadence)
-    if (now - this.lastFlankTime > (2000 + Math.random() * 3000)) {
-        if (this.preferredFlankAngle !== null) {
-            // Use this zombie's assigned sector + small random jitter so movement feels
-            // natural while still spreading the group across different approach directions.
-            this.flankAngle = this.preferredFlankAngle + (Math.random() * 24 - 12);
-        } else {
-            // Adaptive flank: wider in open space, narrower in corridors.
-            const minAngle = distToTarget > 12 ? 20 : 8;
-            const maxAngle = distToTarget > 12 ? 50 : 26;
-            const sign = Math.random() < 0.5 ? -1 : 1;
-            this.flankAngle = sign * (minAngle + Math.random() * (maxAngle - minAngle));
-        }
-        this.lastFlankTime = now;
+    // Stand a couple of meters to one side of the player. Rotating the whole
+    // path by a wide angle sent them sideways and looked like they ran away.
+    const dx = predictedPos.x - myPos.x;
+    const dz = predictedPos.z - myPos.z;
+    const len = Math.sqrt(dx * dx + dz * dz);
+    if (len < 0.5) {
+        this.setAgentDestination(predictedPos);
+        return;
     }
-
-    let finalDestination = predictedPos;
-    
-    const toTarget = predictedPos.sub(myPos);
-    const angleRad = this.flankAngle * (Math.PI / 180);
-    const cos = Math.cos(angleRad);
-    const sin = Math.sin(angleRad);
-    
-    const rotatedX = toTarget.x * cos - toTarget.z * sin;
-    const rotatedZ = toTarget.x * sin + toTarget.z * cos;
-    
-    this.scratchVec1.x = rotatedX;
-    this.scratchVec1.y = toTarget.y;
-    this.scratchVec1.z = rotatedZ;
-    finalDestination = myPos.add(this.scratchVec1);
-
-    // C. SET DESTINATION (With Caching)
-    this.setAgentDestination(finalDestination);
+    const side = this.preferredFlankAngle ?? 0;
+    const reach = distToTarget < 8 ? side * 0.4 : side;
+    const perpX = -dz / len;
+    const perpZ = dx / len;
+    this.setAgentDestination(new hz.Vec3(
+        predictedPos.x + perpX * reach,
+        predictedPos.y,
+        predictedPos.z + perpZ * reach
+    ));
   }
 
   private moveTowardsPoint(pos: hz.Vec3) {

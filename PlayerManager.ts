@@ -462,7 +462,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
           console.warn("[PlayerManager] Speed boost failed", e);
       }
       try {
-          this.sendNetworkEvent(player, Events.applySpeedBoost, { player, boosted });
+          this.sendNetworkEvent(player, Events.applySpeedBoost, { boosted });
       } catch (e) {
           console.warn("[PlayerManager] Speed boost event failed", e);
       }

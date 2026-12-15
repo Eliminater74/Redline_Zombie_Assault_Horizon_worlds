@@ -10,7 +10,7 @@ import { registerZombie, unregisterZombie, IUpdatable } from 'ZombieUpdateManage
 // Shared across all Zombie instances — tracks zombie count per target player for cooperative targeting in multiplayer.
 const targetPressure = new Map<number, number>();
 // Stable approach sides so a pack splits instead of re-rolling the same weave.
-const approachSlots = [-70, -35, 0, 35, 70];
+const approachSlots = [-2.2, -1.1, 0, 1.1, 2.2];
 let approachSlot = 0;
 
 /**
@@ -121,6 +121,9 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
   // entity state to clients that received the entity after the reviveZombie broadcast.
   private visibilityPulseTimer: number | null = null;
   private reviveGraceUntil = 0;
+  /** No damage until the mesh has had time to show up on clients. */
+  private attackReadyAt = 0;
+  private visPulseTimers: number[] = [];
   private lastProcessedDamageSeq = 0;
   private lastProcessedGunshotSeq = 0;
   private deathSeq = 0;
@@ -826,17 +829,22 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
     // state. A delayed false→true toggle on the server forces Horizon to emit a fresh
     // visibility replication packet that late-syncing clients will catch.
     // Same-value sets are deduped by Horizon — the false→true toggle is intentional.
-    if (this.visibilityPulseTimer !== null) this.async.clearTimeout(this.visibilityPulseTimer);
-    this.visibilityPulseTimer = this.async.setTimeout(() => {
-      this.visibilityPulseTimer = null;
-      if (!this.alive) return;
-      try {
-        if (this.entity.isValidReference.get()) {
-          this.entity.visible.set(false);
-          this.entity.visible.set(true);
-        }
-      } catch (e) {}
-    }, 500);
+    this.attackReadyAt = Date.now() + 2500;
+    this.visPulseTimers.forEach(t => this.async.clearTimeout(t));
+    this.visPulseTimers = [];
+    // One toggle is not enough. Horizon often shows the mesh a few seconds late.
+    [400, 1200, 2500].forEach(delay => {
+      const timer = this.async.setTimeout(() => {
+        if (!this.alive) return;
+        try {
+          if (this.entity.isValidReference.get()) {
+            this.entity.visible.set(false);
+            this.entity.visible.set(true);
+          }
+        } catch (e) {}
+      }, delay);
+      this.visPulseTimers.push(timer);
+    });
   }
 
   /**
@@ -853,6 +861,7 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
     this.moving = true;
     this.isDead = false; // FIX: Ensure death flag is cleared on client
     this.reviveGraceUntil = Date.now() + 100;
+    this.attackReadyAt = Date.now() + 2500;
     this.lastProcessedDamageSeq = 0;
     this.entity.visible.set(true);
     // A reused boss mesh has to shrink again on the next normal revive.
@@ -1093,6 +1102,7 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
   private tryAttack(now: number): void {
       // Check attack conditions
       if (!this.closePlayer || !this.alive || now < this.nextAttackTime) return;
+      if (now < this.attackReadyAt) return;
 
       // Validate target reference
       if (!this.closePlayer.isValidReference.get()) {

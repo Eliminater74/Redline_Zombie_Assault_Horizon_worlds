@@ -76,6 +76,11 @@ class SpeedPickup extends hz.Component<typeof SpeedPickup> {
     } catch {}
     this.isCollected = true;
 
+    // Same path as ammo: tell that player's client directly. The server
+    // event only starts the 2 minute timer.
+    try {
+      this.sendNetworkEvent(player, Events.applySpeedBoost, { boosted: true });
+    } catch {}
     if (this.isServer()) {
       this.sendLocalBroadcastEvent(Events.speedPickedUp, { player });
     }

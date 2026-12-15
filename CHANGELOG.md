@@ -1,10 +1,21 @@
 # Redline: Zombie Assault — Changelog
 
-**Current world version:** v26.1.26 (December 14, 2026)
+**Current world version:** v26.1.27 (December 15, 2026)
 
 **TypeScript:** 4.7.4. That is the compiler shipped with the Horizon desktop editor, and it is the compiler the test build uses. A newer TypeScript on npm would not change this world. `package.json` and `editor_scripts` both stay on 4.7.4.
 
 This December update is what players see on the in-world changelog sign and the notes sign.
+
+---
+
+## [26.1.27] — 2026-12-15
+
+### Zombies and speed
+
+- **ZombieNav.ts** — The side approach rotated the whole path by up to 70 degrees, so the route went sideways and looked like the zombie was running away. They now walk toward the player and stop about 2 meters to one side.
+- **Zombie.ts** — A zombie cannot land a hit for 2.5 seconds after it revives, so an invisible body does not damage you. Visibility is forced again at 0.4s, 1.2s, and 2.5s.
+- **SpeedPickup.ts** — The pickup tells that player's client directly, the same way an ammo box gives ammo.
+- **Events.ts** — `applySpeedBoost` only carries `boosted`. The event is already sent to that player.
 
 ---
 
