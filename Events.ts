@@ -56,6 +56,8 @@ export const Events = {
   giveAmmo: new hz.NetworkEvent<{}>('giveAmmo'),
   ammoPickedUp: new hz.LocalEvent<{ player: hz.Player }>('ammoPickedUp'),
   speedPickedUp: new hz.LocalEvent<{ player: hz.Player }>('speedPickedUp'),
+  // Sent to the player who picked it up. Their client applies the move speed.
+  applySpeedBoost: new hz.NetworkEvent<{ player: hz.Player, boosted: boolean }>('applySpeedBoost'),
   
   // NEW: Reliable Initialization
   requestWeaponInit: new hz.NetworkEvent<{ requestor: hz.Player }>('requestWeaponInit'), // Client -> Server handshake

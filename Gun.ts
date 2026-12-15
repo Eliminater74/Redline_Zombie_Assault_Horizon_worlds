@@ -137,6 +137,15 @@ export class GunController extends hz.Component<typeof GunController> {
 
     // Now it's safe to bind network events
     this.connectNetworkEvent(this.owner, Events.giveAmmo, this.giveAmmo.bind(this));
+    this.connectNetworkEvent(this.owner, Events.applySpeedBoost, (data: { player: hz.Player, boosted: boolean }) => {
+      if (data.player.id !== this.owner.id) return;
+      try {
+        this.owner.locomotionSpeed.set(data.boosted ? 8 : 4.5);
+        this.owner.sprintMultiplier.set(data.boosted ? 1.8 : 1);
+      } catch (e) {
+        console.warn("[Gun] Speed boost failed", e);
+      }
+    });
     this.connectNetworkBroadcastEvent(Events.startGame, this.fullAmmo.bind(this));
 
     this.ammo = this.weapon.magSize;

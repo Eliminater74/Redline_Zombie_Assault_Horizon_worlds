@@ -85,7 +85,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
   /** Active 2-minute speed boost timers, keyed by player id. */
   private speedTimers = new Map<number, number>();
   private readonly normalMoveSpeed = 4.5;
-  private readonly boostedMoveSpeed = 7.2;
+  private readonly boostedMoveSpeed = 8;
 
   private isServer(): boolean {
     return this.entity.owner.get().id === this.world.getServerPlayer().id;
@@ -425,30 +425,47 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
       this.sendPlayerStats(data.player);
   }
 
-  /** Walk speed 4.5 -> 7.2 for 2 minutes. Another pickup refreshes the timer. */
+  /** Walk speed 4.5 -> 8 for 2 minutes. Another pickup refreshes the timer. */
   onSpeedPickedUp(data: { player: hz.Player }): void {
       if (!this.isServer()) return;
       const player = data.player;
       try {
           if (!player.isValidReference.get()) return;
-          player.locomotionSpeed.set(this.boostedMoveSpeed);
+      } catch { return; }
+      this.applyMoveSpeed(player, true);
+      try {
           this.world.ui.showPopupForPlayer(player, "SPEED  2:00", 2);
-      } catch (e) {
-          console.warn("[PlayerManager] Speed boost failed", e);
-          return;
-      }
+      } catch {}
+      console.log(`[PlayerManager] Speed boost on for ${player.name.get()}`);
       const existing = this.speedTimers.get(player.id);
       if (existing !== undefined) this.async.clearTimeout(existing);
       const timer = this.async.setTimeout(() => {
           this.speedTimers.delete(player.id);
           try {
               if (player.isValidReference.get()) {
-                  player.locomotionSpeed.set(this.normalMoveSpeed);
+                  this.applyMoveSpeed(player, false);
                   this.world.ui.showPopupForPlayer(player, "Speed wore off", 2);
               }
           } catch {}
       }, 120000);
       this.speedTimers.set(player.id, timer);
+  }
+
+  /** Join locks sprint at 1x. The owning client has to apply the real move speed. */
+  private applyMoveSpeed(player: hz.Player, boosted: boolean): void {
+      const walk = boosted ? this.boostedMoveSpeed : this.normalMoveSpeed;
+      const sprint = boosted ? 1.8 : 1;
+      try {
+          player.locomotionSpeed.set(walk);
+          player.sprintMultiplier.set(sprint);
+      } catch (e) {
+          console.warn("[PlayerManager] Speed boost failed", e);
+      }
+      try {
+          this.sendNetworkEvent(player, Events.applySpeedBoost, { player, boosted });
+      } catch (e) {
+          console.warn("[PlayerManager] Speed boost event failed", e);
+      }
   }
 
   onPlayerHeadshot(data: { player: hz.Player }) {
