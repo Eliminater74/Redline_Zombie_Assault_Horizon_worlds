@@ -124,6 +124,9 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
   /** No movement or damage until the mesh has had time to show up on clients. */
   private attackReadyAt = 0;
   private appearHeld = false;
+  private immobileLocked = false;
+  private lastVisCheck = 0;
+  private lastUprightCheck = 0;
   private readonly appearDelayMs = 12000;
   private visPulseTimers: number[] = [];
   private lastProcessedDamageSeq = 0;
@@ -343,22 +346,24 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
         return;
     }
 
-    // 2. VISIBILITY WATCHDOG
-    if (this.alive && !this.entity.visible.get()) {
-        try { this.entity.visible.set(true); } catch (e) {}
-        try { 
-            const col = this.props.collider as any;
-            if (col && col.isValidReference.get() && !col.as(hz.TriggerGizmo)) col.collidable.set(true);
+    const appearNow = Date.now();
+    if (this.alive && appearNow - this.lastVisCheck > 500) {
+        this.lastVisCheck = appearNow;
+        try {
+            if (!this.entity.visible.get()) this.entity.visible.set(true);
         } catch (e) {}
     }
 
-    const appearNow = Date.now();
     if (this.alive && appearNow < this.attackReadyAt) {
-        try { this.agent.isImmobile.set(true); } catch (e) {}
+        if (!this.immobileLocked) {
+            this.immobileLocked = true;
+            try { this.agent.isImmobile.set(true); } catch (e) {}
+        }
         return;
     }
     if (this.appearHeld && appearNow >= this.attackReadyAt) {
         this.appearHeld = false;
+        this.immobileLocked = false;
         try {
             if (this.alive) this.agent.isImmobile.set(false);
         } catch (e) {}
@@ -422,10 +427,13 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
    */
   private updateBody(now: number, myPos: hz.Vec3): void {
       // 1. UPRIGHT CORRECTION (Prevent tipping)
-      const rot = this.entity.rotation.get();
-      if (Math.abs(rot.x) > 0.1 || Math.abs(rot.z) > 0.1) {
-          const euler = rot.toEuler();
-          this.entity.rotation.set(hz.Quaternion.fromEuler(new hz.Vec3(0, euler.y, 0)));
+      if (now - this.lastUprightCheck > 250) {
+          this.lastUprightCheck = now;
+          const rot = this.entity.rotation.get();
+          if (Math.abs(rot.x) > 0.1 || Math.abs(rot.z) > 0.1) {
+              const euler = rot.toEuler();
+              this.entity.rotation.set(hz.Quaternion.fromEuler(new hz.Vec3(0, euler.y, 0)));
+          }
       }
 
       // 2. ANIMATION SYNC
@@ -851,6 +859,7 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
     try {
       this.agent.clearDestination();
       this.agent.isImmobile.set(true);
+      this.immobileLocked = true;
     } catch (e) {}
     if (this.appearHeld) return;
     this.appearHeld = true;
@@ -1053,6 +1062,7 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
     if (this.isDead) return;
     this.isDead = true;
     this.appearHeld = false;
+    this.immobileLocked = false;
 
     this.trySpawnLoot();
     this.sendNetworkBroadcastEvent(Events.zombieDeath, {

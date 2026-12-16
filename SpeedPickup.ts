@@ -148,7 +148,7 @@ class SpeedPickup extends hz.Component<typeof SpeedPickup> {
   }
 
   private onTick(): void {
-    if (this.isCollected) return;
+    if (this.isCollected || !this.isServer()) return;
 
     try {
       if (!this.entity.isValidReference.get()) return;

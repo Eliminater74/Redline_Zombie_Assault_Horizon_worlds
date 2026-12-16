@@ -189,7 +189,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     }
     this.playerSnapshotTimer = this.async.setInterval(() => {
       this.refreshPlayerSnapshots();
-    }, 100);
+    }, 250);
   }
 
   private refreshPlayerSnapshots(): void {

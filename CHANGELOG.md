@@ -1,12 +1,24 @@
 # Redline: Zombie Assault — Changelog
 
-**Current world version:** v26.1.35 (December 16, 2026)
+**Current world version:** v26.1.36 (December 16, 2026)
 
 **TypeScript:** 4.7.4. That is the compiler shipped with the Horizon desktop editor, and it is the compiler the test build uses. A newer TypeScript on npm would not change this world. `package.json` and `editor_scripts` both stay on 4.7.4.
 
 This December update is what players see on the in-world changelog sign and the notes sign.
 
 **On the in-world sign (v26.1.35, December 16, 2026):** a new zombie stands still and cannot hit for 12 seconds, and zombies enter one at a time. Gold speed balls drop near you, last 2 minutes, and disappear for everyone when grabbed. A boss kill restores full health, gives that speed boost, and adds 10,000 XP. Your level no longer resets to 0 on join. Damage numbers are gone.
+
+---
+
+## [26.1.36] — 2026-12-16
+
+### Server load
+
+- **Zombie.ts** — Stopped writing "stand still" and reading visibility on every frame. Upright correction is checked a few times a second.
+- **SpeedPickup.ts** — The distance check runs on the server. Walking into the trigger still collects it.
+- **PlayerManager.ts** — Player positions are cached 4 times a second instead of 10. Zombie targeting still uses that cache.
+
+Reviewed and left alone: zombie AI already shares one update loop, stats and XP already save every 8 seconds, damage numbers stay off, and zombies already enter one per second.
 
 ---
 
