@@ -12,15 +12,22 @@ class Changelog extends hz.Component<typeof Changelog> {
     if (textGizmo) {
         textGizmo.text.set(
             "=== REDLINE v26.1.35 ===\n" +
-            "December 15, 2026\n" +
+            "December 16, 2026\n" +
             "TypeScript 4.7.4\n\n" +
             "WHAT'S NEW\n" +
+            "• New zombies stand still\n" +
+            "  and cannot hit for 12 seconds\n" +
+            "  so an invisible body cannot\n" +
+            "  reach you\n" +
+            "• Zombies enter one at a time\n" +
+            "  The wave starts slower so\n" +
+            "  the bodies can appear\n" +
             "• Gold speed balls drop near\n" +
             "  you on the zombie floor\n" +
             "  Walk into one, same as ammo\n" +
-            "  You move faster for 2 minutes\n" +
-            "  Another one refreshes the timer\n" +
+            "  Faster for 2 minutes\n" +
             "  Popup says SPEED 2:00\n" +
+            "  Another grab refreshes it\n" +
             "  Grabbing one removes it\n" +
             "  for everyone\n" +
             "• Killing a boss restores\n" +
@@ -31,13 +38,8 @@ class Changelog extends hz.Component<typeof Changelog> {
             "  to 0 when you join\n" +
             "• White damage numbers are gone\n" +
             "• Zombies walk toward you\n" +
-            "  A new one stands still and\n" +
-            "  cannot hit for 12 seconds\n" +
-            "  Zombies also come in\n" +
-            "  one at a time\n" +
-            "• Zombies stuck in a door\n" +
-            "  or wall are pulled back\n" +
-            "  onto the floor\n" +
+            "  Ones stuck in a door or wall\n" +
+            "  are pulled back to the floor\n" +
             "• Every 5th wave is one boss\n" +
             "  A random zombie, twice as tall\n" +
             "  Slow, and hard to kill\n" +

@@ -6,7 +6,7 @@
 
 This December update is what players see on the in-world changelog sign and the notes sign.
 
-**On the in-world sign (v26.1.29):** gold speed balls drop near you and last 2 minutes; a boss kill restores full health, gives that speed boost, and adds 10,000 XP; your level no longer resets to 0 on join; damage numbers are gone; zombies walk toward you and cannot hit until they have appeared.
+**On the in-world sign (v26.1.35, December 16, 2026):** a new zombie stands still and cannot hit for 12 seconds, and zombies enter one at a time. Gold speed balls drop near you, last 2 minutes, and disappear for everyone when grabbed. A boss kill restores full health, gives that speed boost, and adds 10,000 XP. Your level no longer resets to 0 on join. Damage numbers are gone.
 
 ---
 
