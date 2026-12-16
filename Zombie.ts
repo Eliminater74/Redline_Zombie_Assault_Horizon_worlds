@@ -124,7 +124,7 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
   /** No movement or damage until the mesh has had time to show up on clients. */
   private attackReadyAt = 0;
   private appearHeld = false;
-  private readonly appearDelayMs = 8000;
+  private readonly appearDelayMs = 12000;
   private visPulseTimers: number[] = [];
   private lastProcessedDamageSeq = 0;
   private lastProcessedGunshotSeq = 0;
@@ -786,7 +786,9 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
 
     // Reset NavMesh Agent Settings
     this.agent.maxSpeed.set(this.spawnSpeed);
-    this.agent.isImmobile.set(false);
+    // Placement used to clear the appear-hold, so an invisible body could walk immediately.
+    if (Date.now() >= this.attackReadyAt) this.agent.isImmobile.set(false);
+    else this.agent.isImmobile.set(true);
     this.agent.avoidanceMask.set(1);
     this.agent.avoidanceLayer.set(1);
     // A wide agent wedges in door frames. The boss is still visually huge.
@@ -840,9 +842,8 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
 
   /** Invisible bodies were reaching players. Hold still and do not hit until the mesh can arrive. */
   private holdUntilVisible(): void {
-    if (this.appearHeld) return;
-    this.appearHeld = true;
-    this.attackReadyAt = Date.now() + this.appearDelayMs;
+    const until = Date.now() + this.appearDelayMs;
+    if (this.attackReadyAt < until) this.attackReadyAt = until;
     if (this.attackDamageTimer !== null) {
       this.async.clearTimeout(this.attackDamageTimer);
       this.attackDamageTimer = null;
@@ -851,9 +852,11 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
       this.agent.clearDestination();
       this.agent.isImmobile.set(true);
     } catch (e) {}
+    if (this.appearHeld) return;
+    this.appearHeld = true;
     this.visPulseTimers.forEach(t => this.async.clearTimeout(t));
     this.visPulseTimers = [];
-    [500, 1500, 3000, 5000, 8000].forEach(delay => {
+    [500, 2000, 4000, 7000, 10000, 12000].forEach(delay => {
       const timer = this.async.setTimeout(() => {
         if (!this.alive) return;
         this.pulseVisible();

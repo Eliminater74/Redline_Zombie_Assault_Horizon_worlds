@@ -1,12 +1,21 @@
 # Redline: Zombie Assault — Changelog
 
-**Current world version:** v26.1.34 (December 16, 2026)
+**Current world version:** v26.1.35 (December 16, 2026)
 
 **TypeScript:** 4.7.4. That is the compiler shipped with the Horizon desktop editor, and it is the compiler the test build uses. A newer TypeScript on npm would not change this world. `package.json` and `editor_scripts` both stay on 4.7.4.
 
 This December update is what players see on the in-world changelog sign and the notes sign.
 
 **On the in-world sign (v26.1.29):** gold speed balls drop near you and last 2 minutes; a boss kill restores full health, gives that speed boost, and adds 10,000 XP; your level no longer resets to 0 on join; damage numbers are gone; zombies walk toward you and cannot hit until they have appeared.
+
+---
+
+## [26.1.35] — 2026-12-16
+
+### Invisible zombies
+
+- **Zombie.ts** — Placing a zombie was clearing the hold, so the body could walk while the mesh was still missing. A new zombie now stays still and cannot hit for 12 seconds.
+- **SpawnManager.ts** — The wave was releasing every zombie 75ms apart, which piled the meshes onto a slow server. They now arrive one per second.
 
 ---
 

@@ -11,7 +11,7 @@ import { spawnLocations } from 'ZombieSpawnPoint';
 // POOL CONFIG
 const MAX_CONCURRENT_ZOMBIES = 15;
 const ZOMBIE_REMOVAL_DELAY = 4.0; // Seconds — allow death animation to finish before vanish
-const SPAWN_STAGGER_MS = 75;       // Reduced from 150ms — cuts wave-start ramp-up time in half
+const SPAWN_STAGGER_MS = 1000;      // One new body a second, so the mesh can arrive before the next one.
 const JANITOR_STUCK_MS = 150000;
 
 export class SpawnManager {
