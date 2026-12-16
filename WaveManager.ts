@@ -221,6 +221,7 @@ class WaveManager extends hz.Component<typeof WaveManager> {
     // NEW: Wave Control Events (from GameAdmin)
     this.connectNetworkBroadcastEvent(Events.requestWaveReset, this.onWaveReset.bind(this));
     this.connectNetworkBroadcastEvent(Events.requestWaveSkip, this.onWaveSkip.bind(this));
+    this.connectNetworkBroadcastEvent(Events.despawnSpeed, this.onDespawnSpeed.bind(this));
   }
 
   start(): void {
@@ -780,6 +781,73 @@ class WaveManager extends hz.Component<typeof WaveManager> {
     }
     this.speedNavMesh = meshes.length > 0 ? meshes[0] : null;
     return this.speedNavMesh;
+  }
+
+  /** The group script is not always the spawn root, so deleting it left the mesh behind for everyone else. */
+  private onDespawnSpeed(data: { id: string, x: number, y: number, z: number }): void {
+    if (!this.isServer()) return;
+    let match: hz.Entity | null = null;
+    for (let i = 0; i < this.spawnedSpeedDrops.length; i++) {
+      const drop = this.spawnedSpeedDrops[i];
+      if (this.speedDropMatches(drop, data)) {
+        match = drop;
+        break;
+      }
+    }
+    if (!match) {
+      console.warn(`[WaveManager] Collected speed ball was not in the spawn list. id ${data.id}`);
+      return;
+    }
+    this.hideSpeedDrop(match);
+    const root = match;
+    this.spawnedSpeedDrops = this.spawnedSpeedDrops.filter(drop => drop !== root);
+    this.world.deleteAsset(root, true).then(() => {
+      console.log("[WaveManager] Speed ball removed for everyone");
+    }).catch(e => {
+      console.warn("[WaveManager] Speed ball root delete failed", e);
+      this.deleteSpeedTree(root);
+    });
+  }
+
+  private speedDropMatches(root: hz.Entity, data: { id: string, x: number, y: number, z: number }): boolean {
+    if (this.treeHasId(root, data.id)) return true;
+    try {
+      const p = root.position.get();
+      const dx = p.x - data.x;
+      const dy = p.y - data.y;
+      const dz = p.z - data.z;
+      return (dx * dx + dy * dy + dz * dz) < 9;
+    } catch { return false; }
+  }
+
+  private treeHasId(entity: hz.Entity, id: string): boolean {
+    try {
+      if (entity.id.toString() === id) return true;
+    } catch { return false; }
+    try {
+      const kids = entity.children.get();
+      for (let i = 0; i < kids.length; i++) {
+        if (this.treeHasId(kids[i], id)) return true;
+      }
+    } catch {}
+    return false;
+  }
+
+  private hideSpeedDrop(entity: hz.Entity): void {
+    try { entity.visible.set(false); } catch {}
+    try {
+      const kids = entity.children.get();
+      for (let i = 0; i < kids.length; i++) this.hideSpeedDrop(kids[i]);
+    } catch {}
+  }
+
+  private deleteSpeedTree(entity: hz.Entity): void {
+    let kids: hz.Entity[] = [];
+    try { kids = entity.children.get().slice(); } catch {}
+    for (let i = 0; i < kids.length; i++) this.deleteSpeedTree(kids[i]);
+    this.world.deleteAsset(entity).catch(err => {
+      console.warn("[WaveManager] Speed ball piece delete failed", err);
+    });
   }
 
   /** The group root and the ball mesh both have to be shown. A false pulse was hiding the drop. */

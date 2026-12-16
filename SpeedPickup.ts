@@ -94,8 +94,15 @@ class SpeedPickup extends hz.Component<typeof SpeedPickup> {
       }
     } catch {}
 
+    let at = hz.Vec3.zero;
+    try { at = this.entity.position.get(); } catch {}
     try {
-      this.sendNetworkBroadcastEvent(Events.despawnSpeed, { id: this.entity.id.toString() });
+      this.sendNetworkBroadcastEvent(Events.despawnSpeed, {
+        id: this.entity.id.toString(),
+        x: at.x,
+        y: at.y,
+        z: at.z,
+      });
     } catch {}
     this.despawn();
   }
@@ -130,11 +137,6 @@ class SpeedPickup extends hz.Component<typeof SpeedPickup> {
     this.isCollected = true;
 
     this.hideAll(this.entity);
-
-    if (!this.isServer()) return;
-    try {
-      if (this.entity.isValidReference.get()) this.world.deleteAsset(this.entity, true);
-    } catch {}
   }
 
   private hideAll(entity: hz.Entity): void {
