@@ -1,12 +1,21 @@
 # Redline: Zombie Assault — Changelog
 
-**Current world version:** v26.1.36 (December 16, 2026)
+**Current world version:** v26.1.37 (December 16, 2026)
 
 **TypeScript:** 4.7.4. That is the compiler shipped with the Horizon desktop editor, and it is the compiler the test build uses. A newer TypeScript on npm would not change this world. `package.json` and `editor_scripts` both stay on 4.7.4.
 
 This December update is what players see on the in-world changelog sign and the notes sign.
 
-**On the in-world sign (v26.1.35, December 16, 2026):** a new zombie stands still and cannot hit for 12 seconds, and zombies enter one at a time. Gold speed balls drop near you, last 2 minutes, and disappear for everyone when grabbed. A boss kill restores full health, gives that speed boost, and adds 10,000 XP. Your level no longer resets to 0 on join. Damage numbers are gone.
+**On the in-world sign (v26.1.37, December 16, 2026):** touching a gold speed ball removes it from your screen and everyone else's. A new zombie stands still and cannot hit for 12 seconds, and zombies enter one at a time. A boss kill restores full health, gives 2 minutes of speed, and adds 10,000 XP. Your level no longer resets to 0 on join.
+
+---
+
+## [26.1.37] — 2026-12-16
+
+### Speed ball
+
+- **SpeedPickup.ts** — The person who walks into the ball hides and shrinks it on their own screen, including the gold mesh and the trigger. The server deletes every piece the spawn returned, not only the first one.
+- **WaveManager.ts** — A speed drop now keeps the full spawn list, so the mesh is deleted with the group.
 
 ---
 

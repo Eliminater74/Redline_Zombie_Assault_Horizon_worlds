@@ -134,7 +134,8 @@ class WaveManager extends hz.Component<typeof WaveManager> {
 
   /** Ammo entities currently on the ground */
   private spawnedAmmo: hz.Entity[] = [];
-  private spawnedSpeedDrops: hz.Entity[] = [];
+  /** Each entry is every root spawnAsset returned for one ball. The mesh is not always the first one. */
+  private spawnedSpeedDrops: hz.Entity[][] = [];
   /** The nav mesh the zombies walk. Speed pickups are snapped onto it. */
   private speedNavMesh: nav.NavMesh | null = null;
   private processedZombieDeathSeq = new Map<string, number>();
@@ -666,8 +667,10 @@ class WaveManager extends hz.Component<typeof WaveManager> {
       } catch (e) { /* Ignore if already deleted */ }
     });
     this.spawnedAmmo = [];
-    this.spawnedSpeedDrops.forEach(drop => {
-      try { this.world.deleteAsset(drop, true); } catch (e) { /* already gone */ }
+    this.spawnedSpeedDrops.forEach(group => {
+      group.forEach(drop => {
+        try { this.world.deleteAsset(drop, true); } catch (e) { /* already gone */ }
+      });
     });
     this.spawnedSpeedDrops = [];
   }
@@ -755,10 +758,10 @@ class WaveManager extends hz.Component<typeof WaveManager> {
     };
     if (pending.some(near)) return true;
     for (let i = 0; i < this.spawnedSpeedDrops.length; i++) {
+      const drop = this.spawnedSpeedDrops[i][0];
+      if (!drop) continue;
       try {
-        if (this.spawnedSpeedDrops[i].isValidReference.get() && near(this.spawnedSpeedDrops[i].position.get())) {
-          return true;
-        }
+        if (drop.isValidReference.get() && near(drop.position.get())) return true;
       } catch {}
     }
     return false;
@@ -786,27 +789,33 @@ class WaveManager extends hz.Component<typeof WaveManager> {
   /** The group script is not always the spawn root, so deleting it left the mesh behind for everyone else. */
   private onDespawnSpeed(data: { id: string, x: number, y: number, z: number }): void {
     if (!this.isServer()) return;
-    let match: hz.Entity | null = null;
+    let index = -1;
     for (let i = 0; i < this.spawnedSpeedDrops.length; i++) {
-      const drop = this.spawnedSpeedDrops[i];
-      if (this.speedDropMatches(drop, data)) {
-        match = drop;
-        break;
+      const group = this.spawnedSpeedDrops[i];
+      for (let j = 0; j < group.length; j++) {
+        if (this.speedDropMatches(group[j], data)) {
+          index = i;
+          break;
+        }
       }
+      if (index >= 0) break;
     }
-    if (!match) {
+    if (index < 0) {
       console.warn(`[WaveManager] Collected speed ball was not in the spawn list. id ${data.id}`);
       return;
     }
-    this.hideSpeedDrop(match);
-    const root = match;
-    this.spawnedSpeedDrops = this.spawnedSpeedDrops.filter(drop => drop !== root);
-    this.world.deleteAsset(root, true).then(() => {
-      console.log("[WaveManager] Speed ball removed for everyone");
-    }).catch(e => {
-      console.warn("[WaveManager] Speed ball root delete failed", e);
-      this.deleteSpeedTree(root);
-    });
+    const group = this.spawnedSpeedDrops[index];
+    this.spawnedSpeedDrops.splice(index, 1);
+    for (let i = 0; i < group.length; i++) {
+      const root = group[i];
+      this.hideSpeedDrop(root);
+      this.world.deleteAsset(root, true).then(() => {
+        console.log("[WaveManager] Speed ball removed for everyone");
+      }).catch(e => {
+        console.warn("[WaveManager] Speed ball root delete failed", e);
+        this.deleteSpeedTree(root);
+      });
+    }
   }
 
   private speedDropMatches(root: hz.Entity, data: { id: string, x: number, y: number, z: number }): boolean {
@@ -835,6 +844,8 @@ class WaveManager extends hz.Component<typeof WaveManager> {
 
   private hideSpeedDrop(entity: hz.Entity): void {
     try { entity.visible.set(false); } catch {}
+    try { entity.collidable.set(false); } catch {}
+    try { entity.scale.set(new hz.Vec3(0.001, 0.001, 0.001)); } catch {}
     try {
       const kids = entity.children.get();
       for (let i = 0; i < kids.length; i++) this.hideSpeedDrop(kids[i]);
@@ -865,16 +876,16 @@ class WaveManager extends hz.Component<typeof WaveManager> {
     // SpawnController reparents a template's children and Horizon rejects that.
     this.world.spawnAsset(this.props.speedDrop!, pos, rot, hz.Vec3.one)
       .then(entities => {
-        if (!entities || entities.length === 0 || !entities[0]) {
+        const roots = entities ? entities.filter(entity => !!entity) : [];
+        if (roots.length === 0) {
           console.warn("[WaveManager] speed drop returned no entities.");
           return;
         }
-        const root = entities[0];
-        this.showSpeedDrop(root);
-        this.spawnedSpeedDrops.push(root);
+        for (let i = 0; i < roots.length; i++) this.showSpeedDrop(roots[i]);
+        this.spawnedSpeedDrops.push(roots);
         this.trimSpeedDrops(8);
         let landed = pos;
-        try { landed = root.position.get(); } catch {}
+        try { landed = roots[0].position.get(); } catch {}
         const dx = landed.x - pos.x;
         const dy = landed.y - pos.y;
         const dz = landed.z - pos.z;
@@ -888,19 +899,24 @@ class WaveManager extends hz.Component<typeof WaveManager> {
   }
 
   private cleanupOldSpeedDrops(): void {
-    this.spawnedSpeedDrops = this.spawnedSpeedDrops.filter(e => {
-      try { return e.isValidReference.get(); } catch { return false; }
+    this.spawnedSpeedDrops = this.spawnedSpeedDrops.filter(group => {
+      return group.some(entity => {
+        try { return entity.isValidReference.get(); } catch { return false; }
+      });
     });
     this.trimSpeedDrops(SPEED_WAVE_CARRYOVER);
   }
 
   private trimSpeedDrops(keepCount: number): void {
     while (this.spawnedSpeedDrops.length > keepCount) {
-      const oldDrop = this.spawnedSpeedDrops.shift();
-      if (!oldDrop) continue;
-      try {
-        if (oldDrop.isValidReference.get()) this.world.deleteAsset(oldDrop, true);
-      } catch (e) { /* already gone */ }
+      const group = this.spawnedSpeedDrops.shift();
+      if (!group) continue;
+      for (let i = 0; i < group.length; i++) {
+        const oldDrop = group[i];
+        try {
+          if (oldDrop.isValidReference.get()) this.world.deleteAsset(oldDrop, true);
+        } catch (e) { /* already gone */ }
+      }
     }
   }
 
