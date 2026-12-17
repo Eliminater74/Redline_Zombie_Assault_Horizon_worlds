@@ -31,7 +31,7 @@ export const Events = {
   startGame: new hz.NetworkEvent<{}>('startGame'),
 
   endGame: new hz.NetworkEvent<{}>('endGame'),
-  newWave: new hz.LocalEvent<{ wave: number }>('newWave'),
+  newWave: new hz.LocalEvent<{ wave: number, bossName: string }>('newWave'),
   waveComplete: new hz.NetworkEvent<{ wave: number, duration: number }>('waveComplete'),
 
   // --- ZOMBIE COUNTER ---

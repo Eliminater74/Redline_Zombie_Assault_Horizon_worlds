@@ -113,7 +113,7 @@ export class HUD extends ui.UIComponent<typeof HUD> {
   // PRESTART
   // ---------------------------------------------------------
   preStart(): void {
-    console.log("[HUD] Script Loaded v26.1.37");
+    console.log("[HUD] Script Loaded v26.1.38");
     
     // Initialize Sub-Components if not already done
     if (!this.proximitySensor) this.proximitySensor = new HUD_ProximitySensor(this);
@@ -521,13 +521,14 @@ export class HUD extends ui.UIComponent<typeof HUD> {
     this.zombieDebugText.set(`A:${active} L:${loading} P:${pending} Q:${toSpawn}`);
     
     if (loading > 0 && active === 0) {
-      // Bundles are still downloading. "Spawning... 0 / N" looks like a hang.
-      this.zombieText.set('Preparing Wave...');
+      this.zombieText.set('Waking up...');
     } else if (isWaveStartSpawn) {
-      this.zombieText.set(`Spawning... 0 / ${totalLeft}`);
+      this.zombieText.set('Waking up...');
+    } else if (unresolved > 0) {
+      this.zombieText.set(`Incoming: ${active} / ${totalLeft}`);
+    } else if (active === 1 && totalLeft === 1) {
+      this.zombieText.set('LAST ONE');
     } else {
-      // Format: in-world alive / total left in this wave.
-      // Example at high waves: 15 / 30, then 14 / 29, then back to 15 / 29.
       this.zombieText.set(`Zombies: ${active} / ${totalLeft}`);
     }
     

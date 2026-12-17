@@ -309,7 +309,7 @@ class WaveManager extends hz.Component<typeof WaveManager> {
     }
     
     this.waveStartTime = Date.now();
-    this.sendLocalBroadcastEvent(Events.newWave, { wave });
+    this.sendLocalBroadcastEvent(Events.newWave, { wave, bossName: this.bossNameFor(wave) });
 
     // CLEANUP: Broadcast force cleanup to all ammo boxes (purge invisible/collected)
     this.sendNetworkBroadcastEvent(Events.forceCleanupAmmo, { keepCount: AMMO_WAVE_CARRYOVER });

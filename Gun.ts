@@ -525,6 +525,7 @@ export class GunController extends hz.Component<typeof GunController> {
 
     this.totalAmmo += 100;
     this.sendHUD();
+    try { this.world.ui.showPopupForPlayer(this.owner, "+100 AMMO", 1); } catch {}
   }
 
   // -----------------------------------

@@ -1,12 +1,22 @@
 # Redline: Zombie Assault — Changelog
 
-**Current world version:** v26.1.37 (December 16, 2026)
+**Current world version:** v26.1.38 (December 16, 2026)
 
 **TypeScript:** 4.7.4. That is the compiler shipped with the Horizon desktop editor, and it is the compiler the test build uses. A newer TypeScript on npm would not change this world. `package.json` and `editor_scripts` both stay on 4.7.4.
 
 This December update is what players see on the in-world changelog sign and the notes sign.
 
-**On the in-world sign (v26.1.37, December 16, 2026):** touching a gold speed ball removes it from your screen and everyone else's. A new zombie stands still and cannot hit for 12 seconds, and zombies enter one at a time. A boss kill restores full health, gives 2 minutes of speed, and adds 10,000 XP. Your level no longer resets to 0 on join.
+**On the in-world sign (v26.1.38, December 16, 2026):** clearing a wave gives a little health back, a boss wave calls out its name, the counter says LAST ONE, ammo pickups say +100, and going down brings you back on the next wave.
+
+---
+
+## [26.1.38] — 2026-12-16
+
+### Feel
+
+- **PlayerManager.ts** — Living players gain 20% health, or less if they are close to full, when a wave clears. Boss waves announce the boss name. Going down says you return next wave, and the return says YOU'RE BACK. Health at 30% says HEALTH LOW once per drop.
+- **HUD.ts** — The counter says Waking up, Incoming, and LAST ONE instead of a spawn count that looked stuck.
+- **Gun.ts** — Picking up ammo shows +100 AMMO.
 
 ---
 

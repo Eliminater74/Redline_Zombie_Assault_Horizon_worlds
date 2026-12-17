@@ -11,10 +11,19 @@ class Changelog extends hz.Component<typeof Changelog> {
     const textGizmo = this.entity.as(hz.TextGizmo);
     if (textGizmo) {
         textGizmo.text.set(
-            "=== REDLINE v26.1.37 ===\n" +
+            "=== REDLINE v26.1.38 ===\n" +
             "December 16, 2026\n" +
             "TypeScript 4.7.4\n\n" +
             "WHAT'S NEW\n" +
+            "• Clearing a wave gives you\n" +
+            "  a little health back\n" +
+            "• A boss wave calls out\n" +
+            "  its name\n" +
+            "• The counter says LAST ONE\n" +
+            "  when one zombie is left\n" +
+            "• Ammo pickups say +100\n" +
+            "• If you go down, you come\n" +
+            "  back on the next wave\n" +
             "• The game does less work\n" +
             "  each moment, so a slow\n" +
             "  server can keep up\n" +

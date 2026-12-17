@@ -222,6 +222,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     this.connectLocalBroadcastEvent(Events.hitPlayer, this.hitPlayer.bind(this));
     this.connectLocalBroadcastEvent(Events.attackSFX, this.attackSFX.bind(this));
     this.connectLocalBroadcastEvent(Events.newWave, this.newWave.bind(this));
+    this.connectNetworkBroadcastEvent(Events.waveComplete, this.onWaveCleared.bind(this));
     this.connectLocalBroadcastEvent(Events.healPlayer, this.healPlayer.bind(this));
     this.connectNetworkBroadcastEvent(Events.adminHeal, this.onAdminHeal.bind(this));
     
@@ -557,6 +558,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
             this.sendNetworkBroadcastEvent(Events.updateKillCount, { count: k, player });
             // Refresh full stats panel so ammo (and all other values) are current.
             this.sendPlayerStats(player);
+            this.popup(player, "WAVE 1", 2);
         });
         
         // this.startAFKCheck(); // Moved to AFKWatchdog.ts
@@ -770,6 +772,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
                 this.spawnPlayerAlive(player);
                 alivePlayers.push(player);
                 alivePlayerIds.add(player.id);
+                this.popup(player, "YOU'RE BACK", 2);
             }
         });
     }
