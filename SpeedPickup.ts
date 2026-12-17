@@ -143,10 +143,13 @@ class SpeedPickup extends hz.Component<typeof SpeedPickup> {
   private hideVisible(entity: hz.Entity): void {
     if (this.isCollider(entity)) return;
     try { entity.visible.set(false); } catch {}
-    try {
-      const kids = entity.children.get();
-      for (let i = 0; i < kids.length; i++) this.hideVisible(kids[i]);
-    } catch {}
+    let kids: hz.Entity[] = [];
+    try { kids = entity.children.get(); } catch {}
+    if (kids.length === 0) {
+      try { entity.scale.set(new hz.Vec3(0.001, 0.001, 0.001)); } catch {}
+      return;
+    }
+    for (let i = 0; i < kids.length; i++) this.hideVisible(kids[i]);
   }
 
   private isCollider(entity: hz.Entity): boolean {

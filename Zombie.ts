@@ -762,7 +762,7 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
         }
     });
 
-    if (nearestPlayer) {
+    if (nearestPlayer && Date.now() >= this.attackReadyAt) {
         const pPos = playerPositionCache.get(nearestPlayer.id) ?? nearestPlayer.position.get();
         const dx = pPos.x - place.x;
         const dz = pPos.z - place.z;

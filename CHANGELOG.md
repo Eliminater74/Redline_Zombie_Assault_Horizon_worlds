@@ -1,12 +1,23 @@
 # Redline: Zombie Assault — Changelog
 
-**Current world version:** v26.1.40 (December 16, 2026)
+**Current world version:** v26.1.41 (December 17, 2026)
 
 **TypeScript:** 4.7.4. That is the compiler shipped with the Horizon desktop editor, and it is the compiler the test build uses. A newer TypeScript on npm would not change this world. `package.json` and `editor_scripts` both stay on 4.7.4.
 
 This December update is what players see on the in-world changelog sign and the notes sign.
 
-**On the in-world sign (v26.1.40, December 16, 2026):** a grabbed speed ball is removed the same way a zombie is, collider included.
+**On the in-world sign (v26.1.41, December 17, 2026):** grabbing a speed ball shrinks it and unloads it. Zombies load one at a time, and a new one stays at the door until it is allowed to move.
+
+---
+
+## [26.1.41] — 2026-12-17
+
+### Slow server
+
+- **WaveManager.ts** — A grabbed speed ball is unloaded from the spot it was spawned, even when the spawn root is not ready yet.
+- **SpeedPickup.ts** — The gold mesh is hidden and shrunk. The static collider is left alone.
+- **SpawnManager.ts** — Only one zombie loads at a time. The next waits 2 seconds.
+- **Zombie.ts** — During the 12 second hold, a new zombie stays on its spawn point instead of stepping toward you while the mesh is still missing.
 
 ---
 

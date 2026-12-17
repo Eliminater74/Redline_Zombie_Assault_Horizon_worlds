@@ -11,10 +11,17 @@ class Changelog extends hz.Component<typeof Changelog> {
     const textGizmo = this.entity.as(hz.TextGizmo);
     if (textGizmo) {
         textGizmo.text.set(
-            "=== REDLINE v26.1.40 ===\n" +
-            "December 16, 2026\n" +
+            "=== REDLINE v26.1.41 ===\n" +
+            "December 17, 2026\n" +
             "TypeScript 4.7.4\n\n" +
             "WHAT'S NEW\n" +
+            "• Grabbing a speed ball\n" +
+            "  shrinks it and unloads it\n" +
+            "  even if the spawn is slow\n" +
+            "• Zombies load one at a time\n" +
+            "  The next one waits 2 seconds\n" +
+            "  A new one stays at the door\n" +
+            "  until it can be seen\n" +
             "• A grabbed speed ball is\n" +
             "  removed the same way a\n" +
             "  zombie is, collider and all\n" +

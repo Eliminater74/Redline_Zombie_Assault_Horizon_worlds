@@ -11,7 +11,7 @@ import { spawnLocations } from 'ZombieSpawnPoint';
 // POOL CONFIG
 const MAX_CONCURRENT_ZOMBIES = 15;
 const ZOMBIE_REMOVAL_DELAY = 4.0; // Seconds — allow death animation to finish before vanish
-const SPAWN_STAGGER_MS = 1000;      // One new body a second, so the mesh can arrive before the next one.
+const SPAWN_STAGGER_MS = 2000;      // Wait after one body exists before the next load starts.
 const JANITOR_STUCK_MS = 150000;
 
 export class SpawnManager {
@@ -408,15 +408,12 @@ export class SpawnManager {
           return;
       }
 
-		// All zombies load in parallel — no concurrency limit.
-		// load() is called explicitly so L shows in debug (confirms loading is happening).
-		// spawn() on an already-Loaded controller is near-instant (no re-download).
-		// HORIZON BUG WORKAROUND: spawn() can fail or resolve after a wave reset.
-		// Every callback is stamped with waveGeneration and ignored if the wave moved on.
+		// One body at a time. A full pool loading together is what leaves the meshes behind.
 		const gen = this.waveGeneration;
-		// Boss fires first so a full pool cannot skip it as the last staggered slot.
 		availableWorkers.sort((a, b) => (a === this.bossController ? -1 : b === this.bossController ? 1 : 0));
-		availableWorkers.forEach((sc, index) => {
+		const nextWorker = availableWorkers.length > 0 ? availableWorkers[0] : null;
+		if (!nextWorker) return;
+		[nextWorker].forEach((sc) => {
 			this.reservedControllers.add(sc);
 			if (this.isClearing || this.zombiesRemainingToSpawn <= 0) return;
 
@@ -529,7 +526,7 @@ export class SpawnManager {
 						this.controllerTimestamps.delete(sc);
 						this.reservedControllers.delete(sc);
 						this.notifyUpdate();
-						this.spawnNextBatch();
+						this.scheduleSpawnRetry(SPAWN_STAGGER_MS);
 					})
 					.catch(e => {
 						if (this.isStaleSpawn(gen) || spawnSettled || e === 'settled') return;
@@ -555,7 +552,7 @@ export class SpawnManager {
 						this.notifyUpdate();
 						this.scheduleSpawnRetry(1000);
 					});
-			}, index * SPAWN_STAGGER_MS);
+			}, 0);
 			this.trackSpawnTimer(staggerId);
 		});
 	}

@@ -134,8 +134,8 @@ class WaveManager extends hz.Component<typeof WaveManager> {
 
   /** Ammo entities currently on the ground */
   private spawnedAmmo: hz.Entity[] = [];
-  /** One controller per ball, unloaded the same way a zombie is removed. */
-  private speedDrops: { controller: hz.SpawnController | null, root: hz.Entity | null }[] = [];
+  /** One controller per ball. Position is kept even if the root is not ready yet. */
+  private speedDrops: { controller: hz.SpawnController | null, root: hz.Entity | null, x: number, y: number, z: number }[] = [];
   /** The nav mesh the zombies walk. Speed pickups are snapped onto it. */
   private speedNavMesh: nav.NavMesh | null = null;
   private processedZombieDeathSeq = new Map<string, number>();
@@ -787,8 +787,7 @@ class WaveManager extends hz.Component<typeof WaveManager> {
     if (!this.isServer()) return;
     let index = -1;
     for (let i = 0; i < this.speedDrops.length; i++) {
-      const root = this.speedDrops[i].root;
-      if (root && this.speedDropMatches(root, data)) {
+      if (this.speedDropRecordMatches(this.speedDrops[i], data)) {
         index = i;
         break;
       }
@@ -802,7 +801,15 @@ class WaveManager extends hz.Component<typeof WaveManager> {
     this.removeSpeedDrop(drop);
   }
 
-  private removeSpeedDrop(drop: { controller: hz.SpawnController | null, root: hz.Entity | null }): void {
+  private speedDropRecordMatches(drop: { root: hz.Entity | null, x: number, y: number, z: number }, data: { id: string, x: number, y: number, z: number }): boolean {
+    if (drop.root && this.speedDropMatches(drop.root, data)) return true;
+    const dx = drop.x - data.x;
+    const dy = drop.y - data.y;
+    const dz = drop.z - data.z;
+    return (dx * dx + dy * dy + dz * dz) < 9;
+  }
+
+  private removeSpeedDrop(drop: { controller: hz.SpawnController | null, root: hz.Entity | null, x: number, y: number, z: number }): void {
     if (drop.controller) {
       drop.controller.unload().then(() => {
         console.log("[WaveManager] Speed ball removed for everyone");
@@ -867,7 +874,7 @@ class WaveManager extends hz.Component<typeof WaveManager> {
   private spawnSpeedDrop(pos: hz.Vec3): void {
     const rot = hz.Quaternion.fromEuler(new hz.Vec3(0, Math.random() * 360, 0));
     const controller = new hz.SpawnController(this.props.speedDrop!, pos, rot, hz.Vec3.one);
-    const drop = { controller: controller as hz.SpawnController | null, root: null as hz.Entity | null };
+    const drop = { controller: controller as hz.SpawnController | null, root: null as hz.Entity | null, x: pos.x, y: pos.y, z: pos.z };
     this.speedDrops.push(drop);
     controller.spawn().then(() => {
       this.rememberSpeedRoot(drop, pos);
@@ -888,7 +895,7 @@ class WaveManager extends hz.Component<typeof WaveManager> {
     });
   }
 
-  private rememberSpeedRoot(drop: { controller: hz.SpawnController | null, root: hz.Entity | null }, pos: hz.Vec3): void {
+  private rememberSpeedRoot(drop: { controller: hz.SpawnController | null, root: hz.Entity | null, x: number, y: number, z: number }, pos: hz.Vec3): void {
     let roots: hz.Entity[] = [];
     try {
       if (drop.controller) roots = drop.controller.rootEntities.get() || [];
