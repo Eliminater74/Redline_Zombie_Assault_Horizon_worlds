@@ -127,7 +127,7 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
   private immobileLocked = false;
   private lastVisCheck = 0;
   private lastUprightCheck = 0;
-  private readonly appearDelayMs = 12000;
+  private readonly appearDelayMs = 3000;
   private visPulseTimers: number[] = [];
   private lastProcessedDamageSeq = 0;
   private lastProcessedGunshotSeq = 0;
@@ -857,7 +857,7 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
     this.appearHeld = true;
     this.visPulseTimers.forEach(t => this.async.clearTimeout(t));
     this.visPulseTimers = [];
-    [500, 2000, 4000, 7000, 10000, 12000].forEach(delay => {
+    [400, 1500, 3000].forEach(delay => {
       const timer = this.async.setTimeout(() => {
         if (!this.alive) return;
         this.pulseVisible();

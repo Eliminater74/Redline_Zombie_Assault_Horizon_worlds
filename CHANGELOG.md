@@ -1,12 +1,23 @@
 # Redline: Zombie Assault — Changelog
 
-**Current world version:** v26.1.41 (December 17, 2026)
+**Current world version:** v26.1.42 (December 17, 2026)
 
 **TypeScript:** 4.7.4. That is the compiler shipped with the Horizon desktop editor, and it is the compiler the test build uses. A newer TypeScript on npm would not change this world. `package.json` and `editor_scripts` both stay on 4.7.4.
 
 This December update is what players see on the in-world changelog sign and the notes sign.
 
-**On the in-world sign (v26.1.41, December 17, 2026):** grabbing a speed ball shrinks it and unloads it. Zombies load one at a time, and a new one stays at the door until it is allowed to move.
+**On the in-world sign (v26.1.42, December 17, 2026):** the wave pace is back. A few zombies come in together, and a new one only waits 3 seconds before it can chase.
+
+---
+
+## [26.1.42] — 2026-12-17
+
+### Pace
+
+- **SpawnManager.ts** — Up to 3 zombies load at once, 0.4 seconds apart. The next starts as soon as one finishes.
+- **Zombie.ts** — A new zombie stands still for 3 seconds, then it can move and hit. The 12 second freeze is gone.
+
+The work that actually lightens the server stays: no floating damage numbers, stats save every few seconds, and zombies share one update loop.
 
 ---
 

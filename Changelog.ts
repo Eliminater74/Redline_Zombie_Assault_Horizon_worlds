@@ -11,17 +11,15 @@ class Changelog extends hz.Component<typeof Changelog> {
     const textGizmo = this.entity.as(hz.TextGizmo);
     if (textGizmo) {
         textGizmo.text.set(
-            "=== REDLINE v26.1.41 ===\n" +
+            "=== REDLINE v26.1.42 ===\n" +
             "December 17, 2026\n" +
             "TypeScript 4.7.4\n\n" +
             "WHAT'S NEW\n" +
-            "• Grabbing a speed ball\n" +
-            "  shrinks it and unloads it\n" +
-            "  even if the spawn is slow\n" +
-            "• Zombies load one at a time\n" +
-            "  The next one waits 2 seconds\n" +
-            "  A new one stays at the door\n" +
-            "  until it can be seen\n" +
+            "• The fight is back up to pace\n" +
+            "  A few zombies come in\n" +
+            "  together, not one long line\n" +
+            "  A new one waits 3 seconds,\n" +
+            "  then it can chase you\n" +
             "• A grabbed speed ball is\n" +
             "  removed the same way a\n" +
             "  zombie is, collider and all\n" +
@@ -42,13 +40,10 @@ class Changelog extends hz.Component<typeof Changelog> {
             "• The game does less work\n" +
             "  each moment, so a slow\n" +
             "  server can keep up\n" +
-            "• New zombies stand still\n" +
-            "  and cannot hit for 12 seconds\n" +
-            "  so an invisible body cannot\n" +
-            "  reach you\n" +
-            "• Zombies enter one at a time\n" +
-            "  The wave starts slower so\n" +
-            "  the bodies can appear\n" +
+            "• A new zombie waits\n" +
+            "  3 seconds, then it can chase\n" +
+            "• A few zombies come in\n" +
+            "  at a time\n" +
             "• Gold speed balls drop near\n" +
             "  you on the zombie floor\n" +
             "  Walk into one, same as ammo\n" +

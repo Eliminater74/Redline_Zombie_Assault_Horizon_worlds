@@ -11,7 +11,8 @@ import { spawnLocations } from 'ZombieSpawnPoint';
 // POOL CONFIG
 const MAX_CONCURRENT_ZOMBIES = 15;
 const ZOMBIE_REMOVAL_DELAY = 4.0; // Seconds — allow death animation to finish before vanish
-const SPAWN_STAGGER_MS = 2000;      // Wait after one body exists before the next load starts.
+const SPAWN_STAGGER_MS = 400;
+const MAX_SPAWNING = 3;
 const JANITOR_STUCK_MS = 150000;
 
 export class SpawnManager {
@@ -408,12 +409,13 @@ export class SpawnManager {
           return;
       }
 
-		// One body at a time. A full pool loading together is what leaves the meshes behind.
+		// A few at a time. The whole pool at once is what drops the meshes. A single file line is what emptied the fight.
 		const gen = this.waveGeneration;
 		availableWorkers.sort((a, b) => (a === this.bossController ? -1 : b === this.bossController ? 1 : 0));
-		const nextWorker = availableWorkers.length > 0 ? availableWorkers[0] : null;
-		if (!nextWorker) return;
-		[nextWorker].forEach((sc) => {
+		const room = MAX_SPAWNING - this.reservedControllers.size;
+		if (room <= 0) return;
+		const batch = availableWorkers.slice(0, room);
+		batch.forEach((sc, index) => {
 			this.reservedControllers.add(sc);
 			if (this.isClearing || this.zombiesRemainingToSpawn <= 0) return;
 
@@ -526,7 +528,7 @@ export class SpawnManager {
 						this.controllerTimestamps.delete(sc);
 						this.reservedControllers.delete(sc);
 						this.notifyUpdate();
-						this.scheduleSpawnRetry(SPAWN_STAGGER_MS);
+						this.spawnNextBatch();
 					})
 					.catch(e => {
 						if (this.isStaleSpawn(gen) || spawnSettled || e === 'settled') return;
@@ -552,7 +554,7 @@ export class SpawnManager {
 						this.notifyUpdate();
 						this.scheduleSpawnRetry(1000);
 					});
-			}, 0);
+			}, index * SPAWN_STAGGER_MS);
 			this.trackSpawnTimer(staggerId);
 		});
 	}
