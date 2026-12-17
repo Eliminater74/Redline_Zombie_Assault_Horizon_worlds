@@ -1,6 +1,7 @@
 import * as hz from 'horizon/core';
 import { Events } from 'Events';
 import { registerTransientEntityUpdate, unregisterTransientEntityUpdate } from 'TransientEntityUpdateHub';
+import { showCallout } from 'Callouts';
 
 const SPEED_PICKUP_TICK_MS = 100;
 const SPEED_PICKUP_PROXIMITY_CHECK_MS = 200;
@@ -114,7 +115,7 @@ class SpeedPickup extends hz.Component<typeof SpeedPickup> {
     try {
       local.locomotionSpeed.set(8);
       local.sprintMultiplier.set(1.8);
-      this.world.ui.showPopupForPlayer(local, "SPEED  2:00", 2);
+      showCallout(this.world, local, "SPEED  2:00", 2, 'speed');
       console.log("[SpeedPickup] Speed on for " + local.name.get());
     } catch (e) {
       console.warn("[SpeedPickup] Speed boost failed", e);

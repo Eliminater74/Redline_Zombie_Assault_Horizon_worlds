@@ -2,6 +2,7 @@ import * as hz from 'horizon/core';
 import { Events } from 'Events';
 import LocalCamera from 'horizon/camera';
 import { WeaponConfig, DefaultWeapon, WeaponData } from 'WeaponConfig';
+import { showCallout } from 'Callouts';
 
 // ----------------------------
 // INTERNAL TYPES
@@ -525,7 +526,7 @@ export class GunController extends hz.Component<typeof GunController> {
 
     this.totalAmmo += 100;
     this.sendHUD();
-    try { this.world.ui.showPopupForPlayer(this.owner, "+100 AMMO", 1); } catch {}
+    try { showCallout(this.world, this.owner, "+100 AMMO", 1, 'ammo'); } catch {}
   }
 
   // -----------------------------------

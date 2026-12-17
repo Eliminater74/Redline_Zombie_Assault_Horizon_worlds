@@ -8,6 +8,7 @@ import { HUD_ProximitySensor } from './HUD_ProximitySensor';
 import { HUD_KillFeed } from './HUD_KillFeed';
 import { HUD_PlayerList } from './HUD_PlayerList';
 import { HUD_PlayerStats } from './HUD_PlayerStats';
+import { showCallout } from 'Callouts';
 
 /**
  * HUD COMPONENT (Optimized v2.1)
@@ -62,6 +63,7 @@ export class HUD extends ui.UIComponent<typeof HUD> {
   zombiePercent = new ui.Binding<number>(0);
   waveTotal = new ui.Binding<number>(0); // Total zombies for this wave
   zombieText = new ui.Binding<string>('Zombies: 0 / 0'); // Combined display text
+  zombieTextColor = new ui.Binding<string>('#ff6b6b');
   zombieDebugText = new ui.Binding<string>('A:0 L:0 P:0 Q:0');
 
   // HEADSHOT INDICATOR - Shows "HEADSHOT! 3x" when landing a headshot
@@ -113,7 +115,7 @@ export class HUD extends ui.UIComponent<typeof HUD> {
   // PRESTART
   // ---------------------------------------------------------
   preStart(): void {
-    console.log("[HUD] Script Loaded v26.1.38");
+    console.log("[HUD] Script Loaded v26.1.39");
     
     // Initialize Sub-Components if not already done
     if (!this.proximitySensor) this.proximitySensor = new HUD_ProximitySensor(this);
@@ -520,17 +522,23 @@ export class HUD extends ui.UIComponent<typeof HUD> {
     this.waveTotal.set(waveSize);
     this.zombieDebugText.set(`A:${active} L:${loading} P:${pending} Q:${toSpawn}`);
     
+    let line = `Zombies: ${active} / ${totalLeft}`;
+    let lineColor = '#ff6b6b';
     if (loading > 0 && active === 0) {
-      this.zombieText.set('Waking up...');
+      line = 'Waking up...';
+      lineColor = '#67e8ff';
     } else if (isWaveStartSpawn) {
-      this.zombieText.set('Waking up...');
+      line = 'Waking up...';
+      lineColor = '#67e8ff';
     } else if (unresolved > 0) {
-      this.zombieText.set(`Incoming: ${active} / ${totalLeft}`);
+      line = `Incoming: ${active} / ${totalLeft}`;
+      lineColor = '#ffb020';
     } else if (active === 1 && totalLeft === 1) {
-      this.zombieText.set('LAST ONE');
-    } else {
-      this.zombieText.set(`Zombies: ${active} / ${totalLeft}`);
+      line = 'LAST ONE';
+      lineColor = '#ffe08a';
     }
+    this.zombieText.set(line);
+    this.zombieTextColor.set(lineColor);
     
     // Progress bar shows zombies left vs wave total
     this.zombiePercent.set(Math.max(0, Math.min(1, totalLeft / waveSize)));
@@ -941,7 +949,7 @@ export class HUD extends ui.UIComponent<typeof HUD> {
         children: [
           ui.Text({
             text: this.zombieText,
-            style: { fontSize: 24, fontFamily: 'Roboto-Mono', color: '#ff4444', fontWeight: 'bold' }
+            style: { fontSize: 24, fontFamily: 'Roboto-Mono', color: this.zombieTextColor, fontWeight: 'bold' }
           }),
          ui.View({
              style: {
@@ -1095,7 +1103,7 @@ export class HUD extends ui.UIComponent<typeof HUD> {
     this.playerZones.set(player.id, next);
     this.pushClock(player, Date.now());
     const zoneName = clockZoneAt(next).name;
-    this.world.ui.showPopupForPlayer(player, `Clock: ${zoneName}`, 2);
+    showCallout(this.world, player, "Clock: " + zoneName, 2, 'info');
     try {
       this.world.persistentStorage.setPlayerVariable(player, GameConfig.TZ_KEY, next);
     } catch (e) {

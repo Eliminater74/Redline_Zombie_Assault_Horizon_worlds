@@ -714,14 +714,6 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
     this.isBossZombie = data.isBoss === true;
     this.bossName = data.bossName ?? '';
     this.holdUntilVisible();
-    if (this.isServer() && this.isBossZombie && this.bossName) {
-      this.world.ui.showPopupForEveryone(this.bossName, 5, {
-        fontSize: 8,
-        fontColor: hz.Color.fromHex('#ff4444'),
-        backgroundColor: hz.Color.fromHex('#1a0000'),
-        playSound: true,
-      });
-    }
 
     // Server-side initialization
     if (this.isServer()) {

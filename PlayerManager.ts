@@ -14,6 +14,7 @@ import {
   clearPlayerSnapshots,
 } from 'GameState';
 import { PersistenceManager } from 'PersistenceManager';
+import { showCallout, CalloutKind } from 'Callouts';
 
 
 class PlayerManager extends hz.Component<typeof PlayerManager> {
@@ -449,9 +450,8 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
           if (!player.isValidReference.get()) return;
       } catch { return; }
       this.applyMoveSpeed(player, true);
-      try {
-          this.world.ui.showPopupForPlayer(player, popup, 3);
-      } catch {}
+      const kind: CalloutKind = popup.indexOf('BOSS') === 0 ? 'boss' : 'speed';
+      showCallout(this.world, player, popup, 3, kind);
       console.log(`[PlayerManager] Speed boost on for ${player.name.get()}`);
       const existing = this.speedTimers.get(player.id);
       if (existing !== undefined) this.async.clearTimeout(existing);
@@ -460,7 +460,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
           try {
               if (player.isValidReference.get()) {
                   this.applyMoveSpeed(player, false);
-                  this.world.ui.showPopupForPlayer(player, "Speed wore off", 2);
+                  showCallout(this.world, player, "Speed wore off", 2, 'info');
               }
           } catch {}
       }, 120000);
@@ -558,7 +558,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
             this.sendNetworkBroadcastEvent(Events.updateKillCount, { count: k, player });
             // Refresh full stats panel so ammo (and all other values) are current.
             this.sendPlayerStats(player);
-            this.popup(player, "WAVE 1", 2);
+            this.popup(player, "WAVE 1", 2, 'wave');
         });
         
         // this.startAFKCheck(); // Moved to AFKWatchdog.ts
@@ -619,7 +619,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     }
     this.setPlayerHealth(player, 20);
     if (this.props.HUD) this.sendNetworkEvent(this.props.HUD, Events.viewHealth, { health: 20, player });
-    try { this.world.ui.showPopupForPlayer(player, "HEALTH  100%", 2); } catch {}
+    showCallout(this.world, player, "HEALTH  100%", 2, 'heal');
   }
 
   healPlayer(data: { amount: number; player: hz.Player }) {
@@ -640,7 +640,12 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     if (this.props.HUD) this.sendNetworkEvent(this.props.HUD, Events.viewHealth, { health: newHP, player: data.player });
     // Play hit sound at player position
     playZombieHit(data.player.position.get());
-    if (newHP <= 0) this.killPlayer(data.player);
+    if (newHP <= 0) {
+      showCallout(this.world, data.player, "DOWNED  WAVE " + this.currentWave + "  — back next wave", 3, 'warn');
+      this.killPlayer(data.player);
+      return;
+    }
+    if (hp > 6 && newHP <= 6) showCallout(this.world, data.player, "HEALTH LOW", 2, 'warn');
   }
 
   onKillPlayerCommand(data: { player: hz.Player, reason?: string }) {
@@ -757,24 +762,62 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     }
   }
 
-  newWave(data: { wave: number }) {
+  newWave(data: { wave: number, bossName: string }) {
     this.currentWave = data.wave;
-    
-    if (this.isServer()) {
-        const serverPlayerId = this.world.getServerPlayer().id;
-        
-        // Only respawn players who were in the initial game but died
-        this.initialPlayers.forEach(player => {
-            if (player.id === serverPlayerId) return; // Skip server player
-            
-            if (!alivePlayerIds.has(player.id)) {
-                // This player was in the game but died - respawn them
-                this.spawnPlayerAlive(player);
-                alivePlayers.push(player);
-                alivePlayerIds.add(player.id);
-                this.popup(player, "YOU'RE BACK", 2);
-            }
-        });
+
+    if (!this.isServer()) return;
+    const serverPlayerId = this.world.getServerPlayer().id;
+
+    this.initialPlayers.forEach(player => {
+      if (player.id === serverPlayerId) return;
+      if (!alivePlayerIds.has(player.id)) {
+        this.spawnPlayerAlive(player);
+        alivePlayers.push(player);
+        alivePlayerIds.add(player.id);
+        this.popup(player, "YOU'RE BACK", 2, 'back');
+      }
+    });
+
+    if (data.bossName) {
+      const name = data.bossName;
+      const waveNum = data.wave;
+      this.pendingTimers.push(this.async.setTimeout(() => {
+        if (!this.playing || this.currentWave !== waveNum) return;
+        this.popupAlive("BOSS  " + name, 3, 'boss');
+      }, 2200));
+    }
+  }
+
+  /** A cleared wave gives living players a small heal. Full health stays full. */
+  private onWaveCleared(data: { wave: number, duration: number }): void {
+    if (!this.isServer() || !this.playing) return;
+    const serverId = this.world.getServerPlayer().id;
+    for (let i = 0; i < alivePlayers.length; i++) {
+      const player = alivePlayers[i];
+      if (player.id === serverId) continue;
+      const hp = this.getPlayerHealth(player);
+      if (hp === undefined || hp <= 0) continue;
+      const next = Math.min(20, hp + 4);
+      const gained = next - hp;
+      if (gained > 0) {
+        this.setPlayerHealth(player, next);
+        if (this.props.HUD) this.sendNetworkEvent(this.props.HUD, Events.viewHealth, { health: next, player });
+        this.popup(player, "WAVE " + data.wave + " CLEAR  +" + (gained * 5) + "%", 2, 'wave');
+      } else {
+        this.popup(player, "WAVE " + data.wave + " CLEAR", 2, 'wave');
+      }
+    }
+  }
+
+  private popup(player: hz.Player, text: string, seconds: number, kind: CalloutKind): void {
+    showCallout(this.world, player, text, seconds, kind);
+  }
+
+  private popupAlive(text: string, seconds: number, kind: CalloutKind): void {
+    const serverId = this.world.getServerPlayer().id;
+    for (let i = 0; i < alivePlayers.length; i++) {
+      if (alivePlayers[i].id === serverId) continue;
+      this.popup(alivePlayers[i], text, seconds, kind);
     }
   }
 

@@ -1,12 +1,21 @@
 # Redline: Zombie Assault — Changelog
 
-**Current world version:** v26.1.38 (December 16, 2026)
+**Current world version:** v26.1.39 (December 16, 2026)
 
 **TypeScript:** 4.7.4. That is the compiler shipped with the Horizon desktop editor, and it is the compiler the test build uses. A newer TypeScript on npm would not change this world. `package.json` and `editor_scripts` both stay on 4.7.4.
 
 This December update is what players see on the in-world changelog sign and the notes sign.
 
-**On the in-world sign (v26.1.38, December 16, 2026):** clearing a wave gives a little health back, a boss wave calls out its name, the counter says LAST ONE, ammo pickups say +100, and going down brings you back on the next wave.
+**On the in-world sign (v26.1.39, December 16, 2026):** the banners are colored. Gold for a wave clear, red for a boss, cyan for speed, green for ammo and health.
+
+---
+
+## [26.1.39] — 2026-12-16
+
+### Banners
+
+- **Callouts.ts** — Popups use a dark card and a color for each kind of message, instead of black text on white.
+- **HUD.ts** — The counter is cyan while zombies wake up, amber while more are incoming, and gold on the last one.
 
 ---
 
