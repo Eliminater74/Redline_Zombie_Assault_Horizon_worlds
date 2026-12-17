@@ -1,12 +1,21 @@
 # Redline: Zombie Assault — Changelog
 
-**Current world version:** v26.1.39 (December 16, 2026)
+**Current world version:** v26.1.40 (December 16, 2026)
 
 **TypeScript:** 4.7.4. That is the compiler shipped with the Horizon desktop editor, and it is the compiler the test build uses. A newer TypeScript on npm would not change this world. `package.json` and `editor_scripts` both stay on 4.7.4.
 
 This December update is what players see on the in-world changelog sign and the notes sign.
 
-**On the in-world sign (v26.1.39, December 16, 2026):** the banners are colored. Gold for a wave clear, red for a boss, cyan for speed, green for ammo and health.
+**On the in-world sign (v26.1.40, December 16, 2026):** a grabbed speed ball is removed the same way a zombie is, collider included.
+
+---
+
+## [26.1.40] — 2026-12-16
+
+### Speed ball
+
+- **WaveManager.ts** — A speed ball is spawned with a spawn controller and unloaded whole when someone grabs it. The collider is not switched off or deleted by itself.
+- **SpeedPickup.ts** — Grabbing a ball no longer changes the static collider or deletes its pieces.
 
 ---
 

@@ -134,8 +134,8 @@ class WaveManager extends hz.Component<typeof WaveManager> {
 
   /** Ammo entities currently on the ground */
   private spawnedAmmo: hz.Entity[] = [];
-  /** Each entry is every root spawnAsset returned for one ball. The mesh is not always the first one. */
-  private spawnedSpeedDrops: hz.Entity[][] = [];
+  /** One controller per ball, unloaded the same way a zombie is removed. */
+  private speedDrops: { controller: hz.SpawnController | null, root: hz.Entity | null }[] = [];
   /** The nav mesh the zombies walk. Speed pickups are snapped onto it. */
   private speedNavMesh: nav.NavMesh | null = null;
   private processedZombieDeathSeq = new Map<string, number>();
@@ -667,12 +667,8 @@ class WaveManager extends hz.Component<typeof WaveManager> {
       } catch (e) { /* Ignore if already deleted */ }
     });
     this.spawnedAmmo = [];
-    this.spawnedSpeedDrops.forEach(group => {
-      group.forEach(drop => {
-        try { this.world.deleteAsset(drop, true); } catch (e) { /* already gone */ }
-      });
-    });
-    this.spawnedSpeedDrops = [];
+    this.speedDrops.forEach(drop => this.removeSpeedDrop(drop));
+    this.speedDrops = [];
   }
 
   /** Puts speed pickups on random spots of the zombie nav mesh. */
@@ -757,8 +753,8 @@ class WaveManager extends hz.Component<typeof WaveManager> {
       return (dx * dx + dz * dz) < 16;
     };
     if (pending.some(near)) return true;
-    for (let i = 0; i < this.spawnedSpeedDrops.length; i++) {
-      const drop = this.spawnedSpeedDrops[i][0];
+    for (let i = 0; i < this.speedDrops.length; i++) {
+      const drop = this.speedDrops[i].root;
       if (!drop) continue;
       try {
         if (drop.isValidReference.get() && near(drop.position.get())) return true;
@@ -786,36 +782,47 @@ class WaveManager extends hz.Component<typeof WaveManager> {
     return this.speedNavMesh;
   }
 
-  /** The group script is not always the spawn root, so deleting it left the mesh behind for everyone else. */
+  /** Unload the whole ball, collider included. Do not delete the collider as its own object. */
   private onDespawnSpeed(data: { id: string, x: number, y: number, z: number }): void {
     if (!this.isServer()) return;
     let index = -1;
-    for (let i = 0; i < this.spawnedSpeedDrops.length; i++) {
-      const group = this.spawnedSpeedDrops[i];
-      for (let j = 0; j < group.length; j++) {
-        if (this.speedDropMatches(group[j], data)) {
-          index = i;
-          break;
-        }
+    for (let i = 0; i < this.speedDrops.length; i++) {
+      const root = this.speedDrops[i].root;
+      if (root && this.speedDropMatches(root, data)) {
+        index = i;
+        break;
       }
-      if (index >= 0) break;
     }
     if (index < 0) {
       console.warn(`[WaveManager] Collected speed ball was not in the spawn list. id ${data.id}`);
       return;
     }
-    const group = this.spawnedSpeedDrops[index];
-    this.spawnedSpeedDrops.splice(index, 1);
-    for (let i = 0; i < group.length; i++) {
-      const root = group[i];
-      this.hideSpeedDrop(root);
-      this.world.deleteAsset(root, true).then(() => {
+    const drop = this.speedDrops[index];
+    this.speedDrops.splice(index, 1);
+    this.removeSpeedDrop(drop);
+  }
+
+  private removeSpeedDrop(drop: { controller: hz.SpawnController | null, root: hz.Entity | null }): void {
+    if (drop.controller) {
+      drop.controller.unload().then(() => {
         console.log("[WaveManager] Speed ball removed for everyone");
       }).catch(e => {
-        console.warn("[WaveManager] Speed ball root delete failed", e);
-        this.deleteSpeedTree(root);
+        console.warn("[WaveManager] Speed ball unload failed", e);
+        this.deleteSpeedRoot(drop.root);
       });
+      return;
     }
+    this.deleteSpeedRoot(drop.root);
+  }
+
+  /** One delete of the spawn root. Children, including the collider, go with it. */
+  private deleteSpeedRoot(root: hz.Entity | null): void {
+    if (!root) return;
+    this.world.deleteAsset(root, true).then(() => {
+      console.log("[WaveManager] Speed ball removed for everyone");
+    }).catch(e => {
+      console.warn("[WaveManager] Speed ball unload failed", e);
+    });
   }
 
   private speedDropMatches(root: hz.Entity, data: { id: string, x: number, y: number, z: number }): boolean {
@@ -842,27 +849,9 @@ class WaveManager extends hz.Component<typeof WaveManager> {
     return false;
   }
 
-  private hideSpeedDrop(entity: hz.Entity): void {
-    try { entity.visible.set(false); } catch {}
-    try { entity.collidable.set(false); } catch {}
-    try { entity.scale.set(new hz.Vec3(0.001, 0.001, 0.001)); } catch {}
-    try {
-      const kids = entity.children.get();
-      for (let i = 0; i < kids.length; i++) this.hideSpeedDrop(kids[i]);
-    } catch {}
-  }
-
-  private deleteSpeedTree(entity: hz.Entity): void {
-    let kids: hz.Entity[] = [];
-    try { kids = entity.children.get().slice(); } catch {}
-    for (let i = 0; i < kids.length; i++) this.deleteSpeedTree(kids[i]);
-    this.world.deleteAsset(entity).catch(err => {
-      console.warn("[WaveManager] Speed ball piece delete failed", err);
-    });
-  }
-
-  /** The group root and the ball mesh both have to be shown. A false pulse was hiding the drop. */
+  /** The group root and the ball mesh both have to be shown. The static collider is left alone. */
   private showSpeedDrop(entity: hz.Entity): void {
+    if (this.isSpeedCollider(entity)) return;
     try { entity.visible.set(true); } catch {}
     try {
       const kids = entity.children.get();
@@ -870,53 +859,70 @@ class WaveManager extends hz.Component<typeof WaveManager> {
     } catch {}
   }
 
-  /** Drops the creator's speed object on a nav-mesh spot. Caps how many stay on the ground. */
+  private isSpeedCollider(entity: hz.Entity): boolean {
+    try { return entity.name.get().indexOf("UCX") === 0; } catch { return false; }
+  }
+
+  /** Spawns the ball the same way a zombie is spawned, so unload can take the collider with it. */
   private spawnSpeedDrop(pos: hz.Vec3): void {
     const rot = hz.Quaternion.fromEuler(new hz.Vec3(0, Math.random() * 360, 0));
-    // SpawnController reparents a template's children and Horizon rejects that.
-    this.world.spawnAsset(this.props.speedDrop!, pos, rot, hz.Vec3.one)
-      .then(entities => {
-        const roots = entities ? entities.filter(entity => !!entity) : [];
-        if (roots.length === 0) {
+    const controller = new hz.SpawnController(this.props.speedDrop!, pos, rot, hz.Vec3.one);
+    const drop = { controller: controller as hz.SpawnController | null, root: null as hz.Entity | null };
+    this.speedDrops.push(drop);
+    controller.spawn().then(() => {
+      this.rememberSpeedRoot(drop, pos);
+    }).catch(e => {
+      console.warn("[WaveManager] Speed controller spawn failed, using a plain spawn", e);
+      drop.controller = null;
+      this.world.spawnAsset(this.props.speedDrop!, pos, rot, hz.Vec3.one).then(entities => {
+        drop.root = entities && entities.length > 0 ? entities[0] : null;
+        if (!drop.root) {
           console.warn("[WaveManager] speed drop returned no entities.");
           return;
         }
-        for (let i = 0; i < roots.length; i++) this.showSpeedDrop(roots[i]);
-        this.spawnedSpeedDrops.push(roots);
-        this.trimSpeedDrops(8);
-        let landed = pos;
-        try { landed = roots[0].position.get(); } catch {}
-        const dx = landed.x - pos.x;
-        const dy = landed.y - pos.y;
-        const dz = landed.z - pos.z;
-        console.log(`[WaveManager] Speed drop wanted ${pos.x.toFixed(1)}, ${pos.y.toFixed(1)}, ${pos.z.toFixed(1)} landed ${landed.x.toFixed(1)}, ${landed.y.toFixed(1)}, ${landed.z.toFixed(1)}`);
-        if ((dx * dx + dy * dy + dz * dz) > 16) {
-          console.warn("[WaveManager] Speed drop did not land on the requested spot. The asset root may be offset from the ball.");
-        }
-      }).catch(e => {
-        console.error("[WaveManager] Failed to spawn speed pickup:", e);
+        this.showSpeedDrop(drop.root);
+        this.finishSpeedSpawn(drop.root, pos);
+      }).catch(err => {
+        console.error("[WaveManager] Failed to spawn speed pickup:", err);
       });
+    });
+  }
+
+  private rememberSpeedRoot(drop: { controller: hz.SpawnController | null, root: hz.Entity | null }, pos: hz.Vec3): void {
+    let roots: hz.Entity[] = [];
+    try {
+      if (drop.controller) roots = drop.controller.rootEntities.get() || [];
+    } catch {}
+    drop.root = roots.length > 0 ? roots[0] : null;
+    if (drop.root) this.showSpeedDrop(drop.root);
+    this.finishSpeedSpawn(drop.root, pos);
+  }
+
+  private finishSpeedSpawn(root: hz.Entity | null, pos: hz.Vec3): void {
+    this.trimSpeedDrops(8);
+    let landed = pos;
+    try { if (root) landed = root.position.get(); } catch {}
+    const dx = landed.x - pos.x;
+    const dy = landed.y - pos.y;
+    const dz = landed.z - pos.z;
+    console.log(`[WaveManager] Speed drop wanted ${pos.x.toFixed(1)}, ${pos.y.toFixed(1)}, ${pos.z.toFixed(1)} landed ${landed.x.toFixed(1)}, ${landed.y.toFixed(1)}, ${landed.z.toFixed(1)}`);
+    if ((dx * dx + dy * dy + dz * dz) > 16) {
+      console.warn("[WaveManager] Speed drop did not land on the requested spot. The asset root may be offset from the ball.");
+    }
   }
 
   private cleanupOldSpeedDrops(): void {
-    this.spawnedSpeedDrops = this.spawnedSpeedDrops.filter(group => {
-      return group.some(entity => {
-        try { return entity.isValidReference.get(); } catch { return false; }
-      });
+    this.speedDrops = this.speedDrops.filter(drop => {
+      if (!drop.root) return drop.controller !== null;
+      try { return drop.root.isValidReference.get(); } catch { return false; }
     });
     this.trimSpeedDrops(SPEED_WAVE_CARRYOVER);
   }
 
   private trimSpeedDrops(keepCount: number): void {
-    while (this.spawnedSpeedDrops.length > keepCount) {
-      const group = this.spawnedSpeedDrops.shift();
-      if (!group) continue;
-      for (let i = 0; i < group.length; i++) {
-        const oldDrop = group[i];
-        try {
-          if (oldDrop.isValidReference.get()) this.world.deleteAsset(oldDrop, true);
-        } catch (e) { /* already gone */ }
-      }
+    while (this.speedDrops.length > keepCount) {
+      const drop = this.speedDrops.shift();
+      if (drop) this.removeSpeedDrop(drop);
     }
   }
 

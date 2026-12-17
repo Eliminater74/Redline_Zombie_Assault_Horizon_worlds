@@ -21,8 +21,6 @@ class SpeedPickup extends hz.Component<typeof SpeedPickup> {
   private waveCount = 0;
   private isCollected = false;
   private isDespawning = false;
-  private removed = false;
-  private repeatsArmed = false;
   private lastDistanceCheck = 0;
   private visTimers: number[] = [];
 
@@ -68,7 +66,7 @@ class SpeedPickup extends hz.Component<typeof SpeedPickup> {
       if (player.id === this.world.getServerPlayer().id) return;
     } catch {}
     this.isCollected = true;
-    this.squash(this.entity);
+    this.hideVisible(this.entity);
 
     this.grantSpeed(player);
     try {
@@ -126,43 +124,33 @@ class SpeedPickup extends hz.Component<typeof SpeedPickup> {
     this.vanish();
   }
 
-  /** Hide on this screen immediately, then keep hiding so a late spawn update cannot bring the mesh back. */
+  /** Hide the mesh on this screen. The server unloads the whole ball, collider included. */
   private vanish(): void {
+    if (this.isDespawning) {
+      this.hideVisible(this.entity);
+      return;
+    }
     this.isCollected = true;
     this.isDespawning = true;
-    this.squash(this.entity);
-    if (!this.repeatsArmed) {
-      this.repeatsArmed = true;
-      const delays = [200, 600, 1200];
-      for (let i = 0; i < delays.length; i++) {
-        const t = this.async.setTimeout(() => this.squash(this.entity), delays[i]);
-        this.visTimers.push(t);
-      }
-    }
-    if (!this.isServer() || this.removed) return;
-    this.removed = true;
-    this.deleteTree(this.entity);
-  }
-
-  private squash(entity: hz.Entity): void {
-    try { entity.visible.set(false); } catch {}
-    try { entity.collidable.set(false); } catch {}
-    try { entity.scale.set(new hz.Vec3(0.001, 0.001, 0.001)); } catch {}
+    this.hideVisible(this.entity);
     try {
-      const kids = entity.children.get();
-      for (let i = 0; i < kids.length; i++) this.squash(kids[i]);
+      if (this.props.trigger && this.props.trigger.isValidReference.get()) {
+        this.props.trigger.collidable.set(false);
+      }
     } catch {}
   }
 
-  private deleteTree(entity: hz.Entity): void {
-    this.world.deleteAsset(entity, true).catch(() => this.deletePieces(entity));
+  private hideVisible(entity: hz.Entity): void {
+    if (this.isCollider(entity)) return;
+    try { entity.visible.set(false); } catch {}
+    try {
+      const kids = entity.children.get();
+      for (let i = 0; i < kids.length; i++) this.hideVisible(kids[i]);
+    } catch {}
   }
 
-  private deletePieces(entity: hz.Entity): void {
-    let kids: hz.Entity[] = [];
-    try { kids = entity.children.get().slice(); } catch {}
-    for (let i = 0; i < kids.length; i++) this.deletePieces(kids[i]);
-    this.world.deleteAsset(entity).catch(() => {});
+  private isCollider(entity: hz.Entity): boolean {
+    try { return entity.name.get().indexOf("UCX") === 0; } catch { return false; }
   }
 
   private treeHasId(entity: hz.Entity, id: string): boolean {
