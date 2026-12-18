@@ -86,6 +86,8 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
   /** Boss zombies are scaled up. Cleared on every revive so a reused mesh shrinks again. */
   private isBossZombie = false;
   private bossName = '';
+  /** Last headset bar step already sent, so bullets do not flood the HUD. */
+  private lastBossBarStep = -1;
   /** The player this zombie is currently targeting (sticky targeting) */
   private currentTarget: hz.Player | null = null;
   /** Recently hit-by player gets temporary aggro priority */
@@ -721,6 +723,7 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
     if (data.wave) this.spawnWave = data.wave;
     this.isBossZombie = data.isBoss === true;
     this.bossName = data.bossName ?? '';
+    this.lastBossBarStep = -1;
     this.holdUntilVisible();
 
     // Server-side initialization
@@ -808,6 +811,7 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
 
     // Reset Combat State
     this.currentHealth = this.spawnHealth;
+    this.pushBossBar(true);
     this.closePlayer = null;
     this.setTarget(null);
     this.aggroTargetId = null;
@@ -1002,11 +1006,12 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
     // Apply damage
     this.currentHealth = Math.max(0, this.currentHealth - finalDamage);
 
-    // Check for death
     if (this.currentHealth <= 0) {
       this.death(data.instigator);
       return;
     }
+
+    this.pushBossBar(true);
 
     // HIT RUSH: Wounded-animal speed burst for 1.5s when struck.
     // Makes kiting dangerous — hitting a zombie causes it to lunge faster briefly.
@@ -1050,6 +1055,20 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
     this.animations?.setAnimationParameterTrigger("Hit");
   }
 
+  /** Headset bar for this boss only. Steps of 5 so a rifle does not flood the HUD. */
+  private pushBossBar(visible: boolean): void {
+    if (!this.isServer() || !this.isBossZombie) return;
+    const max = this.spawnHealth > 0 ? this.spawnHealth : 1;
+    const pct = Math.max(0, Math.min(100, (this.currentHealth / max) * 100));
+    const step = Math.round(pct / 5) * 5;
+    if (visible && step === this.lastBossBarStep) return;
+    this.lastBossBarStep = visible ? step : -1;
+    this.sendNetworkBroadcastEvent(Events.viewBossHealth, {
+      percent: visible ? step : 0,
+      visible,
+    });
+  }
+
   // ============================================================================
   // DEATH & DROPS
   // ============================================================================
@@ -1064,6 +1083,7 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
     this.isDead = true;
     this.appearHeld = false;
     this.immobileLocked = false;
+    this.pushBossBar(false);
 
     this.trySpawnLoot();
     this.sendNetworkBroadcastEvent(Events.zombieDeath, {

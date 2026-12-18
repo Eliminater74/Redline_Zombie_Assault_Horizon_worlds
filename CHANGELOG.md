@@ -1,12 +1,20 @@
 # Redline: Zombie Assault — Changelog
 
-**Current world version:** v26.1.48 (December 18, 2026)
+**Current world version:** v26.1.49 (December 18, 2026)
 
 **TypeScript:** 4.7.4. That is the compiler shipped with the Horizon desktop editor, and it is the compiler the test build uses. A newer TypeScript on npm would not change this world. `package.json` and `editor_scripts` both stay on 4.7.4.
 
 This December update is what players see on the in-world changelog sign and the notes sign.
 
-**On the in-world sign (v26.1.48, December 18, 2026):** the admin speed button counts down from 10 in that person's headset, then starts the boost so it is still on after they spawn back into the game.
+**On the in-world sign (v26.1.49, December 18, 2026):** a boss health bar sits under the wave sign on every headset. It disappears when the boss dies.
+
+---
+
+## [26.1.49] — 2026-12-18
+
+### Boss
+
+- **HUD.ts / Zombie.ts** — While a boss is alive, every headset shows a small health bar under the wave sign. It fills down in 5 percent steps and changes color as the boss gets low. The bar hides when the boss dies. The zombie mesh is unchanged.
 
 ---
 

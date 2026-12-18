@@ -46,6 +46,10 @@ export class HUD extends ui.UIComponent<typeof HUD> {
   waveScale = new ui.Binding<number>(1);
   waveLabel = new ui.Binding<string>('WAVE');
   bossName = new ui.Binding<string>('');
+  bossBarVisible = new ui.Binding<boolean>(false);
+  bossHealthWidth = new ui.Binding<string>('100%');
+  bossHealthLabel = new ui.Binding<string>('100%');
+  bossHealthColor = new ui.Binding<string>('#55ff55');
   waveBorder = new ui.Binding<string>('#00e5ff'); 
 
   // Game End Notification
@@ -115,7 +119,7 @@ export class HUD extends ui.UIComponent<typeof HUD> {
   // PRESTART
   // ---------------------------------------------------------
   preStart(): void {
-    console.log("[HUD] Script Loaded v26.1.48");
+    console.log("[HUD] Script Loaded v26.1.49");
     
     // Initialize Sub-Components if not already done
     if (!this.proximitySensor) this.proximitySensor = new HUD_ProximitySensor(this);
@@ -133,6 +137,7 @@ export class HUD extends ui.UIComponent<typeof HUD> {
     // Network Events (Self-targeted usually, but good to have)
     this.connectNetworkEvent(this.entity, Events.viewHealth, this.viewHealth.bind(this));
     this.connectNetworkEvent(this.entity, Events.viewWave, this.viewWave.bind(this));
+    this.connectNetworkBroadcastEvent(Events.viewBossHealth, this.viewBossHealth.bind(this));
     this.connectNetworkEvent(this.entity, Events.viewAmmo, this.viewAmmo.bind(this));
     
     this.killFeed.refreshKillCount();
@@ -440,14 +445,30 @@ export class HUD extends ui.UIComponent<typeof HUD> {
     this.bossName.set(boss);
     this.waveLabel.set(boss ? 'BOSS' : 'WAVE');
     this.waveBorder.set(boss ? '#ff4444' : '#00e5ff');
+    if (!boss) this.bossBarVisible.set(false);
     this.waveScale.set(1.5);
     this.async.setTimeout(() => {
       this.waveScale.set(1.0);
     }, 300);
   }
   
-  // ---------------------------------------------------------
-  // COMBO EVENT (Delegated View, but Data Handling here)
+  viewBossHealth(data: { percent: number, visible: boolean }) {
+    if (!data.visible) {
+      this.bossBarVisible.set(false);
+      return;
+    }
+    const step = Math.max(0, Math.min(100, Math.round(data.percent / 5) * 5));
+    this.bossHealthWidth.set(`${step}%`);
+    this.bossHealthLabel.set(`${step}%`);
+    let color = '#ff4444';
+    if (step > 75) color = '#55ff55';
+    else if (step > 50) color = '#d4ff55';
+    else if (step > 30) color = '#ffcc55';
+    else if (step > 15) color = '#ff8844';
+    this.bossHealthColor.set(color);
+    this.bossBarVisible.set(true);
+  }
+
   // ---------------------------------------------------------
   onPlayerCombo(data: { multiplier: number, count: number }, player: hz.Player) {
       if (!player) return;
@@ -921,6 +942,46 @@ export class HUD extends ui.UIComponent<typeof HUD> {
             fontFamily: 'Roboto-Mono', fontWeight: 'bold', letterSpacing: 1,
             marginTop: 2,
             display: this.bossName.derive(name => name ? 'flex' : 'none'),
+          }
+        }),
+        ui.View({
+          children: [
+            ui.View({
+              style: {
+                width: 120,
+                height: 12,
+                borderRadius: 6,
+                backgroundColor: '#3a1515',
+                borderWidth: 1,
+                borderColor: '#d65959',
+                overflow: 'hidden',
+              },
+              children: [
+                ui.View({
+                  style: {
+                    height: '100%',
+                    width: this.bossHealthWidth,
+                    backgroundColor: this.bossHealthColor,
+                  }
+                })
+              ]
+            }),
+            ui.Text({
+              text: this.bossHealthLabel,
+              style: {
+                fontSize: 12,
+                marginLeft: 6,
+                color: '#ffb0b0',
+                fontFamily: 'Roboto-Mono',
+                fontWeight: 'bold',
+              }
+            })
+          ],
+          style: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            marginTop: 6,
+            display: this.bossBarVisible.derive(show => show ? 'flex' : 'none'),
           }
         })
       ],
