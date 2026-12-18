@@ -11,6 +11,13 @@ export type MovingDeck = {
 
 export const movingDecks: MovingDeck[] = [];
 
+const deckHolders: Array<() => void> = [];
+
+/** Keep every moving deck still. Used while someone is being placed on the lobby. */
+export function holdMovingDecks(): void {
+  for (let i = 0; i < deckHolders.length; i++) deckHolders[i]();
+}
+
 /**
  * MOVING PLATFORM
  * Moves an entity between waypoints or randomly.
@@ -39,9 +46,9 @@ class MovingPlatform extends hz.Component<typeof MovingPlatform> {
     randomMaxHeight: { type: hz.PropTypes.Number, default: 15 },
 
     // How long to stay still after the world opens and after each join.
-    // The avatar has no collision for the first few seconds, so a moving
-    // floor slides out from under the spawn and they fall onto the roof.
-    spawnHold: { type: hz.PropTypes.Number, default: 6.5 },
+    // Meta drops the body onto the roof well after the first teleport, so
+    // the floor stays put for at least 12 seconds even if this is set lower.
+    spawnHold: { type: hz.PropTypes.Number, default: 12 },
   };
 
   private waypoints: hz.Vec3[] = [];
@@ -53,8 +60,11 @@ class MovingPlatform extends hz.Component<typeof MovingPlatform> {
   private targetPos: hz.Vec3 | null = null; // Fix: Allow null for safety check
   /** World time (ms) before the platform is allowed to move. */
   private holdUntil = 0;
+  private holdFn: (() => void) | null = null;
 
   preStart() {
+    this.holdFn = () => this.extendHold();
+    deckHolders.push(this.holdFn);
     // A join during play stops the deck until that player has collision.
     this.connectCodeBlockEvent(
       this.entity,
@@ -139,8 +149,8 @@ class MovingPlatform extends hz.Component<typeof MovingPlatform> {
   }
 
   holdMs(): number {
-    const seconds = this.props.spawnHold ?? 6.5;
-    return Math.max(0, seconds) * 1000;
+    const seconds = this.props.spawnHold ?? 12;
+    return Math.max(12, seconds) * 1000;
   }
 
   extendHold() {
@@ -204,6 +214,11 @@ class MovingPlatform extends hz.Component<typeof MovingPlatform> {
   // BUG FIX: Was named dispose() — Horizon calls cleanup(), not dispose().
   // The 50ms update interval was running forever because dispose() was never invoked.
   cleanup() {
+    if (this.holdFn) {
+      const holdIndex = deckHolders.indexOf(this.holdFn);
+      if (holdIndex >= 0) deckHolders.splice(holdIndex, 1);
+      this.holdFn = null;
+    }
     const deckIndex = movingDecks.findIndex(deck => deck.entity.id === this.entity.id);
     if (deckIndex >= 0) movingDecks.splice(deckIndex, 1);
     if (this.updateInterval !== null) {

@@ -1,12 +1,21 @@
 # Redline: Zombie Assault — Changelog
 
-**Current world version:** v26.1.46 (December 17, 2026)
+**Current world version:** v26.1.47 (December 18, 2026)
 
 **TypeScript:** 4.7.4. That is the compiler shipped with the Horizon desktop editor, and it is the compiler the test build uses. A newer TypeScript on npm would not change this world. `package.json` and `editor_scripts` both stay on 4.7.4.
 
 This December update is what players see on the in-world changelog sign and the notes sign.
 
-**On the in-world sign (v26.1.46, December 17, 2026):** an admin speed button gives the person who walks into it the same 2-minute speed boost as a speed ball.
+**On the in-world sign (v26.1.47, December 18, 2026):** joining the world puts you on the moving lobby. The floor stays still longer so you are not dropped on the roof.
+
+---
+
+## [26.1.47] — 2026-12-18
+
+### Lobby
+
+- **MovingPlatform.ts** — The lobby deck stays still for at least 12 seconds when someone joins the world. A saved shorter hold no longer cuts that short.
+- **LobbySpawnGuard.ts** — Join placement keeps putting that person on the moving lobby through those 12 seconds, on the deck's current spot. Match start is unchanged.
 
 ---
 

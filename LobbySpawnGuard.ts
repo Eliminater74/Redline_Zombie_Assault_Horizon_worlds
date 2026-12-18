@@ -1,15 +1,17 @@
 import * as hz from 'horizon/core';
 import { AccessControl } from 'AccessControl';
-import { movingDecks } from 'MovingPlatform';
+import { holdMovingDecks, movingDecks } from 'MovingPlatform';
 
 /**
  * LOBBY SPAWN GUARD
  * Ensures players spawn on the lobby platform correctly.
  *
  * The moving lobby can leave its start position before a joining avatar
- * has collision. Horizon then drops them on the roof under the platform.
- * This script places them on the deck several times during that window,
- * and slides the spawn gizmo along with the deck if the deck has moved.
+ * has collision. Horizon then drops them on the roof under the platform,
+ * and it does that again several seconds later. This script holds the
+ * deck still and places them on it through that whole window.
+ * A spawn gizmo parented to the deck is left alone. Moving one by hand
+ * throws it off the platform.
  *
  * Editors are still placed on join. The catch zone below the platform
  * does not pull editors back, so they can walk the lower world.
@@ -85,6 +87,7 @@ class LobbySpawnGuard extends hz.Component<typeof LobbySpawnGuard> {
         (player: hz.Player) => this.rescuePlayer(player)
       );
     }
+
   }
 
   // HORIZON BUG WORKAROUND: Timer/Interval race conditions after destroy — cancel all timers in cleanup().
@@ -100,24 +103,27 @@ class LobbySpawnGuard extends hz.Component<typeof LobbySpawnGuard> {
 
   private onPlayerJoin(player: hz.Player) {
     if (this.lobbySpawns.length === 0) return;
+    try {
+      if (player.id === this.world.getServerPlayer().id) return;
+    } catch { return; }
 
-    // The engine often places the body AFTER the first teleport, back at the
-    // spot the platform has already left. Repeat through the collision window.
-    // Editors are included. They are the ones who test this, and the catch
-    // zone below still lets them walk off on purpose.
+    // The engine places the body again after the first teleport, onto the
+    // roof, once the deck has already moved. Hold the floor and keep
+    // putting them back until that second drop is over.
+    holdMovingDecks();
     this.clearPending(player.id);
-    const gap = Math.max(0.4, this.props.spawnDelay ?? 1.5) * 1000;
-    const delays = [0, gap, gap * 2, gap * 3, gap * 4];
+    const delays = [0, 1500, 3000, 5000, 8000, 11000];
     const timers: number[] = [];
     for (let i = 0; i < delays.length; i++) {
       const pick = i === 0;
       const timer = this.async.setTimeout(() => {
-        if (!player.isValidReference.get()) return;
+        try { if (!player.isValidReference.get()) return; } catch { return; }
         this.teleportToLobby(player, pick);
       }, delays[i]);
       timers.push(timer);
     }
     this.pendingSpawns.set(player.id, timers);
+    console.log(`[LobbySpawnGuard] Holding the lobby under ${player.name.get()}`);
   }
 
   private clearPending(playerId: number) {
@@ -144,36 +150,55 @@ class LobbySpawnGuard extends hz.Component<typeof LobbySpawnGuard> {
       this.assignedSpawn.set(player.id, spawn);
     }
 
-    this.alignSpawnWithDeck(spawn);
-    spawn.as(hz.SpawnPointGizmo)?.teleportPlayer(player);
+    this.placeOnDeck(player, spawn);
   }
 
   /**
-   * If the lobby deck has traveled, move this spawn by the same amount.
-   * A spawn gizmo left at the start position drops the player onto the roof.
-   * A gizmo that is already a child of the deck is already in the right place.
+   * A spawn parented to the moving lobby already rides the deck.
+   * Moving that gizmo by hand throws it off the platform.
+   * A loose spawn is shifted to where the deck is now, then the joining
+   * player is moved there. A teleport by itself still lands on the roof.
    */
-  private alignSpawnWithDeck(spawn: hz.Entity) {
+  private placeOnDeck(player: hz.Player, spawn: hz.Entity) {
+    const spot = this.deckSpot(spawn);
+    if (!this.hasParent(spawn)) {
+      try { spawn.position.set(spot); } catch {}
+    }
+    try { player.position.set(spot); } catch {}
+    try { spawn.as(hz.SpawnPointGizmo)?.teleportPlayer(player); } catch {}
+  }
+
+  private deckSpot(spawn: hz.Entity): hz.Vec3 {
+    const live = spawn.position.get();
+    if (this.hasParent(spawn)) return new hz.Vec3(live.x, live.y, live.z);
+
     const index = this.lobbySpawns.indexOf(spawn);
     const origin = this.spawnHome[index];
-    if (!origin) return;
+    if (!origin) return new hz.Vec3(live.x, live.y, live.z);
 
     const deck = this.deckNear(origin);
-    if (!deck) return;
+    if (!deck) return new hz.Vec3(live.x, live.y, live.z);
 
     const now = deck.entity.position.get();
-    const dx = now.x - deck.home.x;
-    const dy = now.y - deck.home.y;
-    const dz = now.z - deck.home.z;
-    if (dx * dx + dy * dy + dz * dz < 0.04) return;
+    return new hz.Vec3(
+      origin.x + (now.x - deck.home.x),
+      origin.y + (now.y - deck.home.y),
+      origin.z + (now.z - deck.home.z)
+    );
+  }
 
-    spawn.position.set(new hz.Vec3(origin.x + dx, origin.y + dy, origin.z + dz));
+  private hasParent(entity: hz.Entity): boolean {
+    try {
+      return entity.parent.get() != null;
+    } catch {
+      return false;
+    }
   }
 
   /** The moving platform this spawn was built on, if one started nearby. */
   private deckNear(origin: hz.Vec3) {
     let best: (typeof movingDecks)[number] | null = null;
-    let bestSq = 40 * 40;
+    let bestSq = 120 * 120;
     for (const deck of movingDecks) {
       const dx = deck.home.x - origin.x;
       const dy = deck.home.y - origin.y;
