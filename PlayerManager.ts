@@ -14,7 +14,7 @@ import {
   clearPlayerSnapshots,
 } from 'GameState';
 import { PersistenceManager } from 'PersistenceManager';
-import { showCallout, CalloutKind } from 'Callouts';
+import { showCallout, showCalloutEveryone, CalloutKind } from 'Callouts';
 
 
 class PlayerManager extends hz.Component<typeof PlayerManager> {
@@ -345,7 +345,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
       });
   }
 
-  onZombieDeath(data: { zombie: hz.Entity, killer?: hz.Player, seq?: number, isBoss?: boolean }) {
+  onZombieDeath(data: { zombie: hz.Entity, killer?: hz.Player, seq?: number, isBoss?: boolean, bossName?: string }) {
       // 1. Play Sound (Run on Client & Server) - always play, don't check playing flag
       try {
           const pos = data.zombie?.position?.get() ?? hz.Vec3.zero;
@@ -424,8 +424,11 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
           if (this.props.HUD) {
               this.sendNetworkEvent(this.props.HUD, Events.viewHealth, { health: 20, player: data.killer });
           }
-          this.startSpeedBoost(data.killer, "BOSS KILL  +10000 XP  FULL HEALTH  SPEED");
-          console.log(`[PlayerManager] Boss reward for ${data.killer.name.get()}`);
+          const bossTitle = data.bossName ? data.bossName : "THE BOSS";
+          const winner = data.killer.name.get();
+          showCalloutEveryone(this.world, "★  " + winner + "  FELLED " + bossTitle + "  ★", 4, 'crown');
+          this.startSpeedBoost(data.killer, "SPEED  3:00", 180000);
+          console.log(`[PlayerManager] Boss reward for ${winner}`);
       }
   }
 
@@ -493,7 +496,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
       this.speedArmTimers.delete(playerId);
   }
 
-  private startSpeedBoost(player: hz.Player, popup: string): void {
+  private startSpeedBoost(player: hz.Player, popup: string, durationMs: number = 120000): void {
       try {
           if (!player.isValidReference.get()) return;
       } catch { return; }
@@ -511,7 +514,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
                   showCallout(this.world, player, "Speed wore off", 2, 'info');
               }
           } catch {}
-      }, 120000);
+      }, durationMs);
       this.speedTimers.set(player.id, timer);
   }
 

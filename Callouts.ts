@@ -1,7 +1,7 @@
 import * as hz from 'horizon/core';
 
 /** Colored banners. Horizon's default popup is black text on a white card. */
-export type CalloutKind = 'wave' | 'boss' | 'ammo' | 'speed' | 'back' | 'warn' | 'heal' | 'info';
+export type CalloutKind = 'wave' | 'boss' | 'crown' | 'ammo' | 'speed' | 'back' | 'warn' | 'heal' | 'info';
 
 function look(kind: CalloutKind): Partial<hz.PopupOptions> {
   switch (kind) {
@@ -9,6 +9,8 @@ function look(kind: CalloutKind): Partial<hz.PopupOptions> {
       return { fontSize: 6, fontColor: hz.Color.fromHex('#ffe08a'), backgroundColor: hz.Color.fromHex('#24180a'), playSound: true, showTimer: false };
     case 'boss':
       return { fontSize: 8, fontColor: hz.Color.fromHex('#ff5c4a'), backgroundColor: hz.Color.fromHex('#2a0909'), playSound: true, showTimer: false };
+    case 'crown':
+      return { fontSize: 8, fontColor: hz.Color.fromHex('#ffe9a0'), backgroundColor: hz.Color.fromHex('#2a1604'), playSound: true, showTimer: false };
     case 'ammo':
       return { fontSize: 5, fontColor: hz.Color.fromHex('#7dffa6'), backgroundColor: hz.Color.fromHex('#0b2414'), playSound: false, showTimer: false };
     case 'speed':

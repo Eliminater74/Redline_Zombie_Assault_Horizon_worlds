@@ -1,12 +1,20 @@
 # Redline: Zombie Assault — Changelog
 
-**Current world version:** v26.1.51 (December 18, 2026)
+**Current world version:** v26.1.52 (December 18, 2026)
 
 **TypeScript:** 4.7.4. That is the compiler shipped with the Horizon desktop editor, and it is the compiler the test build uses. A newer TypeScript on npm would not change this world. `package.json` and `editor_scripts` both stay on 4.7.4.
 
 This December update is what players see on the in-world changelog sign and the notes sign.
 
-**On the in-world sign (v26.1.51, December 18, 2026):** speed balls show up on wave 1, land farther apart, and a zombie kill has a 20% chance to drop another.
+**On the in-world sign (v26.1.52, December 18, 2026):** when a boss dies, every headset shows who felled it. That player gets 3 minutes of speed.
+
+---
+
+## [26.1.52] — 2026-12-18
+
+### Boss
+
+- **PlayerManager.ts / Callouts.ts** — The killing blow puts a gold banner on every headset: the player's name and which boss they felled. That player gets 3 minutes of speed. A speed ball is still 2 minutes.
 
 ---
 
