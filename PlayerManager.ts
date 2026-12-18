@@ -797,7 +797,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
       if (player.id === serverId) continue;
       const hp = this.getPlayerHealth(player);
       if (hp === undefined || hp <= 0) continue;
-      const next = Math.min(20, hp + 4);
+      const next = Math.min(20, hp + 6);
       const gained = next - hp;
       if (gained > 0) {
         this.setPlayerHealth(player, next);

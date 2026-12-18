@@ -161,6 +161,9 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
 
   /** Last animation speed value sent to the animator */
   private lastAnimSpeed = 0;
+  private lastAnimSync = 0;
+  private lastRangeCheck = 0;
+  private lastAppliedSpeed = -1;
   
   // ============================================================================
   // AI FEATURES: SOUND AWARENESS
@@ -347,7 +350,7 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
     }
 
     const appearNow = Date.now();
-    if (this.alive && appearNow - this.lastVisCheck > 500) {
+    if (this.alive && appearNow < this.attackReadyAt + 1500 && appearNow - this.lastVisCheck > 500) {
         this.lastVisCheck = appearNow;
         try {
             if (!this.entity.visible.get()) this.entity.visible.set(true);
@@ -436,12 +439,15 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
           }
       }
 
-      // 2. ANIMATION SYNC
-      const currentSpeed = this.agent.currentSpeed.get();
-      const speedDelta = Math.abs(currentSpeed - this.lastAnimSpeed);
-      if (speedDelta > 0.1) {
-          this.animations?.setAnimationParameterFloat("Speed", currentSpeed);
-          this.lastAnimSpeed = currentSpeed;
+      // 2. ANIMATION SYNC — far zombies do not need this every frame
+      if (this.currentNavThrottle <= 1 || now - this.lastAnimSync > 120) {
+          this.lastAnimSync = now;
+          const currentSpeed = this.agent.currentSpeed.get();
+          const speedDelta = Math.abs(currentSpeed - this.lastAnimSpeed);
+          if (speedDelta > 0.1) {
+              this.animations?.setAnimationParameterFloat("Speed", currentSpeed);
+              this.lastAnimSpeed = currentSpeed;
+          }
       }
 
       // 3. MOVEMENT (Delegate to Navigator)
@@ -454,36 +460,38 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
            return;
       }
 
-      // 4. COMBAT PROXIMITY CHECK (Lunge / Attack)
-      if (this.currentTarget) {
-            // HORIZON BUG WORKAROUND: Vec3.distanceSquared() unsupported in HW runtime.
-          // Using manual dot product instead. Do not revert.
+      // 4. COMBAT — close zombies check every frame. Far ones check a few times a second.
+      const checkRange = this.currentNavThrottle <= 1 || now - this.lastRangeCheck > 200;
+      if (this.currentTarget && checkRange) {
+            this.lastRangeCheck = now;
           const ctPos = this.currentTarget.position.get();
           const ctDx = ctPos.x - myPos.x, ctDy = ctPos.y - myPos.y, ctDz = ctPos.z - myPos.z;
           const distSq = ctDx * ctDx + ctDy * ctDy + ctDz * ctDz;
 
-          // Attack Range Check
           if (distSq <= (this.attackRange * this.attackRange)) {
                this.closePlayer = this.currentTarget;
           } else {
                this.closePlayer = null;
           }
 
-          // Lunge Logic (Sprint if close) — skip if hit rush or rampage already controls speed.
           if (!this.isRampaging && !this.isHitRushing) {
-              if (distSq < 25) { // < 5m
-                   this.agent.maxSpeed.set(this.spawnSpeed * 1.5);
-              } else {
-                   this.agent.maxSpeed.set(this.spawnSpeed);
-              }
+              const chase = distSq < 25 ? this.spawnSpeed * 1.5 : this.spawnSpeed;
+              this.setChaseSpeed(chase);
           }
-      } else {
+      } else if (!this.currentTarget) {
           this.closePlayer = null;
-          if (!this.isRampaging && !this.isHitRushing) this.agent.maxSpeed.set(this.spawnSpeed);
+          if (!this.isRampaging && !this.isHitRushing) this.setChaseSpeed(this.spawnSpeed);
       }
 
       // 5. TRY ATTACK
       this.tryAttack(now);
+  }
+
+  /** Writing the same speed every frame makes the server repeat work the player never sees. */
+  private setChaseSpeed(speed: number): void {
+    if (Math.abs(speed - this.lastAppliedSpeed) < 0.05) return;
+    this.lastAppliedSpeed = speed;
+    try { this.agent.maxSpeed.set(speed); } catch (e) {}
   }
 
   private calculateLOD(myPos: hz.Vec3) {
@@ -786,6 +794,7 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
 
     // Reset NavMesh Agent Settings
     this.agent.maxSpeed.set(this.spawnSpeed);
+    this.lastAppliedSpeed = this.spawnSpeed;
     // Placement used to clear the appear-hold, so an invisible body could walk immediately.
     if (Date.now() >= this.attackReadyAt) this.agent.isImmobile.set(false);
     else this.agent.isImmobile.set(true);
