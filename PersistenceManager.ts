@@ -14,6 +14,16 @@ import { Events } from 'Events';
  * - Race conditions
  */
 export class PersistenceManager {
+  /** After an admin wipe, do not write the wave they were already on back over the 0. */
+  private static waveSaveBlocked = new Set<number>();
+
+  static blockWaveSave(playerId: number): void {
+    this.waveSaveBlocked.add(playerId);
+  }
+
+  static allowWaveSave(playerId: number): void {
+    this.waveSaveBlocked.delete(playerId);
+  }
 
   // ===========================================================================
   // SAVE OPERATIONS
@@ -26,6 +36,10 @@ export class PersistenceManager {
    */
   static saveWave(world: hz.World, player: hz.Player, wave: number) {
     if (!player || !player.isValidReference.get()) return;
+    if (this.waveSaveBlocked.has(player.id)) {
+      console.log(`[Persistence] Kept wiped wave for ${player.name.get()}. Refused to save ${wave}`);
+      return;
+    }
 
     try {
       // 1. Leaderboard (Auto-Max check)

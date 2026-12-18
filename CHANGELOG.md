@@ -1,12 +1,22 @@
 # Redline: Zombie Assault — Changelog
 
-**Current world version:** v26.1.43 (December 17, 2026)
+**Current world version:** v26.1.44 (December 17, 2026)
 
 **TypeScript:** 4.7.4. That is the compiler shipped with the Horizon desktop editor, and it is the compiler the test build uses. A newer TypeScript on npm would not change this world. `package.json` and `editor_scripts` both stay on 4.7.4.
 
 This December update is what players see on the in-world changelog sign and the notes sign.
 
-**On the in-world sign (v26.1.43, December 17, 2026):** clearing a wave gives a bit more health back. The fight stays the same speed. Zombies that are far away do less work.
+**On the in-world sign (v26.1.44, December 17, 2026):** the admin saved-wave reset stays at 0. Leaving the world no longer writes the old wave back.
+
+---
+
+## [26.1.44] — 2026-12-17
+
+### Admin
+
+- **GameAdmin.ts** — Reset Saved Wave asks the server to wipe every player who is online.
+- **PlayerManager.ts** — The stored best wave and the Highest Wave board go to 0, and the on-screen stat follows.
+- **PersistenceManager.ts** — After that wipe, ending the match or leaving cannot save the wave they were already on. A new match is allowed to save again.
 
 ---
 

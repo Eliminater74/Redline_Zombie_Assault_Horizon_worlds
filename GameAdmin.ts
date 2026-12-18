@@ -195,19 +195,9 @@ class GameAdmin extends hz.Component<typeof GameAdmin> {
   }
 
   private resetSavedWave(player: hz.Player) {
-    try {
-      const serverId = this.world.getServerPlayer().id;
-      let count = 0;
-      this.world.getPlayers().forEach(p => {
-        if (p.id === serverId) return;
-        PersistenceManager.resetWaveOnly(this.world, p);
-        count++;
-      });
-      this.showStatus(`Saved wave wiped for ${count}`);
-      console.log(`[GameAdmin] Saved wave wiped for ${count} by ${player.name.get()}`);
-    } catch (e) {
-      this.showStatus("Error wiping saved wave");
-    }
+    this.sendNetworkBroadcastEvent(Events.clearSavedWaves, {});
+    this.showStatus("SAVED WAVE WIPED");
+    console.log(`[GameAdmin] Saved wave wipe requested by ${player.name.get()}`);
   }
 
   private resetKills(player: hz.Player) {

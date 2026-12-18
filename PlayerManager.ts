@@ -224,6 +224,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     this.connectLocalBroadcastEvent(Events.attackSFX, this.attackSFX.bind(this));
     this.connectLocalBroadcastEvent(Events.newWave, this.newWave.bind(this));
     this.connectNetworkBroadcastEvent(Events.waveComplete, this.onWaveCleared.bind(this));
+    this.connectNetworkBroadcastEvent(Events.clearSavedWaves, this.onClearSavedWaves.bind(this));
     this.connectLocalBroadcastEvent(Events.healPlayer, this.healPlayer.bind(this));
     this.connectNetworkBroadcastEvent(Events.adminHeal, this.onAdminHeal.bind(this));
     
@@ -552,6 +553,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
         this.initialPlayers = alivePlayers.slice(); // Copy the filtered array
 
         alivePlayers.forEach(player => {
+            PersistenceManager.allowWaveSave(player.id);
             this.spawnPlayerAlive(player);
             // Do NOT reset HUD kills to 0, keep them as is (or refresh from map)
             const k = this.playerKills.get(player.id) ?? 0;
@@ -786,6 +788,24 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
         this.popupAlive("BOSS  " + name, 3, 'boss');
       }, 2200));
     }
+  }
+
+  /** Wipes the stored best wave and keeps this session from writing that number back. */
+  private onClearSavedWaves(): void {
+    if (!this.isServer()) return;
+    const serverId = this.world.getServerPlayer().id;
+    let count = 0;
+    const players = this.world.getPlayers();
+    for (let i = 0; i < players.length; i++) {
+      const player = players[i];
+      if (player.id === serverId) continue;
+      PersistenceManager.resetWaveOnly(this.world, player);
+      PersistenceManager.blockWaveSave(player.id);
+      this.playerHighestWave.set(player.id, 0);
+      this.sendPlayerStats(player);
+      count++;
+    }
+    console.log(`[PlayerManager] Saved wave wiped for ${count}`);
   }
 
   /** A cleared wave gives living players a small heal. Full health stays full. */
