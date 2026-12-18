@@ -35,6 +35,7 @@ class GameAdmin extends hz.Component<typeof GameAdmin> {
     boostHeadshotsTrigger: { type: hz.PropTypes.Entity },
     boostAmmoTrigger: { type: hz.PropTypes.Entity },
     boostHealthTrigger: { type: hz.PropTypes.Entity },
+    boostSpeedTrigger: { type: hz.PropTypes.Entity },
 
     // Door into the admin room, and the ways back out.
     entryTrigger: { type: hz.PropTypes.Entity },

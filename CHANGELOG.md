@@ -1,12 +1,20 @@
 # Redline: Zombie Assault — Changelog
 
-**Current world version:** v26.1.45 (December 17, 2026)
+**Current world version:** v26.1.46 (December 17, 2026)
 
 **TypeScript:** 4.7.4. That is the compiler shipped with the Horizon desktop editor, and it is the compiler the test build uses. A newer TypeScript on npm would not change this world. `package.json` and `editor_scripts` both stay on 4.7.4.
 
 This December update is what players see on the in-world changelog sign and the notes sign.
 
-**On the in-world sign (v26.1.45, December 17, 2026):** Reset Saved Wave clears only the person who walks into the button, including their Highest Wave score.
+**On the in-world sign (v26.1.46, December 17, 2026):** an admin speed button gives the person who walks into it the same 2-minute speed boost as a speed ball.
+
+---
+
+## [26.1.46] — 2026-12-17
+
+### Admin
+
+- **GameAdmin.ts** — New `boostSpeedTrigger` slot. The person who walks into it gets the 2-minute speed boost (walk 8, sprint 1.8). Walking in again refreshes the 2 minutes. Other players are not boosted.
 
 ---
 
