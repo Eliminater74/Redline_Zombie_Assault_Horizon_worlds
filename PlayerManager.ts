@@ -790,22 +790,17 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     }
   }
 
-  /** Wipes the stored best wave and keeps this session from writing that number back. */
-  private onClearSavedWaves(): void {
+  /** Wipes one player's stored best wave and keeps this session from writing that number back. */
+  private onClearSavedWaves(data: { player: hz.Player }): void {
     if (!this.isServer()) return;
-    const serverId = this.world.getServerPlayer().id;
-    let count = 0;
-    const players = this.world.getPlayers();
-    for (let i = 0; i < players.length; i++) {
-      const player = players[i];
-      if (player.id === serverId) continue;
-      PersistenceManager.resetWaveOnly(this.world, player);
-      PersistenceManager.blockWaveSave(player.id);
-      this.playerHighestWave.set(player.id, 0);
-      this.sendPlayerStats(player);
-      count++;
-    }
-    console.log(`[PlayerManager] Saved wave wiped for ${count}`);
+    const player = data.player;
+    if (!player || !player.isValidReference.get()) return;
+    if (player.id === this.world.getServerPlayer().id) return;
+    PersistenceManager.resetWaveOnly(this.world, player);
+    PersistenceManager.blockWaveSave(player.id);
+    this.playerHighestWave.set(player.id, 0);
+    this.sendPlayerStats(player);
+    console.log(`[PlayerManager] Saved wave wiped for ${player.name.get()}`);
   }
 
   /** A cleared wave gives living players a small heal. Full health stays full. */

@@ -195,9 +195,9 @@ class GameAdmin extends hz.Component<typeof GameAdmin> {
   }
 
   private resetSavedWave(player: hz.Player) {
-    this.sendNetworkBroadcastEvent(Events.clearSavedWaves, {});
-    this.showStatus("SAVED WAVE WIPED");
-    console.log(`[GameAdmin] Saved wave wipe requested by ${player.name.get()}`);
+    this.sendNetworkBroadcastEvent(Events.clearSavedWaves, { player });
+    this.showStatus(`Saved wave wiped for ${player.name.get()}`);
+    console.log(`[GameAdmin] Saved wave wipe requested for ${player.name.get()}`);
   }
 
   private resetKills(player: hz.Player) {

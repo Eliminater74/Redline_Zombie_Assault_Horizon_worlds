@@ -1,12 +1,20 @@
 # Redline: Zombie Assault — Changelog
 
-**Current world version:** v26.1.44 (December 17, 2026)
+**Current world version:** v26.1.45 (December 17, 2026)
 
 **TypeScript:** 4.7.4. That is the compiler shipped with the Horizon desktop editor, and it is the compiler the test build uses. A newer TypeScript on npm would not change this world. `package.json` and `editor_scripts` both stay on 4.7.4.
 
 This December update is what players see on the in-world changelog sign and the notes sign.
 
-**On the in-world sign (v26.1.44, December 17, 2026):** the admin saved-wave reset stays at 0. Leaving the world no longer writes the old wave back.
+**On the in-world sign (v26.1.45, December 17, 2026):** Reset Saved Wave clears only the person who walks into the button, including their Highest Wave score.
+
+---
+
+## [26.1.45] — 2026-12-17
+
+### Admin
+
+- **GameAdmin.ts / PlayerManager.ts** — Reset Saved Wave wipes only the player who pushes the button. Their stored best wave and their Highest Wave score go to 0. Everyone else in the world is left alone.
 
 ---
 

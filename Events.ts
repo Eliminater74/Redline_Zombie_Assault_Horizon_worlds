@@ -31,7 +31,7 @@ export const Events = {
   startGame: new hz.NetworkEvent<{}>('startGame'),
 
   endGame: new hz.NetworkEvent<{}>('endGame'),
-  clearSavedWaves: new hz.NetworkEvent<{}>('clearSavedWaves'),
+  clearSavedWaves: new hz.NetworkEvent<{ player: hz.Player }>('clearSavedWaves'),
   newWave: new hz.LocalEvent<{ wave: number, bossName: string }>('newWave'),
   waveComplete: new hz.NetworkEvent<{ wave: number, duration: number }>('waveComplete'),
 
