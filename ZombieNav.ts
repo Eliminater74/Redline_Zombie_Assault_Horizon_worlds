@@ -370,22 +370,13 @@ export class ZombieNavigator {
       return chosen;
   }
 
-  private teleportToNearestNavPoint(now: number, target: hz.Player | null): boolean {
+  private teleportToNearestNavPoint(now: number, _target: hz.Player | null): boolean {
       if (!this.navMesh) return false;
 
       const myPos = this.entity.position.get();
-      let anchorPos = myPos;
-
-      if (target) {
-          try {
-              anchorPos = target.position.get();
-          } catch (e) {
-              anchorPos = myPos;
-          }
-      }
-
-      const sampled = this.navMesh.getNearestPoint(anchorPos, this.teleportRecoveryRadius)
-        ?? this.navMesh.getNearestPoint(myPos, this.teleportRecoveryRadius)
+      // Stuck in a door: step onto the nav floor beside that door.
+      // Searching around the player dumps the whole wave at their feet.
+      const sampled = this.navMesh.getNearestPoint(myPos, this.teleportRecoveryRadius)
         ?? this.navMesh.getNearestPoint(myPos, this.teleportRecoveryRadius + 2.5);
 
       if (!sampled) return false;

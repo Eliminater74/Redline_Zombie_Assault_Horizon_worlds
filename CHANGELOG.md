@@ -1,12 +1,21 @@
 # Redline: Zombie Assault — Changelog
 
-**Current world version:** v26.1.49 (December 18, 2026)
+**Current world version:** v26.1.50 (December 18, 2026)
 
 **TypeScript:** 4.7.4. That is the compiler shipped with the Horizon desktop editor, and it is the compiler the test build uses. A newer TypeScript on npm would not change this world. `package.json` and `editor_scripts` both stay on 4.7.4.
 
 This December update is what players see on the in-world changelog sign and the notes sign.
 
-**On the in-world sign (v26.1.49, December 18, 2026):** a boss health bar sits under the wave sign on every headset. It disappears when the boss dies.
+**On the in-world sign (v26.1.50, December 18, 2026):** zombies come out of the doors. One that is stuck in a door still steps onto the floor beside that door, instead of the whole wave appearing at your feet.
+
+---
+
+## [26.1.50] — 2026-12-18
+
+### Spawns
+
+- **Zombie.ts** — A new zombie stays at its door. It is no longer pulled up to 8 meters onto the nav floor, and it is no longer stepped toward the nearest player.
+- **ZombieNav.ts** — A zombie that is actually stuck in a door still moves onto the nav floor, beside that door. The rescue no longer searches around the player, which was dropping a whole wave in the safe zone.
 
 ---
 

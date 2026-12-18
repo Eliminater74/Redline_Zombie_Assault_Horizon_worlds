@@ -754,10 +754,15 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
   finishReviveServer(): void {
     if (!this.navMesh) return;
 
-    // Snap to NavMesh, then step toward the nearest player so a doorway
-    // spawn point does not leave the body inside the frame.
+    // Stay in the doorway. Snapping up to 8m, or stepping toward the
+    // player, drops the whole wave on the floor in front of them.
+    // A body that is actually stuck in the frame is moved later, onto
+    // the nav floor beside that same door.
     const pos = this.entity.position.get();
-    let place = this.navMesh.getNearestPoint(pos, 8.0) ?? pos;
+    let place = pos;
+    const nearDoor = this.navMesh.getNearestPoint(pos, 1.5);
+    if (nearDoor) place = nearDoor;
+    this.entity.position.set(place);
 
     const players = Array.from(playerLookupMap.values());
     const sourcePlayers = players.length > 0 ? players : this.world.getPlayers();
@@ -772,22 +777,6 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
             nearestPlayer = p;
         }
     });
-
-    if (nearestPlayer && Date.now() >= this.attackReadyAt) {
-        const pPos = playerPositionCache.get(nearestPlayer.id) ?? nearestPlayer.position.get();
-        const dx = pPos.x - place.x;
-        const dz = pPos.z - place.z;
-        const mag = Math.sqrt(dx * dx + dz * dz);
-        if (mag > 1) {
-            const step = Math.min(2.5, mag * 0.4);
-            const ahead = this.navMesh.getNearestPoint(
-                new hz.Vec3(place.x + (dx / mag) * step, place.y, place.z + (dz / mag) * step),
-                3.0,
-            );
-            if (ahead) place = ahead;
-        }
-    }
-    this.entity.position.set(place);
 
     // Face the nearest player so the first step is through the door, not into the wall.
     if (nearestPlayer) {
