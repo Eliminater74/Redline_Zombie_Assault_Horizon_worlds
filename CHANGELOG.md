@@ -1,12 +1,20 @@
 # Redline: Zombie Assault — Changelog
 
-**Current world version:** v26.1.50 (December 18, 2026)
+**Current world version:** v26.1.51 (December 18, 2026)
 
 **TypeScript:** 4.7.4. That is the compiler shipped with the Horizon desktop editor, and it is the compiler the test build uses. A newer TypeScript on npm would not change this world. `package.json` and `editor_scripts` both stay on 4.7.4.
 
 This December update is what players see on the in-world changelog sign and the notes sign.
 
-**On the in-world sign (v26.1.50, December 18, 2026):** zombies come out of the doors. One that is stuck in a door still steps onto the floor beside that door, instead of the whole wave appearing at your feet.
+**On the in-world sign (v26.1.51, December 18, 2026):** speed balls show up on wave 1, land farther apart, and a zombie kill has a 20% chance to drop another.
+
+---
+
+## [26.1.51] — 2026-12-18
+
+### Speed balls
+
+- **WaveManager.ts** — Kill drops are 20%. Balls are placed from the door points on the arena, at least 8 meters apart, so wave 1 is not empty and a pair does not land at the player's feet.
 
 ---
 

@@ -85,8 +85,8 @@ export let speed = initSpeed;
 /** Probability (0-1) of spawning ammo on zombie death */
 const ammoChance = 0.416;
 
-/** Probability (0-1) of spawning a speed pickup on zombie death. Rarer than ammo. */
-const speedDropChance = 0.18;
+/** Probability (0-1) of spawning a speed pickup on zombie death. */
+const speedDropChance = 0.20;
 
 /** Speed pickups left on the ground between waves. */
 const SPEED_WAVE_CARRYOVER = 2;
@@ -687,78 +687,63 @@ class WaveManager extends hz.Component<typeof WaveManager> {
 
   private async randomNavPoints(count: number): Promise<hz.Vec3[]> {
     const mesh = await this.zombieNavMesh();
-    const serverId = this.world.getServerPlayer().id;
-    const players = this.world.getPlayers().filter(p => {
-      try { return p.id !== serverId; } catch { return false; }
-    });
     const anchors = spawnLocations.filter(e => {
       try { return e.isValidReference.get(); } catch { return false; }
     });
     const points: hz.Vec3[] = [];
-    if (players.length === 0 && anchors.length === 0) return points;
+    // Doors are on the arena. Sampling around the player put both balls at
+    // their feet, and wave 1 had nobody on that floor yet.
+    if (anchors.length === 0) return points;
 
     let tries = 0;
-    while (points.length < count && tries < count * 10) {
+    while (points.length < count && tries < count * 24) {
       tries++;
+      const anchor = anchors[Math.floor(Math.random() * anchors.length)];
       let origin: hz.Vec3 | null = null;
-      if (players.length > 0) {
-        const player = players[Math.floor(Math.random() * players.length)];
-        try {
-          const feet = player.position.get();
-          origin = mesh ? mesh.getNearestPoint(feet, 6) : feet;
-          if (!origin) origin = feet;
-        } catch { origin = null; }
-      }
-      if (!origin && anchors.length > 0) {
-        const anchor = anchors[Math.floor(Math.random() * anchors.length)];
-        try {
-          const ap = anchor.position.get();
-          origin = mesh ? (mesh.getNearestPoint(ap, 4) ?? ap) : ap;
-        } catch { origin = null; }
-      }
+      try {
+        const ap = anchor.position.get();
+        origin = mesh ? (mesh.getNearestPoint(ap, 6) ?? ap) : ap;
+      } catch { origin = null; }
       if (!origin) continue;
 
       let spot = new hz.Vec3(origin.x, origin.y + 0.75, origin.z);
       if (mesh) {
         const ang = Math.random() * Math.PI * 2;
         const dir = new hz.Vec3(Math.cos(ang), 0, Math.sin(ang));
-        const range = 2.5 + Math.random() * 3;
+        const range = 6 + Math.random() * 10;
         let travel = 0;
         try {
           const hit = mesh.raycast(origin, dir, range);
-          if (hit.hit && hit.distance < 1.5) continue;
-          travel = hit.hit ? hit.distance * 0.55 : range;
+          if (hit.hit && hit.distance < 2) continue;
+          travel = hit.hit ? Math.max(4, hit.distance * 0.7) : range;
         } catch { continue; }
         const raw = new hz.Vec3(origin.x + dir.x * travel, origin.y, origin.z + dir.z * travel);
-        const snapped = mesh.getNearestPoint(raw, 1.5);
+        const snapped = mesh.getNearestPoint(raw, 2);
         if (!snapped) continue;
         spot = new hz.Vec3(snapped.x, snapped.y + 0.75, snapped.z);
       }
       if (this.tooCloseToSpeedDrop(spot, points)) continue;
       points.push(spot);
     }
-    if (points.length < count && players.length > 0) {
-      try {
-        const feet = players[0].position.get();
-        points.push(new hz.Vec3(feet.x + 2.5, feet.y + 0.75, feet.z));
-      } catch {}
-    }
     return points;
   }
 
   private tooCloseToSpeedDrop(spot: hz.Vec3, pending: hz.Vec3[]): boolean {
+    const minSq = 8 * 8;
     const near = (other: hz.Vec3) => {
       const dx = other.x - spot.x;
       const dz = other.z - spot.z;
-      return (dx * dx + dz * dz) < 16;
+      return (dx * dx + dz * dz) < minSq;
     };
     if (pending.some(near)) return true;
     for (let i = 0; i < this.speedDrops.length; i++) {
-      const drop = this.speedDrops[i].root;
-      if (!drop) continue;
+      const drop = this.speedDrops[i];
+      let other: hz.Vec3 | null = null;
       try {
-        if (drop.isValidReference.get() && near(drop.position.get())) return true;
+        if (drop.root && drop.root.isValidReference.get()) other = drop.root.position.get();
       } catch {}
+      if (!other) other = new hz.Vec3(drop.x, drop.y, drop.z);
+      if (near(other)) return true;
     }
     return false;
   }
