@@ -91,6 +91,12 @@ const speedDropChance = 0.20;
 /** Speed pickups left on the ground between waves. */
 const SPEED_WAVE_CARRYOVER = 2;
 
+/** How far above the nav floor a speed ball is spawned. */
+const SPEED_DROP_LIFT = 0.2;
+
+/** Where the visible ball should sit above the nav floor after spawn. */
+const SPEED_DROP_SIT = 0.25;
+
 /** Seconds to wait before unloading dead zombie (for death animation) */
 const zombieRemovalDelay = 2.5;
 
@@ -706,7 +712,7 @@ class WaveManager extends hz.Component<typeof WaveManager> {
       } catch { origin = null; }
       if (!origin) continue;
 
-      let spot = new hz.Vec3(origin.x, origin.y + 0.75, origin.z);
+      let spot = new hz.Vec3(origin.x, origin.y + SPEED_DROP_LIFT, origin.z);
       if (mesh) {
         const ang = Math.random() * Math.PI * 2;
         const dir = new hz.Vec3(Math.cos(ang), 0, Math.sin(ang));
@@ -720,7 +726,7 @@ class WaveManager extends hz.Component<typeof WaveManager> {
         const raw = new hz.Vec3(origin.x + dir.x * travel, origin.y, origin.z + dir.z * travel);
         const snapped = mesh.getNearestPoint(raw, 2);
         if (!snapped) continue;
-        spot = new hz.Vec3(snapped.x, snapped.y + 0.75, snapped.z);
+        spot = new hz.Vec3(snapped.x, snapped.y + SPEED_DROP_LIFT, snapped.z);
       }
       if (this.tooCloseToSpeedDrop(spot, points)) continue;
       points.push(spot);
@@ -855,6 +861,40 @@ class WaveManager extends hz.Component<typeof WaveManager> {
     try { return entity.name.get().indexOf("UCX") === 0; } catch { return false; }
   }
 
+  /**
+   * The spawn lift and the ball mesh are not always the same height.
+   * Pull the root down so the visible ball sits just above the floor.
+   */
+  private seatSpeedDrop(root: hz.Entity | null, floorY: number): void {
+    if (!root) return;
+    let visualY = floorY;
+    let rootPos: hz.Vec3;
+    try {
+      rootPos = root.position.get();
+      visualY = rootPos.y;
+    } catch { return; }
+    try {
+      const kids = root.children.get();
+      for (let i = 0; i < kids.length; i++) {
+        const kid = kids[i];
+        if (this.isSpeedCollider(kid)) continue;
+        let kp: hz.Vec3;
+        try { kp = kid.position.get(); } catch { continue; }
+        const dx = kp.x - rootPos.x;
+        const dz = kp.z - rootPos.z;
+        if ((dx * dx + dz * dz) > 4) continue;
+        if (kp.y > visualY) visualY = kp.y;
+      }
+    } catch {}
+    const dropBy = visualY - (floorY + SPEED_DROP_SIT);
+    if (dropBy < 0.08) return;
+    try {
+      root.position.set(new hz.Vec3(rootPos.x, rootPos.y - dropBy, rootPos.z));
+    } catch (e) {
+      console.warn("[WaveManager] Could not lower a speed ball", e);
+    }
+  }
+
   /** Spawns the ball the same way a zombie is spawned, so unload can take the collider with it. */
   private spawnSpeedDrop(pos: hz.Vec3): void {
     const rot = hz.Quaternion.fromEuler(new hz.Vec3(0, Math.random() * 360, 0));
@@ -892,8 +932,16 @@ class WaveManager extends hz.Component<typeof WaveManager> {
 
   private finishSpeedSpawn(root: hz.Entity | null, pos: hz.Vec3): void {
     this.trimSpeedDrops(8);
+    this.seatSpeedDrop(root, pos.y - SPEED_DROP_LIFT);
     let landed = pos;
     try { if (root) landed = root.position.get(); } catch {}
+    for (let i = 0; i < this.speedDrops.length; i++) {
+      const drop = this.speedDrops[i];
+      if (drop.root === root || (drop.x === pos.x && drop.z === pos.z && drop.y === pos.y)) {
+        drop.y = landed.y;
+        break;
+      }
+    }
     const dx = landed.x - pos.x;
     const dy = landed.y - pos.y;
     const dz = landed.z - pos.z;
