@@ -266,8 +266,8 @@ class GameAdmin extends hz.Component<typeof GameAdmin> {
 
   private boostSpeed(player: hz.Player) {
     try {
-      this.sendNetworkBroadcastEvent(Events.requestSpeedBoost, { player });
-      this.showStatus(`Speed 2:00 for ${player.name.get()}`);
+      this.sendNetworkBroadcastEvent(Events.adminSpeedArm, { player });
+      this.showStatus(`Speed in 10s for ${player.name.get()}`);
     } catch (e) {
       this.showStatus("Error boosting speed");
     }

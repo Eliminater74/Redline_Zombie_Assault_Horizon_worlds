@@ -85,6 +85,8 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
   private pendingTimers: number[] = [];
   /** Active 2-minute speed boost timers, keyed by player id. */
   private speedTimers = new Map<number, number>();
+  /** Countdown before an admin speed boost, so the teleport back into the game does not wipe it. */
+  private speedArmTimers = new Map<number, number>();
   private readonly normalMoveSpeed = 4.5;
   private readonly boostedMoveSpeed = 8;
 
@@ -126,6 +128,8 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     }
     this.pendingTimers.forEach(t => this.async.clearTimeout(t));
     this.pendingTimers = [];
+    this.speedArmTimers.forEach(timer => this.async.clearInterval(timer));
+    this.speedArmTimers.clear();
     clearPlayerSnapshots();
   }
 
@@ -254,6 +258,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     this.connectLocalBroadcastEvent(Events.ammoPickedUp, this.onAmmoPickedUp.bind(this));
     this.connectLocalBroadcastEvent(Events.speedPickedUp, this.onSpeedPickedUp.bind(this));
     this.connectNetworkBroadcastEvent(Events.requestSpeedBoost, this.onSpeedPickedUp.bind(this));
+    this.connectNetworkBroadcastEvent(Events.adminSpeedArm, this.onAdminSpeedArm.bind(this));
     
     // NEW: Listen for zombie moans (ambient sounds)
     this.connectLocalBroadcastEvent(Events.zombieMoan, this.onZombieMoan.bind(this));
@@ -444,6 +449,48 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
   onSpeedPickedUp(data: { player: hz.Player }): void {
       if (!this.isServer()) return;
       this.startSpeedBoost(data.player, "SPEED  2:00");
+  }
+
+  /**
+   * Admin speed button. Counts down on that player's headset only, then applies
+   * the boost. The spawn back into the game clears a boost that was already on,
+   * so the boost starts after they have had time to leave the admin room.
+   */
+  private onAdminSpeedArm(data: { player: hz.Player }): void {
+      if (!this.isServer()) return;
+      const player = data.player;
+      try { if (!player.isValidReference.get()) return; } catch { return; }
+      this.clearSpeedArm(player.id);
+      let left = 10;
+      showCallout(this.world, player, "SPEED IN 10", 1, 'info');
+      const timer = this.async.setInterval(() => {
+          try {
+              if (!player.isValidReference.get()) {
+                  this.clearSpeedArm(player.id);
+                  return;
+              }
+          } catch {
+              this.clearSpeedArm(player.id);
+              return;
+          }
+          left--;
+          if (left > 0) {
+              showCallout(this.world, player, "SPEED IN " + left, 1, 'info');
+              return;
+          }
+          this.clearSpeedArm(player.id);
+          this.startSpeedBoost(player, "SPEED  2:00");
+          this.pendingTimers.push(this.async.setTimeout(() => this.applyMoveSpeed(player, true), 2000));
+          this.pendingTimers.push(this.async.setTimeout(() => this.applyMoveSpeed(player, true), 4000));
+      }, 1000);
+      this.speedArmTimers.set(player.id, timer);
+  }
+
+  private clearSpeedArm(playerId: number): void {
+      const timer = this.speedArmTimers.get(playerId);
+      if (timer === undefined) return;
+      this.async.clearInterval(timer);
+      this.speedArmTimers.delete(playerId);
   }
 
   private startSpeedBoost(player: hz.Player, popup: string): void {
@@ -943,6 +990,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
   playerExit(player: hz.Player) {
     if (!this.isServer()) return;
     removePlayerSnapshot(player.id);
+    this.clearSpeedArm(player.id);
 
     // SAVE PROGRESS: Wave Leaderboard & Persistence
     try {

@@ -1,12 +1,20 @@
 # Redline: Zombie Assault — Changelog
 
-**Current world version:** v26.1.47 (December 18, 2026)
+**Current world version:** v26.1.48 (December 18, 2026)
 
 **TypeScript:** 4.7.4. That is the compiler shipped with the Horizon desktop editor, and it is the compiler the test build uses. A newer TypeScript on npm would not change this world. `package.json` and `editor_scripts` both stay on 4.7.4.
 
 This December update is what players see on the in-world changelog sign and the notes sign.
 
-**On the in-world sign (v26.1.47, December 18, 2026):** joining the world puts you on the moving lobby. The floor stays still longer so you are not dropped on the roof.
+**On the in-world sign (v26.1.48, December 18, 2026):** the admin speed button counts down from 10 in that person's headset, then starts the boost so it is still on after they spawn back into the game.
+
+---
+
+## [26.1.48] — 2026-12-18
+
+### Admin
+
+- **GameAdmin.ts / PlayerManager.ts** — Speed Boost no longer turns on inside the admin room. That person sees `SPEED IN 10` down to `SPEED IN 1` in their headset only. At the end they get the 2-minute boost. It is applied again a few seconds later so the spawn back into the game does not clear it.
 
 ---
 

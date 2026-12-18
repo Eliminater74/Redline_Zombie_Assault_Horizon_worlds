@@ -63,6 +63,8 @@ export const Events = {
   speedPickedUp: new hz.LocalEvent<{ player: hz.Player }>('speedPickedUp'),
   // Client or server. The server starts the 2 minute timer.
   requestSpeedBoost: new hz.NetworkEvent<{ player: hz.Player }>('requestSpeedBoost'),
+  // Admin button. The server counts down on that player's headset, then starts the boost.
+  adminSpeedArm: new hz.NetworkEvent<{ player: hz.Player }>('adminSpeedArm'),
   // Sent to the player who picked it up. Their client applies the move speed.
   applySpeedBoost: new hz.NetworkEvent<{ boosted: boolean }>('applySpeedBoost'),
   
