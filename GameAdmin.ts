@@ -106,6 +106,7 @@ class GameAdmin extends hz.Component<typeof GameAdmin> {
     this.setupProtectedTrigger(this.props.boostHeadshotsTrigger, "ADD 1000 HEADSHOTS", (p) => this.boostHeadshots(p));
     this.setupProtectedTrigger(this.props.boostAmmoTrigger, "ADD 1000 AMMO", (p) => this.boostAmmo(p));
     this.setupProtectedTrigger(this.props.boostHealthTrigger, "FULL HEALTH", (p) => this.boostHealth(p));
+    this.setupProtectedTrigger(this.props.boostSpeedTrigger, "SPEED 2:00", (p) => this.boostSpeed(p));
 
     if (this.props.entryTrigger) {
       this.connectCodeBlockEvent(
@@ -260,6 +261,15 @@ class GameAdmin extends hz.Component<typeof GameAdmin> {
       this.showStatus(`Full health for ${player.name.get()}`);
     } catch (e) {
       this.showStatus("Error filling health");
+    }
+  }
+
+  private boostSpeed(player: hz.Player) {
+    try {
+      this.sendNetworkBroadcastEvent(Events.requestSpeedBoost, { player });
+      this.showStatus(`Speed 2:00 for ${player.name.get()}`);
+    } catch (e) {
+      this.showStatus("Error boosting speed");
     }
   }
 
