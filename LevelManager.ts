@@ -230,8 +230,9 @@ class LevelManager extends hz.Component<typeof LevelManager> {
     const survivalXP = LevelManager.XP_PER_SURVIVAL_BASE * data.wave * double;
 
     for (const player of allPlayers) {
-      // Only award if player was in the game
-      if (this.playersInGame.has(player.id)) {
+      // Only award if player was in the game. alivePlayerIds also covers a late
+      // joiner who is alive in the match but was not in the first wave.
+      if (this.playersInGame.has(player.id) || alivePlayerIds.has(player.id)) {
         // Wave completion bonus (everyone who was in the match gets this)
         this.awardXP(player, waveXP, `Wave ${data.wave}`);
 

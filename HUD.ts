@@ -121,6 +121,18 @@ export class HUD extends ui.UIComponent<typeof HUD> {
   private currentWave = 1;
   // HORIZON BUG WORKAROUND: Timer/Interval race conditions after destroy — store handle to cancel in dispose().
   private gameEndInterval: number | null = null;
+  // Short HUD timers (damage flash, combo, headshot, join, wave pop). Cleared in dispose().
+  private shortTimers: number[] = [];
+
+  /** Tracked short timeout. Cancelled if the HUD is disposed before it fires. */
+  private runLater(ms: number, fn: () => void): void {
+    const t = this.async.setTimeout(() => {
+      const idx = this.shortTimers.indexOf(t);
+      if (idx > -1) this.shortTimers.splice(idx, 1);
+      fn();
+    }, ms);
+    this.shortTimers.push(t);
+  }
 
   // ---------------------------------------------------------
   // PRESTART
@@ -230,6 +242,11 @@ export class HUD extends ui.UIComponent<typeof HUD> {
       this.async.clearInterval(this.gameEndInterval);
       this.gameEndInterval = null;
     }
+    // Cancel short HUD timers so a disposed HUD cannot write to dead bindings.
+    for (let i = 0; i < this.shortTimers.length; i++) {
+      this.async.clearTimeout(this.shortTimers[i]);
+    }
+    this.shortTimers = [];
 
     // Clean up sub-components
     this.proximitySensor?.dispose();
@@ -426,12 +443,12 @@ export class HUD extends ui.UIComponent<typeof HUD> {
     if (!player.isValidReference.get()) return;
 
     this.damageAlpha.set(0.6, [player]);
-    this.async.setTimeout(() => {
+    this.runLater(150, () => {
       // Re-validate inside timeout
       if (player && player.isValidReference.get()) {
         this.damageAlpha.set(0.0, [player]);
       }
-    }, 150);
+    });
   }
 
   // ---------------------------------------------------------
@@ -471,9 +488,9 @@ export class HUD extends ui.UIComponent<typeof HUD> {
     this.waveBorder.set(boss ? '#ff4444' : '#00e5ff');
     if (!boss) this.bossBarVisible.set(false);
     this.waveScale.set(1.5);
-    this.async.setTimeout(() => {
+    this.runLater(300, () => {
       this.waveScale.set(1.0);
-    }, 300);
+    });
   }
   
   viewBossHealth(data: { percent: number, visible: boolean }) {
@@ -501,17 +518,17 @@ export class HUD extends ui.UIComponent<typeof HUD> {
       this.comboVisible.set(true, [player]);
       this.comboScale.set(1.5, [player]);
       
-      this.async.setTimeout(() => {
+      this.runLater(150, () => {
           if (player.isValidReference.get()) {
               this.comboScale.set(1.0, [player]);
           }
-      }, 150);
+      });
       
-      this.async.setTimeout(() => {
+      this.runLater(2000, () => {
           if (player.isValidReference.get()) {
               this.comboVisible.set(false, [player]);
           }
-      }, 2000);
+      });
   }
 
   // ---------------------------------------------------------
@@ -595,9 +612,9 @@ export class HUD extends ui.UIComponent<typeof HUD> {
   onPlayerJoined(data: { name: string }) {
     this.joinMsg.set(`${data.name}\nJoined the Game!`);
     this.joinMsgVisible.set(true);
-    this.async.setTimeout(() => {
+    this.runLater(4000, () => {
       this.joinMsgVisible.set(false);
-    }, 4000);
+    });
   }
 
   // ---------------------------------------------------------
@@ -625,19 +642,19 @@ export class HUD extends ui.UIComponent<typeof HUD> {
     
     // Pop animation
     this.headshotScale.set(1.5, [player]);
-    this.async.setTimeout(() => {
+    this.runLater(100, () => {
       if (player.isValidReference.get()) {
         this.headshotScale.set(1.0, [player]);
       }
-    }, 100);
+    });
     
     // Hide after 1 second
-    this.async.setTimeout(() => {
+    this.runLater(1000, () => {
       if (player.isValidReference.get()) {
         this.headshotVisible.set(false, [player]);
         this.headshotOpacity.set(0, [player]); // Hide
       }
-    }, 1000);
+    });
   }
 
   // ---------------------------------------------------------
