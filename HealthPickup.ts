@@ -9,7 +9,8 @@ class HealthPickup extends hz.Component<typeof HealthPickup> {
   static propsDefinition = {
     trigger: { type: hz.PropTypes.Entity }, // Optional: Link specific trigger if needed
     pickupSFX: { type: hz.PropTypes.Entity }, 
-    healAmount: { type: hz.PropTypes.Number, default: 2 },
+    // BALANCE: was 2 (10% of 20 HP). 4 gives 20% health back.
+    healAmount: { type: hz.PropTypes.Number, default: 4 },
   };
 
   private isCollected = false;

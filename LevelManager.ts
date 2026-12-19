@@ -28,10 +28,13 @@ class LevelManager extends hz.Component<typeof LevelManager> {
   // XP Award Values
   private static readonly XP_PER_KILL = 10;
   private static readonly XP_PER_HEADSHOT_BONUS = 25;
+  // Phone players aim with the camera only. They get a bigger headshot bonus.
+  private static readonly XP_PER_HEADSHOT_BONUS_MOBILE = 40;
   private static readonly XP_PER_WAVE_BASE = 50;      // Multiplied by wave number
   private static readonly XP_PER_SURVIVAL_BASE = 5;   // Multiplied by wave number
   private static readonly XP_PER_VISIT = 100;         // Award for visiting (showWelcome)
-  private static readonly XP_PER_BOSS = 10000;
+  // BALANCE: was 10000. One boss kill used to skip many levels at once.
+  private static readonly XP_PER_BOSS = 1500;
 
   // Persistence Keys (from GameConfig)
   private get XP_KEY(): string { return GameConfig.XP_KEY; }
@@ -199,7 +202,13 @@ class LevelManager extends hz.Component<typeof LevelManager> {
 
   private onHeadshot(data: { player: hz.Player }) {
     if (!data.player) return;
-    this.awardXP(data.player, LevelManager.XP_PER_HEADSHOT_BONUS, "Headshot");
+    let bonus = LevelManager.XP_PER_HEADSHOT_BONUS;
+    try {
+      if (data.player.deviceType.get() === hz.PlayerDeviceType.Mobile) {
+        bonus = LevelManager.XP_PER_HEADSHOT_BONUS_MOBILE;
+      }
+    } catch (e) { /* keep the default bonus */ }
+    this.awardXP(data.player, bonus, "Headshot");
   }
 
   private onWaveComplete(data: { wave: number, duration: number }) {

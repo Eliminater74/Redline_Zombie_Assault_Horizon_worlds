@@ -47,6 +47,8 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
   // HORIZON BUG WORKAROUND: Player wrappers can differ across events/respawns.
   // Key health by player ID instead of hz.Player object identity so damage/heal never misses.
   private playerHealth = new Map<number, number>();
+  // LAST STAND: players who already used their one second wind this game.
+  private secondWindUsed = new Set<number>();
   private playerKills = new Map<number, number>(); // Track kills by ID
   private playerHeadshots = new Map<number, number>(); // Track headshots by ID
   private playerAmmo = new Map<number, number>(); // Track lifetime ammo pickups by ID
@@ -604,6 +606,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
         setAlivePlayers(this.world.getPlayers().filter(p => p.id !== serverPlayerId));
         alivePlayerIds.clear();
         playerHealthMap.clear();
+        this.secondWindUsed.clear();
         alivePlayers.forEach(p => {
             alivePlayerIds.add(p.id);
             this.setPlayerHealth(p, 20); // Full health at game start
@@ -710,8 +713,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     // Play hit sound at player position
     playZombieHit(data.player.position.get());
     if (newHP <= 0) {
-      showCallout(this.world, data.player, "DOWNED  WAVE " + this.currentWave + "  — back next wave", 3, 'warn');
-      this.killPlayer(data.player);
+      this.killPlayer(data.player, true);
       return;
     }
     if (hp > 6 && newHP <= 6) showCallout(this.world, data.player, "HEALTH LOW", 2, 'warn');
@@ -734,7 +736,23 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
       this.killPlayer(data.player);
   }
 
-  killPlayer(player: hz.Player) {
+  killPlayer(player: hz.Player, showDowned: boolean = false) {
+    // LAST STAND: when the last living player goes down, they get one second wind
+    // per game. This keeps a solo run going and adds tension in co-op.
+    const remaining = alivePlayers.filter(p => p.id !== player.id);
+    if (this.isServer() && this.playing && remaining.length === 0 && !this.secondWindUsed.has(player.id)) {
+      this.secondWindUsed.add(player.id);
+      this.setPlayerHealth(player, 10);
+      if (this.props.HUD) {
+        this.sendNetworkEvent(this.props.HUD, Events.viewHealth, { health: 10, player });
+      }
+      showCallout(this.world, player, "SECOND WIND", 2, 'back');
+      return;
+    }
+
+    if (showDowned) {
+      showCallout(this.world, player, "DOWNED  WAVE " + this.currentWave + "  — back next wave", 3, 'warn');
+    }
     this.props.deadSpawn?.as(hz.SpawnPointGizmo)?.teleportPlayer(player);
     
     // Notify everyone

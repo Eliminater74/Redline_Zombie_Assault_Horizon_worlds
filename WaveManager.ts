@@ -6,6 +6,7 @@ import { GameConfig } from 'GameConfig';
 import { SpawnManager } from 'SpawnManager';
 import { PersistenceManager } from 'PersistenceManager';
 import { spawnLocations } from 'ZombieSpawnPoint';
+import { alivePlayers } from 'GameState';
 
 // ============================================================================
 // WAVE MANAGER
@@ -82,8 +83,20 @@ export let speed = initSpeed;
 
 
 
-/** Probability (0-1) of spawning ammo on zombie death */
+/** Probability (0-1) of spawning ammo on zombie death. Wave 1 uses this value. */
 const ammoChance = 0.416;
+
+/** Extra ammo drop chance for each wave after wave 1. */
+const AMMO_DROP_WAVE_STEP = 0.015;
+
+/** Ammo drop chance never goes above this. */
+const AMMO_DROP_MAX_CHANCE = 0.65;
+
+/** Extra zombies per extra living player (co-op scaling). */
+const COOP_ZOMBIE_BONUS_PER_PLAYER = 0.25;
+
+/** Co-op zombie count never goes above this many times the solo count. */
+const COOP_ZOMBIE_MAX_MULTIPLIER = 2.5;
 
 /** Probability (0-1) of spawning a speed pickup on zombie death. */
 const speedDropChance = 0.20;
@@ -333,7 +346,11 @@ class WaveManager extends hz.Component<typeof WaveManager> {
     this.lastCountChangeTime = Date.now();
 
     // 1. START WAVE IN SPAWNER
-    const totalZombies = wave * spawnIncrease;
+    // CO-OP SCALING: each extra living player adds 25% more zombies (max 2.5x).
+    // A solo player gets the same count as before.
+    const coOpPlayers = Math.max(1, alivePlayers.length);
+    const coOpBonus = Math.min(COOP_ZOMBIE_MAX_MULTIPLIER, 1 + (coOpPlayers - 1) * COOP_ZOMBIE_BONUS_PER_PLAYER);
+    const totalZombies = Math.round(wave * spawnIncrease * coOpBonus);
     this.isSpawning = true;
     this.spawner.startWave(totalZombies, health, speed, wave, this.bossNameFor(wave));
   }
@@ -595,7 +612,9 @@ class WaveManager extends hz.Component<typeof WaveManager> {
 
     // Chance to spawn ammo pickup
     // FIX: Unlimited drops during wave (Cleanup only happens at end of wave)
-    if (Math.random() < ammoChance && this.props.ammo) {
+    // BALANCE: the drop chance grows with the wave (41.6% on wave 1, up to 65%).
+    const dropChance = Math.min(AMMO_DROP_MAX_CHANCE, ammoChance + Math.max(0, wave - 1) * AMMO_DROP_WAVE_STEP);
+    if (Math.random() < dropChance && this.props.ammo) {
       const pos = zombie.position.get().add(hz.Vec3.up);
       const rot = hz.Quaternion.fromEuler(new hz.Vec3(90, 0, 90));
       // Skip load() — spawn() handles loading internally and the preloader already warmed the
