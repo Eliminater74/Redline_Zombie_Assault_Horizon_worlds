@@ -200,6 +200,22 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
     return this.entity.id;
   }
 
+  /**
+   * Chest aim point for phone aim assist. Returns null when the zombie is dead or gone.
+   * Bosses are twice as tall, so the point sits higher.
+   */
+  public getAimPoint(): hz.Vec3 | null {
+    if (!this.alive || this.isDead) return null;
+    try {
+      if (!this.entity.isValidReference.get()) return null;
+      const p = this.entity.position.get();
+      const lift = this.isBossZombie ? 2.2 : 1.0;
+      return new hz.Vec3(p.x, p.y + lift, p.z);
+    } catch (e) {
+      return null;
+    }
+  }
+
   // ============================================================================
   // LIFECYCLE: PRE-START
   // ============================================================================

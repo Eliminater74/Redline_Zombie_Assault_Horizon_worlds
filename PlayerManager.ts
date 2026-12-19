@@ -230,6 +230,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     this.connectNetworkBroadcastEvent(Events.waveComplete, this.onWaveCleared.bind(this));
     this.connectNetworkBroadcastEvent(Events.clearSavedWaves, this.onClearSavedWaves.bind(this));
     this.connectLocalBroadcastEvent(Events.healPlayer, this.healPlayer.bind(this));
+    this.connectNetworkBroadcastEvent(Events.requestHeal, this.onRequestHeal.bind(this));
     this.connectNetworkBroadcastEvent(Events.adminHeal, this.onAdminHeal.bind(this));
     
     this.connectNetworkBroadcastEvent(Events.syncState, this.onSyncState.bind(this));
@@ -683,7 +684,14 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     showCallout(this.world, player, "HEALTH  100%", 2, 'heal');
   }
 
+  /** Server-side heal request from a health pickup on any client. */
+  onRequestHeal(data: { amount: number; player: hz.Player }) {
+    if (!this.isServer()) return;
+    this.healPlayer(data);
+  }
+
   healPlayer(data: { amount: number; player: hz.Player }) {
+    if (!this.isServer()) return;
     if (!this.playing) return;
     const hp = this.getPlayerHealth(data.player);
     if (hp === undefined || hp <= 0) return; 

@@ -76,6 +76,8 @@ export const Events = {
   despawnSpeed: new hz.NetworkEvent<{ id: string, x: number, y: number, z: number }>('despawnSpeed'),
   forceCleanupAmmo: new hz.NetworkEvent<{ keepCount: number }>('forceCleanupAmmo'), // FIX: Broadcast to purge invisible/collected ammo
   healPlayer: new hz.LocalEvent<{ amount: number, player: hz.Player }>('healPlayer'),
+  // Any client that owns a health pickup asks the server to heal the player. Health is server-side.
+  requestHeal: new hz.NetworkEvent<{ player: hz.Player, amount: number }>('requestHeal'),
   killPlayer: new hz.NetworkEvent<{ player: hz.Player, reason?: string }>('killPlayer'), // Command to kill a player
   playerDied: new hz.NetworkEvent<{ name: string }>('playerDied'),
   playerJoined: new hz.NetworkEvent<{ name: string }>('playerJoined'),

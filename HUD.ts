@@ -695,6 +695,7 @@ export class HUD extends ui.UIComponent<typeof HUD> {
         this.comboIndicatorView(),
         this.playerStats.createView(),
         this.clockView(phone),
+        ...(phone ? [this.crosshairView()] : []),
         this.gameEndingOverlay(),
       ],
       style: {
@@ -720,6 +721,39 @@ export class HUD extends ui.UIComponent<typeof HUD> {
             backgroundColor: this.lowHealthAlpha.derive(a => `rgba(255, 0, 0, ${a})`)
           }
         })
+      ],
+      style: {
+        position: 'absolute',
+        width: '100%',
+        height: '100%',
+      }
+    });
+  }
+
+  // =========================================================
+  // MOBILE CROSSHAIR
+  // =========================================================
+  // Phone players aim with the camera and have no controller pointer.
+  // A small white cross in the center shows where the shot goes.
+  crosshairView() {
+    const bar = (style: any) => ui.View({
+      style: {
+        position: 'absolute',
+        backgroundColor: '#ffffff',
+        opacity: 0.85,
+        ...style,
+      }
+    });
+    return ui.View({
+      children: [
+        // Center dot
+        bar({ width: 6, height: 6, left: '50%', top: '50%', marginLeft: -3, marginTop: -3, borderRadius: 3 }),
+        // Top and bottom ticks
+        bar({ width: 3, height: 14, left: '50%', top: '50%', marginLeft: -1.5, marginTop: -26 }),
+        bar({ width: 3, height: 14, left: '50%', top: '50%', marginLeft: -1.5, marginTop: 12 }),
+        // Left and right ticks
+        bar({ width: 14, height: 3, left: '50%', top: '50%', marginLeft: -26, marginTop: -1.5 }),
+        bar({ width: 14, height: 3, left: '50%', top: '50%', marginLeft: 12, marginTop: -1.5 }),
       ],
       style: {
         position: 'absolute',

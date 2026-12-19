@@ -1,5 +1,6 @@
 import * as hz from 'horizon/core';
 import { Events } from 'Events';
+import { isZombieRegistered } from 'ZombieUpdateManager';
 
 const damage: number = 100
 const hitDelay: number = 1
@@ -106,8 +107,12 @@ class Knife extends hz.Component<typeof Knife> {
 
   hitZombie(zombie: hz.Entity){ 
     if(!this.canHit) return
-    
-    // Original hit logic (No tag checks, hits everything)
+    // BUG FIX: The trigger fires for players, pickups and props too.
+    // Only send damage to a live zombie in the shared zombie registry.
+    try {
+      if (!zombie || !isZombieRegistered(zombie.id)) return;
+    } catch (e) { return; }
+
     this.sendNetworkEvent(zombie, Events.hitZombie, {damage})
     
     if(this.props.hitSFX) {

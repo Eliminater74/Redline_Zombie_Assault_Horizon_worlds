@@ -1,6 +1,7 @@
 import * as hz from 'horizon/core';
 import { Events } from 'Events';
 import { registerTransientEntityUpdate, unregisterTransientEntityUpdate } from 'TransientEntityUpdateHub';
+import { showCallout } from 'Callouts';
 
 const HEALTH_PICKUP_TICK_MS = 100;
 
@@ -37,10 +38,14 @@ class HealthPickup extends hz.Component<typeof HealthPickup> {
     if (this.isCollected) return;
     this.isCollected = true;
 
-    this.sendLocalBroadcastEvent(Events.healPlayer, {
+    // BUG FIX: Health is stored on the server. A local event only reached the
+    // machine that owns this trigger, so phone players often missed the heal.
+    // Ask the server to heal the player instead.
+    this.sendNetworkBroadcastEvent(Events.requestHeal, {
         amount: this.props.healAmount,
         player: player
     });
+    try { showCallout(this.world, player, "+HEALTH", 1, 'heal'); } catch {}
 
     if (this.props.pickupSFX) {
         const audio = this.props.pickupSFX.as(hz.AudioGizmo);

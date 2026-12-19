@@ -3,6 +3,7 @@ import { Events } from 'Events';
 import LocalCamera from 'horizon/camera';
 import { WeaponConfig, DefaultWeapon, WeaponData } from 'WeaponConfig';
 import { showCallout } from 'Callouts';
+import { getZombieAimPoints, isZombieRegistered } from 'ZombieUpdateManager';
 
 // ----------------------------
 // INTERNAL TYPES
@@ -42,6 +43,10 @@ export class GunController extends hz.Component<typeof GunController> {
   private autoFireInterval: number | null = null;
   private equipTimers: number[] = [];
   private shotSeq = 0;
+  // Ammo in the magazine before a reload starts (ammo becomes -1 during reload).
+  private ammoBeforeReload = 0;
+  // Throttle for the OUT OF AMMO callout.
+  private outOfAmmoWarnAt = 0;
 
   ammo = 0;
   totalAmmo = 0;
@@ -169,13 +174,8 @@ export class GunController extends hz.Component<typeof GunController> {
     this.handedness = true;
     this.connectShoot();
     this.connectReload();
-    if (this.props.knife) {
-      const knife = this.props.knife.as(hz.GrabbableEntity);
-      if (knife) {
-        try { knife.forceHold(this.owner, hz.Handedness.Left, false); }
-        catch (e) { console.warn(`[Gun] Knife forceHold failed: ${e}`); }
-      }
-    }
+    // Phones have no melee button, so the knife is not attached on touch.
+    // A held knife with no swing is dead weight on a phone.
   }
 
   // HORIZON BUG WORKAROUND: attachToPlayer (Force Hold) fails intermittently on
@@ -273,7 +273,7 @@ export class GunController extends hz.Component<typeof GunController> {
     this.handedness = isRight;
     this.holding = true;
 
-    if (this.props.knife && this.webAndMobile()) {
+    if (this.props.knife && this.isLocal() && this.owner.deviceType.get() === hz.PlayerDeviceType.Desktop) {
       const knife = this.props.knife.as(hz.GrabbableEntity);
       if (knife) {
         try { knife.forceHold(this.owner, hz.Handedness.Left, false); }
@@ -346,6 +346,7 @@ export class GunController extends hz.Component<typeof GunController> {
         const dryFireAudio = this.props.dryFireSFX?.as(hz.AudioGizmo);
         if (dryFireAudio) { dryFireAudio.stop(); dryFireAudio.play({ fade: 0, players: [this.owner] }); }
         this.playHandHaptic(50, hz.HapticStrength.Medium, hz.HapticSharpness.Sharp);
+        if (this.totalAmmo <= 0) this.warnOutOfAmmo();
     }
   }
 
@@ -355,13 +356,15 @@ export class GunController extends hz.Component<typeof GunController> {
     if (!this.canFireNow()) return;
 
     this.nextShotAllowedAt = Date.now() + this.weapon.shootDelayS * 1000;
-    this.totalAmmo--;
+    // AMMO FIX: totalAmmo is the reserve. The magazine bullet is already in ammo.
+    // Taking one from each double-counted the shot and gave free bullets on reload.
     this.ammo--;
 
     this.sendHUD();
     this.rayBullet();
 
-    if (this.ammo === 0) this.pressReload();
+    if (this.ammo === 0 && this.totalAmmo > 0) this.pressReload();
+    else if (this.ammo <= 0) this.warnOutOfAmmo();
 
     if (this.webAndMobile()) {
       this.owner.playAvatarGripPoseAnimationByName(hz.AvatarGripPoseAnimationNames.Fire);
@@ -404,10 +407,13 @@ export class GunController extends hz.Component<typeof GunController> {
   }
 
   pressReload() {
-    if (this.totalAmmo === 0 || this.ammo < 0) return;
+    if (this.ammo < 0) return;
+    if (this.totalAmmo <= 0) { this.warnOutOfAmmo(); return; }
+    if (this.ammo >= this.weapon.magSize) return;
 
     this.firing = false;
     this.stopAutoFireLoop();
+    this.ammoBeforeReload = this.ammo;
     this.ammo = -1;
 
     // HORIZON BUG WORKAROUND: Audio double-play — always stop before play on AudioGizmo.
@@ -430,8 +436,20 @@ export class GunController extends hz.Component<typeof GunController> {
   }
 
   reload() {
-    this.ammo = this.weapon.magSize;
+    // AMMO FIX: the magazine fills from reserve ammo, not for free.
+    const need = this.weapon.magSize - this.ammoBeforeReload;
+    const take = Math.min(need, Math.max(0, this.totalAmmo));
+    this.ammo = this.ammoBeforeReload + take;
+    this.totalAmmo -= take;
     this.sendHUD();
+  }
+
+  /** Short popup when both the magazine and the reserve are empty. At most once every 2s. */
+  private warnOutOfAmmo(): void {
+    const now = Date.now();
+    if (now - this.outOfAmmoWarnAt < 2000) return;
+    this.outOfAmmoWarnAt = now;
+    try { showCallout(this.world, this.owner, "OUT OF AMMO", 2, 'warn'); } catch {}
   }
 
   // -----------------------------------
@@ -449,9 +467,10 @@ export class GunController extends hz.Component<typeof GunController> {
         this.stopAutoFireLoop();
         return;
       }
-      if (this.ammo <= 0 || this.totalAmmo <= 0) {
+      if (this.ammo <= 0) {
         this.stopAutoFireLoop();
-        if (this.ammo === 0) this.pressReload();
+        if (this.totalAmmo > 0) this.pressReload();
+        else this.warnOutOfAmmo();
         return;
       }
       if (this.canFireNow()) {
@@ -478,9 +497,28 @@ export class GunController extends hz.Component<typeof GunController> {
       : ray.forward.get();
     // HORIZON BUG WORKAROUND: Guard .normalize() calls — check length > 0 before normalizing.
     const rawDirLenSq = rawDir.x * rawDir.x + rawDir.y * rawDir.y + rawDir.z * rawDir.z;
-    const dir = rawDirLenSq > 0.0001 ? rawDir.normalize() : hz.Vec3.forward;
+    let dir = rawDirLenSq > 0.0001 ? rawDir.normalize() : hz.Vec3.forward;
 
-    const result = ray.as(hz.RaycastGizmo)?.raycast(pos, dir);
+    const rayGizmo = ray.as(hz.RaycastGizmo);
+    let result = rayGizmo?.raycast(pos, dir);
+
+    // PHONE AIM ASSIST: touch aim is hard with only the camera. If the raw shot did
+    // not hit a zombie, bend the shot a little toward the nearest zombie in a small
+    // cone (about 8 degrees) and try again. VR shots are never changed.
+    if (this.webAndMobile()) {
+      const hitZombie = !!result && result.targetType === hz.RaycastTargetType.Entity && isZombieRegistered(result.target.id);
+      if (!hitZombie) {
+        const assisted = this.assistDir(pos, dir);
+        if (assisted) {
+          const second = rayGizmo?.raycast(pos, assisted);
+          if (second && second.targetType === hz.RaycastTargetType.Entity && isZombieRegistered(second.target.id)) {
+            dir = assisted;
+            result = second;
+          }
+        }
+      }
+    }
+
     if (!result) return;
 
     const line = this.props.bulletLine;
@@ -552,6 +590,41 @@ export class GunController extends hz.Component<typeof GunController> {
       const hand = this.handedness ? this.owner.rightHand : this.owner.leftHand;
       hand.playHaptics(duration, strength, sharpness);
     } catch (e) { /* no controller on this device */ }
+  }
+
+  // -----------------------------------
+  /**
+   * Phone aim assist. Returns a normalized direction toward the zombie whose chest
+   * is closest to the aim line, or null when no zombie is in the cone.
+   */
+  private assistDir(pos: hz.Vec3, dir: hz.Vec3): hz.Vec3 | null {
+    try {
+      const points = getZombieAimPoints();
+      if (points.length === 0) return null;
+      const MAX_RANGE_SQ = 45 * 45;
+      const MIN_DOT = 0.99; // about an 8 degree cone
+      let best: hz.Vec3 | null = null;
+      let bestDot = MIN_DOT;
+      for (let i = 0; i < points.length; i++) {
+        const p = points[i];
+        const dx = p.x - pos.x, dy = p.y - pos.y, dz = p.z - pos.z;
+        const distSq = dx * dx + dy * dy + dz * dz;
+        if (distSq > MAX_RANGE_SQ || distSq < 0.01) continue;
+        const inv = 1 / Math.sqrt(distSq);
+        const dot = (dx * inv) * dir.x + (dy * inv) * dir.y + (dz * inv) * dir.z;
+        if (dot > bestDot) {
+          bestDot = dot;
+          best = p;
+        }
+      }
+      if (!best) return null;
+      const ax = best.x - pos.x, ay = best.y - pos.y, az = best.z - pos.z;
+      const lenSq = ax * ax + ay * ay + az * az;
+      if (lenSq < 0.0001) return null;
+      return new hz.Vec3(ax, ay, az).normalize();
+    } catch (e) {
+      return null;
+    }
   }
 
   // -----------------------------------

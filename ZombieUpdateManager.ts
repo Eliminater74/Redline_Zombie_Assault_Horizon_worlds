@@ -31,6 +31,8 @@ export interface IUpdatable {
     update(): void;
     /** Unique identifier for deduplication (bigint for Horizon entity IDs) */
     getId(): bigint;
+    /** Optional chest aim point for mobile aim assist. Null when dead or gone. */
+    getAimPoint?(): hz.Vec3 | null;
 }
 
 // ============================================================================
@@ -88,6 +90,29 @@ export function unregisterZombie(updatable: IUpdatable): void {
  */
 export function getRegisteredCount(): number {
     return zombieRegistry.size;
+}
+
+/**
+ * True when this entity id belongs to a live, registered zombie.
+ * The knife uses this so it only damages zombies, not players or pickups.
+ */
+export function isZombieRegistered(id: bigint): boolean {
+    return zombieRegistry.has(id);
+}
+
+/**
+ * Chest points of all live zombies. Used by mobile aim assist in Gun.ts.
+ * Keys do not matter here. Only valid points are returned.
+ */
+export function getZombieAimPoints(): hz.Vec3[] {
+    const points: hz.Vec3[] = [];
+    zombieRegistry.forEach((zombie) => {
+        try {
+            const point = zombie.getAimPoint ? zombie.getAimPoint() : null;
+            if (point) points.push(point);
+        } catch (e) { /* skip broken zombie */ }
+    });
+    return points;
 }
 
 /**
