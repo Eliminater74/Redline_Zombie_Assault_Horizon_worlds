@@ -143,6 +143,8 @@ class WaveManager extends hz.Component<typeof WaveManager> {
     HUD: { type: hz.PropTypes.Entity },
     /** Sound effect played when a new wave starts */
     newWaveSFX: { type: hz.PropTypes.Entity },
+    /** Optional sound effect played when a wave is cleared. Assign in the editor. */
+    waveClearSFX: { type: hz.PropTypes.Entity },
   };
 
   // -------------------------------------------------------------------------
@@ -551,6 +553,10 @@ class WaveManager extends hz.Component<typeof WaveManager> {
 
     this.sendWaveToHud();
     
+    // Wave clear fanfare. Optional: plays only when waveClearSFX is assigned.
+    const clearSFX = this.props.waveClearSFX?.as(hz.AudioGizmo);
+    if (clearSFX) { clearSFX.stop(); clearSFX.play(); }
+
     // Play new wave sound effect
     // HORIZON BUG WORKAROUND: Audio double-play — always stop before play on AudioGizmo.
     const waveSFX = this.props.newWaveSFX?.as(hz.AudioGizmo);

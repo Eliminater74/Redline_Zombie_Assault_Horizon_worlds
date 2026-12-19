@@ -16,6 +16,7 @@ export class HUD_PlayerStats {
   statsKills = new ui.Binding<number>(0);
   statsHeadshots = new ui.Binding<number>(0);
   statsAmmo = new ui.Binding<number>(0);
+  statsAccuracy = new ui.Binding<string>('-');
   statsVisible = new ui.Binding<boolean>(true);
 
   // Level System Bindings
@@ -125,6 +126,16 @@ export class HUD_PlayerStats {
     }, 3000);
   }
 
+  /** Updates the accuracy row from the player's own shot count. */
+  onUpdateAccuracy(shots: number, hits: number, player: hz.Player) {
+      if (shots <= 0) {
+          this.statsAccuracy.set('-', [player]);
+          return;
+      }
+      const pct = Math.max(0, Math.min(100, Math.round((hits / shots) * 100)));
+      this.statsAccuracy.set(pct + '%', [player]);
+  }
+
   /**
    * Updates the stats bindings with new data.
    */
@@ -215,6 +226,9 @@ export class HUD_PlayerStats {
 
                // Ammo Pickups
                this.statRow('Ammo Picked', this.statsAmmo, '#44AAFF'),
+
+               // Accuracy (this game)
+               this.statTextRow('Accuracy', this.statsAccuracy, '#AAFFAA'),
           ]
       });
   }
@@ -312,6 +326,26 @@ export class HUD_PlayerStats {
                           }
                       })
                   ]
+              })
+          ]
+      });
+  }
+
+  private statTextRow(label: string, value: ui.Binding<string>, color: string) {
+      return ui.View({
+          style: {
+              flexDirection: 'row',
+              justifyContent: 'space-between',
+              marginBottom: 4,
+          },
+          children: [
+              ui.Text({
+                  text: label,
+                  style: { fontSize: 12, color: '#CCCCCC', fontFamily: 'Roboto-Mono' }
+              }),
+              ui.Text({
+                  text: value,
+                  style: { fontSize: 12, color: color, fontFamily: 'Roboto-Mono', fontWeight: 'bold' }
               })
           ]
       });

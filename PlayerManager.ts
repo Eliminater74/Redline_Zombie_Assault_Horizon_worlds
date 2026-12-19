@@ -405,6 +405,13 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
       if (multiplier > 1) {
           this.sendNetworkEvent(data.killer, Events.playerCombo, { multiplier, count: combo });
       }
+
+      // KILL STREAK callout: at 3 kills, then at every 5 after that.
+      if (combo === 3) {
+          this.popup(data.killer, "3 KILL STREAK!", 2, 'wave');
+      } else if (combo >= 5 && combo % 5 === 0) {
+          this.popup(data.killer, combo + " KILL STREAK!", 2, 'crown');
+      }
       
       // Reset AFK timer - player is actively playing!
       this.playerIdleTime.set(pid, 0);

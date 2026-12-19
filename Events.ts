@@ -125,6 +125,9 @@ export const Events = {
       uptime: number 
   }>('statusReport'),
 
+  // --- ACCURACY (client-side shot count, shown on the stats panel) ---
+  viewAccuracy: new hz.NetworkEvent<{ shots: number, hits: number, player: hz.Player }>('viewAccuracy'),
+
   // --- PLAYER LIST EVENTS ---
   updatePlayerList: new hz.NetworkEvent<{ 
       players: Array<{ name: string, status: string }> 

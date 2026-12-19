@@ -33,6 +33,8 @@ export interface IUpdatable {
     getId(): bigint;
     /** Optional chest aim point for mobile aim assist. Null when dead or gone. */
     getAimPoint?(): hz.Vec3 | null;
+    /** Optional check: true when the id is this zombie body or one of its colliders. */
+    ownsEntity?(id: bigint): boolean;
 }
 
 // ============================================================================
@@ -97,7 +99,16 @@ export function getRegisteredCount(): number {
  * The knife uses this so it only damages zombies, not players or pickups.
  */
 export function isZombieRegistered(id: bigint): boolean {
-    return zombieRegistry.has(id);
+    if (zombieRegistry.has(id)) return true;
+    // Bullets hit child colliders. Check those too.
+    let found = false;
+    zombieRegistry.forEach((zombie) => {
+        if (found) return;
+        try {
+            if (zombie.ownsEntity && zombie.ownsEntity(id)) found = true;
+        } catch (e) { /* skip broken zombie */ }
+    });
+    return found;
 }
 
 /**

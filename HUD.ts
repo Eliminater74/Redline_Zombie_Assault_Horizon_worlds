@@ -81,6 +81,13 @@ export class HUD extends ui.UIComponent<typeof HUD> {
   comboText = new ui.Binding<string>('');
   comboScale = new ui.Binding<number>(1);
 
+  // TIMERS - time in the current wave and time since the HUD started.
+  waveTimerText = new ui.Binding<string>('0:00');
+  sessionTimerText = new ui.Binding<string>('0:00');
+  private waveStartedAt = Date.now();
+  private lastWaveSeen = 0;
+  private sessionStartedAt = Date.now();
+
 
   // PER-PLAYER STATE MAPS (Server Support)
   private lastHealthMap = new Map<number, number>();
@@ -181,6 +188,9 @@ export class HUD extends ui.UIComponent<typeof HUD> {
         const player = players[i];
         if (!player.isValidReference.get()) continue;
         this.pushClock(player, now);
+        // Wave timer and session timer (throttled to this 1s tick).
+        this.waveTimerText.set(this.formatElapsed(now - this.waveStartedAt), [player]);
+        this.sessionTimerText.set(this.formatElapsed(now - this.sessionStartedAt), [player]);
       }
       this.lastClockTick = now;
     };
@@ -337,6 +347,16 @@ export class HUD extends ui.UIComponent<typeof HUD> {
 
     // 6. Level System Events (Delegated)
     this.playerStats.setupPlayerLevelEvents(player);
+
+    // 7. Accuracy Update (this game's shots and hits)
+    const sub6 = this.connectNetworkEvent(
+      player,
+      Events.viewAccuracy,
+      (data: { shots: number, hits: number, player: hz.Player }) => {
+        this.playerStats.onUpdateAccuracy(data.shots, data.hits, player);
+      }
+    );
+    this.registerPlayerSubscription(player, sub6);
   }
 
   // ---------------------------------------------------------
@@ -440,6 +460,10 @@ export class HUD extends ui.UIComponent<typeof HUD> {
   // ---------------------------------------------------------
   viewWave(data: { wave: number, bossName: string }) {
     this.currentWave = data.wave; // Synced with server
+    if (data.wave !== this.lastWaveSeen) {
+      this.lastWaveSeen = data.wave;
+      this.waveStartedAt = Date.now();
+    }
     this.wave.set(data.wave);
     const boss = data.bossName;
     this.bossName.set(boss);
@@ -1219,6 +1243,17 @@ export class HUD extends ui.UIComponent<typeof HUD> {
     console.warn("[HUD] Clock zone could not be saved. In the desktop editor, add a Number variable named tz to the PlayerData group.");
   }
 
+  /** Formats milliseconds as m:ss or h:mm:ss. */
+  private formatElapsed(ms: number): string {
+    const total = Math.max(0, Math.floor(ms / 1000));
+    const h = Math.floor(total / 3600);
+    const m = Math.floor((total % 3600) / 60);
+    const s = total % 60;
+    const ss = s < 10 ? '0' + s : '' + s;
+    if (h > 0) return h + ':' + (m < 10 ? '0' + m : '' + m) + ':' + ss;
+    return m + ':' + ss;
+  }
+
   clockView(phone: boolean = false) {
     return ui.View({
       style: {
@@ -1256,6 +1291,25 @@ export class HUD extends ui.UIComponent<typeof HUD> {
             textShadowColor: '#00e5ff',
             textShadowOffset: [0, 0],
             textShadowRadius: 6,
+          }
+        }),
+        // Wave timer
+        ui.Text({
+          text: this.waveTimerText.derive(t => 'WAVE ' + t),
+          style: {
+            fontSize: 12,
+            fontFamily: 'Roboto-Mono',
+            color: '#ffe08a',
+            marginTop: 2,
+          }
+        }),
+        // Session timer
+        ui.Text({
+          text: this.sessionTimerText.derive(t => 'UP ' + t),
+          style: {
+            fontSize: 12,
+            fontFamily: 'Roboto-Mono',
+            color: '#b6ff6a',
           }
         })
       ]

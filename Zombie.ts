@@ -201,6 +201,22 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
   }
 
   /**
+   * True when this entity id is the zombie body or one of its collider children.
+   * Bullets hit colliders, so aim assist and accuracy need this check.
+   */
+  public ownsEntity(id: bigint): boolean {
+    try {
+      if (this.entity.id === id) return true;
+      if (this.props.collider && this.props.collider.isValidReference.get() && this.props.collider.id === id) return true;
+      const kids = this.entity.children.get();
+      for (let i = 0; i < kids.length; i++) {
+        if (kids[i].id === id) return true;
+      }
+    } catch (e) { /* entity gone */ }
+    return false;
+  }
+
+  /**
    * Chest aim point for phone aim assist. Returns null when the zombie is dead or gone.
    * Bosses are twice as tall, so the point sits higher.
    */

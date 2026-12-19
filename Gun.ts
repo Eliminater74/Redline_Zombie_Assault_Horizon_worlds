@@ -47,6 +47,9 @@ export class GunController extends hz.Component<typeof GunController> {
   private ammoBeforeReload = 0;
   // Throttle for the OUT OF AMMO callout.
   private outOfAmmoWarnAt = 0;
+  // Accuracy tracking for the stats panel.
+  private shotsFired = 0;
+  private shotsHit = 0;
 
   ammo = 0;
   totalAmmo = 0;
@@ -360,8 +363,10 @@ export class GunController extends hz.Component<typeof GunController> {
     // Taking one from each double-counted the shot and gave free bullets on reload.
     this.ammo--;
 
+    this.shotsFired++;
     this.sendHUD();
     this.rayBullet();
+    this.sendAccuracy();
 
     if (this.ammo === 0 && this.totalAmmo > 0) this.pressReload();
     else if (this.ammo <= 0) this.warnOutOfAmmo();
@@ -531,6 +536,7 @@ export class GunController extends hz.Component<typeof GunController> {
     this.sendCodeBlockEvent(this.entity, hideLine);
 
     if (result.targetType === hz.RaycastTargetType.Entity) {
+      if (isZombieRegistered(result.target.id)) this.shotsHit++;
       this.sendNetworkEvent(result.target, Events.hitZombie, { 
           damage: this.weapon.damage,
           instigator: this.owner,
@@ -573,7 +579,23 @@ export class GunController extends hz.Component<typeof GunController> {
 
     this.totalAmmo = this.weapon.totalAmmo;
     this.ammo = this.weapon.magSize;
+    // New game: reset accuracy.
+    this.shotsFired = 0;
+    this.shotsHit = 0;
     this.sendHUD();
+    this.sendAccuracy();
+  }
+
+  /** Sends this player's shot and hit count to the HUD stats panel. */
+  private sendAccuracy(): void {
+    if (!this.isLocal() || !this.isOwnerValid()) return;
+    try {
+      this.sendNetworkEvent(this.owner, Events.viewAccuracy, {
+        shots: this.shotsFired,
+        hits: this.shotsHit,
+        player: this.owner,
+      });
+    } catch (e) { /* owner gone */ }
   }
 
   // -----------------------------------
