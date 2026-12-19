@@ -35,12 +35,12 @@ class Notes extends hz.Component<typeof Notes> {
             "6. The clock starts on Eastern time.\n" +
             "   Step into the lobby clock pad to change your zone.\n" +
             "   It stays on your profile.\n\n" +
-            "7. Gold speed balls sit just above the zombie floor.\n" +
+            "7. Gold speed balls sit on the zombie floor, at the same height as the doors.\n" +
             "   Walk into one the same way you pick up ammo.\n" +
             "   You move faster for 2 minutes. Popup says SPEED 2:00.\n" +
             "   Grabbing another one refreshes the 2 minutes.\n" +
             "   When someone grabs one, it disappears for everyone.\n\n" +
-            "Build v26.1.54 — TypeScript 4.7.4\n" +
+            "Build v26.1.55 — TypeScript 4.7.4\n" +
             "(The Horizon desktop editor compiles with 4.7.4.)\n\n" +
             "(These are known Horizon bugs being worked around. Thanks for your patience!)"
         );

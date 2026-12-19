@@ -1,12 +1,20 @@
 # Redline: Zombie Assault — Changelog
 
-**Current world version:** v26.1.54 (December 18, 2026)
+**Current world version:** v26.1.55 (December 18, 2026)
 
 **TypeScript:** 4.7.4. That is the compiler shipped with the Horizon desktop editor, and it is the compiler the test build uses. A newer TypeScript on npm would not change this world. `package.json` and `editor_scripts` both stay on 4.7.4.
 
 This December update is what players see on the in-world changelog sign and the notes sign.
 
-**On the in-world sign (v26.1.54, December 18, 2026):** speed balls sit just above the floor so players can walk into them.
+**On the in-world sign (v26.1.55, December 18, 2026):** speed balls sit on the zombie floor, at the same height as the doors.
+
+---
+
+## [26.1.55] — 2026-12-18
+
+### Speed balls
+
+- **WaveManager.ts** — Placement could snap to a nav mesh above the doors, which left most balls in the air. Balls now use the door floor, skip any nav point sitting above that floor, and every spawned piece is lowered again after the mesh appears.
 
 ---
 

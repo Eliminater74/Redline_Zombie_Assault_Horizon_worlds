@@ -91,11 +91,14 @@ const speedDropChance = 0.20;
 /** Speed pickups left on the ground between waves. */
 const SPEED_WAVE_CARRYOVER = 2;
 
-/** How far above the nav floor a speed ball is spawned. */
-const SPEED_DROP_LIFT = 0.2;
+/** How far above the door floor a speed ball is spawned. */
+const SPEED_DROP_LIFT = 0.15;
 
-/** Where the visible ball should sit above the nav floor after spawn. */
-const SPEED_DROP_SIT = 0.25;
+/** Where the visible ball should sit above the door floor after spawn. */
+const SPEED_DROP_SIT = 0.2;
+
+/** A nav point higher than this above a door is a roof or ledge, not the play floor. */
+const SPEED_FLOOR_SLACK = 0.8;
 
 /** Seconds to wait before unloading dead zombie (for death animation) */
 const zombieRemovalDelay = 2.5;
@@ -706,13 +709,19 @@ class WaveManager extends hz.Component<typeof WaveManager> {
       tries++;
       const anchor = anchors[Math.floor(Math.random() * anchors.length)];
       let origin: hz.Vec3 | null = null;
+      let doorY = 0;
       try {
         const ap = anchor.position.get();
-        origin = mesh ? (mesh.getNearestPoint(ap, 6) ?? ap) : ap;
+        doorY = ap.y;
+        const floorGuess = new hz.Vec3(ap.x, doorY, ap.z);
+        const nearDoor = mesh ? mesh.getNearestPoint(floorGuess, 6) : null;
+        // Doors mark the play floor. A nav hit well above the door is the roof.
+        if (nearDoor && nearDoor.y <= doorY + SPEED_FLOOR_SLACK) origin = nearDoor;
+        else origin = floorGuess;
       } catch { origin = null; }
       if (!origin) continue;
 
-      let spot = new hz.Vec3(origin.x, origin.y + SPEED_DROP_LIFT, origin.z);
+      let spot = new hz.Vec3(origin.x, doorY + SPEED_DROP_LIFT, origin.z);
       if (mesh) {
         const ang = Math.random() * Math.PI * 2;
         const dir = new hz.Vec3(Math.cos(ang), 0, Math.sin(ang));
@@ -723,9 +732,10 @@ class WaveManager extends hz.Component<typeof WaveManager> {
           if (hit.hit && hit.distance < 2) continue;
           travel = hit.hit ? Math.max(4, hit.distance * 0.7) : range;
         } catch { continue; }
-        const raw = new hz.Vec3(origin.x + dir.x * travel, origin.y, origin.z + dir.z * travel);
+        const raw = new hz.Vec3(origin.x + dir.x * travel, doorY, origin.z + dir.z * travel);
         const snapped = mesh.getNearestPoint(raw, 2);
         if (!snapped) continue;
+        if (snapped.y > doorY + SPEED_FLOOR_SLACK) continue;
         spot = new hz.Vec3(snapped.x, snapped.y + SPEED_DROP_LIFT, snapped.z);
       }
       if (this.tooCloseToSpeedDrop(spot, points)) continue;
@@ -757,19 +767,27 @@ class WaveManager extends hz.Component<typeof WaveManager> {
   private async zombieNavMesh(): Promise<nav.NavMesh | null> {
     if (this.speedNavMesh) return this.speedNavMesh;
     const meshes = await NavMeshManager.getInstance(this.world).getNavMeshes();
-    const anchor = spawnLocations.find(e => {
-      try { return e.isValidReference.get(); } catch { return false; }
-    });
-    if (anchor) {
-      const pos = anchor.position.get();
+    // Pick the lowest mesh beside a door. The first mesh within 8m can be the roof.
+    let best: nav.NavMesh | null = null;
+    let bestY = Number.POSITIVE_INFINITY;
+    for (let a = 0; a < spawnLocations.length; a++) {
+      const anchor = spawnLocations[a];
+      let door: hz.Vec3;
+      try {
+        if (!anchor.isValidReference.get()) continue;
+        door = anchor.position.get();
+      } catch { continue; }
       for (let i = 0; i < meshes.length; i++) {
-        if (meshes[i].getNearestPoint(pos, 8)) {
-          this.speedNavMesh = meshes[i];
-          return meshes[i];
+        const point = meshes[i].getNearestPoint(door, 8);
+        if (!point) continue;
+        if (point.y > door.y + SPEED_FLOOR_SLACK) continue;
+        if (point.y < bestY) {
+          bestY = point.y;
+          best = meshes[i];
         }
       }
     }
-    this.speedNavMesh = meshes.length > 0 ? meshes[0] : null;
+    this.speedNavMesh = best ?? (meshes.length > 0 ? meshes[0] : null);
     return this.speedNavMesh;
   }
 
@@ -926,18 +944,32 @@ class WaveManager extends hz.Component<typeof WaveManager> {
       if (drop.controller) roots = drop.controller.rootEntities.get() || [];
     } catch {}
     drop.root = roots.length > 0 ? roots[0] : null;
-    if (drop.root) this.showSpeedDrop(drop.root);
+    for (let i = 0; i < roots.length; i++) this.showSpeedDrop(roots[i]);
     this.finishSpeedSpawn(drop.root, pos);
+    const floorY = pos.y - SPEED_DROP_LIFT;
+    this.seatSpawnedBall(drop, floorY);
+    this.async.setTimeout(() => this.seatSpawnedBall(drop, floorY), 250);
+    this.async.setTimeout(() => this.seatSpawnedBall(drop, floorY), 800);
+  }
+
+  /** Lower every spawned piece. The gold ball is not always the first root. */
+  private seatSpawnedBall(drop: { controller: hz.SpawnController | null, root: hz.Entity | null }, floorY: number): void {
+    let roots: hz.Entity[] = [];
+    try {
+      if (drop.controller) roots = drop.controller.rootEntities.get() || [];
+    } catch {}
+    if (roots.length === 0 && drop.root) roots = [drop.root];
+    for (let i = 0; i < roots.length; i++) this.seatSpeedDrop(roots[i], floorY);
   }
 
   private finishSpeedSpawn(root: hz.Entity | null, pos: hz.Vec3): void {
     this.trimSpeedDrops(8);
-    this.seatSpeedDrop(root, pos.y - SPEED_DROP_LIFT);
+    this.seatSpawnedBall({ controller: null, root }, pos.y - SPEED_DROP_LIFT);
     let landed = pos;
     try { if (root) landed = root.position.get(); } catch {}
     for (let i = 0; i < this.speedDrops.length; i++) {
       const drop = this.speedDrops[i];
-      if (drop.root === root || (drop.x === pos.x && drop.z === pos.z && drop.y === pos.y)) {
+      if (drop.x === pos.x && drop.z === pos.z) {
         drop.y = landed.y;
         break;
       }
