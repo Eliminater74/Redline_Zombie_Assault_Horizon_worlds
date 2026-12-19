@@ -84,6 +84,8 @@ export class HUD extends ui.UIComponent<typeof HUD> {
   // TIMERS - time in the current wave and time since the HUD started.
   waveTimerText = new ui.Binding<string>('0:00');
   sessionTimerText = new ui.Binding<string>('0:00');
+  // Speed boost countdown. Empty when no boost is active.
+  speedTimerText = new ui.Binding<string>('');
   private waveStartedAt = Date.now();
   private lastWaveSeen = 0;
   private sessionStartedAt = Date.now();
@@ -92,6 +94,9 @@ export class HUD extends ui.UIComponent<typeof HUD> {
   // PER-PLAYER STATE MAPS (Server Support)
   private lastHealthMap = new Map<number, number>();
   private maxMagMap = new Map<number, number>();
+  // Speed boost end time per player (ms since epoch) and last text shown.
+  private speedBoostEndsAt = new Map<number, number>();
+  private lastSpeedText = new Map<number, string>();
 
   // MEMORY LEAK FIX: Track subscriptions per player
   // Stores cleanup functions for event listeners to ensure they are removed on player exit
@@ -203,6 +208,7 @@ export class HUD extends ui.UIComponent<typeof HUD> {
         // Wave timer and session timer (throttled to this 1s tick).
         this.waveTimerText.set(this.formatElapsed(now - this.waveStartedAt), [player]);
         this.sessionTimerText.set(this.formatElapsed(now - this.sessionStartedAt), [player]);
+        this.pushSpeedTimer(player, now);
       }
       this.lastClockTick = now;
     };
@@ -374,6 +380,40 @@ export class HUD extends ui.UIComponent<typeof HUD> {
       }
     );
     this.registerPlayerSubscription(player, sub6);
+
+    // 8. Speed boost timer (server says when a boost starts and how long it lasts)
+    const sub7 = this.connectNetworkEvent(
+      player,
+      Events.applySpeedBoost,
+      (data: { boosted: boolean, seconds?: number }) => {
+        if (data.boosted && data.seconds && data.seconds > 0) {
+          this.speedBoostEndsAt.set(player.id, Date.now() + data.seconds * 1000);
+        } else {
+          this.speedBoostEndsAt.delete(player.id);
+        }
+        this.pushSpeedTimer(player, Date.now());
+      }
+    );
+    this.registerPlayerSubscription(player, sub7);
+  }
+
+  /** Shows SPEED m:ss over the HUD clock while a boost is active. */
+  private pushSpeedTimer(player: hz.Player, now: number): void {
+    const endsAt = this.speedBoostEndsAt.get(player.id);
+    let text = '';
+    if (endsAt !== undefined) {
+      const left = Math.ceil((endsAt - now) / 1000);
+      if (left > 0) {
+        const m = Math.floor(left / 60);
+        const s = left % 60;
+        text = 'SPEED ' + m + ':' + (s < 10 ? '0' + s : s);
+      } else {
+        this.speedBoostEndsAt.delete(player.id);
+      }
+    }
+    if (this.lastSpeedText.get(player.id) === text) return;
+    this.lastSpeedText.set(player.id, text);
+    this.speedTimerText.set(text, [player]);
   }
 
   // ---------------------------------------------------------
@@ -396,6 +436,8 @@ export class HUD extends ui.UIComponent<typeof HUD> {
     this.lastHealthMap.delete(player.id);
     this.maxMagMap.delete(player.id);
     this.playerZones.delete(player.id);
+    this.speedBoostEndsAt.delete(player.id);
+    this.lastSpeedText.delete(player.id);
   }
 
   /**
@@ -1327,6 +1369,16 @@ export class HUD extends ui.UIComponent<typeof HUD> {
             fontSize: 12,
             fontFamily: 'Roboto-Mono',
             color: '#b6ff6a',
+          }
+        }),
+        // Speed boost countdown (blank when no boost is active)
+        ui.Text({
+          text: this.speedTimerText,
+          style: {
+            fontSize: 12,
+            fontFamily: 'Roboto-Mono',
+            color: '#67e8ff',
+            marginTop: 2,
           }
         })
       ]

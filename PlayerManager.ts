@@ -91,6 +91,8 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
   private speedArmTimers = new Map<number, number>();
   private readonly normalMoveSpeed = 4.5;
   private readonly boostedMoveSpeed = 8;
+  /** Length of a speed boost in seconds. Sent to the HUD for the countdown. */
+  private readonly speedBoostSeconds = 120;
 
   private isServer(): boolean {
     return this.entity.owner.get().id === this.world.getServerPlayer().id;
@@ -515,7 +517,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
       this.speedArmTimers.delete(playerId);
   }
 
-  private startSpeedBoost(player: hz.Player, popup: string, durationMs: number = 120000, announce: boolean = true): void {
+  private startSpeedBoost(player: hz.Player, popup: string, durationMs: number = this.speedBoostSeconds * 1000, announce: boolean = true): void {
       try {
           if (!player.isValidReference.get()) return;
       } catch { return; }
@@ -548,7 +550,10 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
           console.warn("[PlayerManager] Speed boost failed", e);
       }
       try {
-          this.sendNetworkEvent(player, Events.applySpeedBoost, { boosted });
+          this.sendNetworkEvent(player, Events.applySpeedBoost, {
+              boosted,
+              seconds: boosted ? this.speedBoostSeconds : 0,
+          });
       } catch (e) {
           console.warn("[PlayerManager] Speed boost event failed", e);
       }

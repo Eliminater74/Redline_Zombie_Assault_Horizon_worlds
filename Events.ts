@@ -66,7 +66,8 @@ export const Events = {
   // Admin button. The server counts down on that player's headset, then starts the boost.
   adminSpeedArm: new hz.NetworkEvent<{ player: hz.Player }>('adminSpeedArm'),
   // Sent to the player who picked it up. Their client applies the move speed.
-  applySpeedBoost: new hz.NetworkEvent<{ boosted: boolean }>('applySpeedBoost'),
+  // seconds is the full boost length when boosted is true, so the HUD can count down.
+  applySpeedBoost: new hz.NetworkEvent<{ boosted: boolean, seconds?: number }>('applySpeedBoost'),
   
   // NEW: Reliable Initialization
   requestWeaponInit: new hz.NetworkEvent<{ requestor: hz.Player }>('requestWeaponInit'), // Client -> Server handshake

@@ -47,6 +47,8 @@ export class GunController extends hz.Component<typeof GunController> {
   private ammoBeforeReload = 0;
   // Throttle for the OUT OF AMMO callout.
   private outOfAmmoWarnAt = 0;
+  // Throttle for the low ammo callout at wave clear.
+  private lowAmmoWarnAt = 0;
   // Accuracy tracking for the stats panel.
   private shotsFired = 0;
   private shotsHit = 0;
@@ -147,7 +149,7 @@ export class GunController extends hz.Component<typeof GunController> {
     // Now it's safe to bind network events
     this.connectNetworkEvent(this.owner, Events.giveAmmo, this.giveAmmo.bind(this));
     this.connectNetworkEvent(this.owner, Events.fillGun, this.adminBoostAmmo.bind(this));
-    this.connectNetworkEvent(this.owner, Events.applySpeedBoost, (data: { boosted: boolean }) => {
+    this.connectNetworkEvent(this.owner, Events.applySpeedBoost, (data: { boosted: boolean, seconds?: number }) => {
       try {
         this.owner.locomotionSpeed.set(data.boosted ? 8 : 4.5);
         this.owner.sprintMultiplier.set(data.boosted ? 1.8 : 1);
@@ -157,6 +159,8 @@ export class GunController extends hz.Component<typeof GunController> {
       }
     });
     this.connectNetworkBroadcastEvent(Events.startGame, this.fullAmmo.bind(this));
+    // Low ammo reminder when a wave is cleared and the next one is about to start.
+    this.connectNetworkBroadcastEvent(Events.waveComplete, this.warnLowAmmoForNextWave.bind(this));
 
     this.ammo = this.weapon.magSize;
     this.totalAmmo = this.weapon.totalAmmo;
@@ -447,6 +451,20 @@ export class GunController extends hz.Component<typeof GunController> {
     this.ammo = this.ammoBeforeReload + take;
     this.totalAmmo -= take;
     this.sendHUD();
+  }
+
+  /** Wave clear popup when the reserve is below one full magazine. At most once every 10s. */
+  private warnLowAmmoForNextWave(): void {
+    if (!this.isLocal() || !this.isOwnerValid()) return;
+    try {
+      const local = this.world.getLocalPlayer();
+      if (!local || local.id !== this.owner.id) return;
+    } catch { return; }
+    if (this.totalAmmo >= this.weapon.magSize) return;
+    const now = Date.now();
+    if (now - this.lowAmmoWarnAt < 10000) return;
+    this.lowAmmoWarnAt = now;
+    try { showCallout(this.world, this.owner, "LOW AMMO - GRAB AMMO BOXES", 3, 'warn'); } catch {}
   }
 
   /** Short popup when both the magazine and the reserve are empty. At most once every 2s. */
