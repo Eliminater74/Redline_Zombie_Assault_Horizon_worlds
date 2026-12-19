@@ -1,6 +1,35 @@
 # Redline: Zombie Assault — Changelog
 
-**Current world version:** v26.1.58 (December 18, 2026)
+**Current world version:** v26.1.59 (December 19, 2026)
+
+## [26.1.59] — 2026-12-19
+
+### Phone and mobile
+- **Gun.ts** — Phones no longer hold the knife (there is no melee button on touch). Desktop keeps it.
+- **Gun.ts / Zombie.ts / ZombieUpdateManager.ts** — Phone aim assist: a shot that misses a zombie bends up to about 8 degrees toward the nearest zombie chest (45 m range). VR shots are unchanged.
+- **HUD.ts** — New white crosshair in the center of the screen on phones.
+- **Gun.ts** — Reload now fills the magazine from reserve ammo instead of giving free bullets. New OUT OF AMMO popup when the magazine and reserve are both empty.
+- **HealthPickup.ts / PlayerManager.ts / Events.ts** — Health pickups ask the server to heal, so they work on every device. Heal raised from 2 to 4 HP. Shows a +HEALTH popup.
+- **Knife.ts** — The knife now damages only live zombies.
+
+### Balance
+- **LevelManager.ts** — Boss XP lowered from 10,000 to 1,500. Phone headshot bonus raised from 25 to 40 XP.
+- **WaveManager.ts** — Ammo drop chance grows with the wave (41.6% on wave 1, up to 65%). Co-op adds 25% more zombies per extra living player (max 2.5x; solo unchanged).
+- **PlayerManager.ts** — Last stand: the last living player gets one SECOND WIND per game at 10 HP.
+
+### Feedback and admin
+- **PlayerManager.ts** — Kill streak popups at 3 kills and every 5 after that.
+- **WaveManager.ts** — Optional waveClearSFX property plays a fanfare when a wave is cleared.
+- **HUD.ts / HUD_PlayerStats.ts / Gun.ts** — Wave timer and session timer under the clock. Accuracy row on the stats panel.
+- **GameAdmin.ts / WaveManager.ts** — skipToWaveTrigger and skipToWaveNumber jump straight to a chosen wave.
+- **GameConfig.ts / LevelManager.ts / PlayerManager.ts** — DOUBLE XP rounds every 4th non-boss wave.
+
+### Bug Fixes
+- **HUD.ts** — Short HUD timers are tracked and cancelled on dispose.
+- **LevelManager.ts** — Late joiners who are alive get the wave-clear XP.
+
+---
+
 
 **TypeScript:** 4.7.4. That is the compiler shipped with the Horizon desktop editor, and it is the compiler the test build uses. A newer TypeScript on npm would not change this world. `package.json` and `editor_scripts` both stay on 4.7.4.
 

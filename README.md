@@ -7,15 +7,26 @@
 [![Repo Size](https://img.shields.io/github/repo-size/Eliminater74/Redline_Zombie_Assault_Horizon_worlds?style=flat&color=orange)](https://github.com/Eliminater74/Redline_Zombie_Assault_Horizon_worlds)
 [![TypeScript](https://img.shields.io/badge/TypeScript-4.7.4-3178C6?style=flat&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Platform](https://img.shields.io/badge/Platform-Meta%20Horizon%20Worlds-blueviolet?style=flat&logo=meta)](https://www.meta.com/horizon-worlds/)
-[![Version](https://img.shields.io/badge/Version-v26.1.58-red?style=flat)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-v26.1.59-red?style=flat)](CHANGELOG.md)
 
 A wave-based zombie survival game built in [Meta Horizon Worlds](https://www.meta.com/horizon-worlds/). Fight through endless waves of increasingly aggressive zombies, earn XP, level up, and compete on five separate leaderboards.
 
-**Current Version:** v26.1.58 (December 18, 2026)
+**Current Version:** v26.1.59 (December 19, 2026)
 
 **TypeScript:** 4.7.4 — the Horizon desktop editor compiles the test build with this version. It was checked on December 13 and left unchanged.
 
 ---
+
+## What's New — v26.1.59
+
+- **Phone** — center crosshair, phone aim assist, and no dead knife in the hand.
+- **Ammo** — reload uses reserve ammo. OUT OF AMMO warning when you run dry.
+- **Health** — pickups heal 4 HP and work on every device.
+- **Last stand** — the last living player gets one SECOND WIND at half health.
+- **Balance** — boss XP is 1,500. Phone headshots pay 40 XP. Ammo drops grow with the wave. Co-op adds more zombies.
+- **Feedback** — kill streak callouts, wave and session timers, accuracy stat, optional wave clear sound.
+- **DOUBLE XP ROUND** — every 4th wave that is not a boss wave.
+- **Admin** — new skip-to-wave trigger (skipToWaveTrigger + skipToWaveNumber).
 
 ## What's New — v26.1.58
 

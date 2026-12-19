@@ -12,18 +12,17 @@ class Changelog extends hz.Component<typeof Changelog> {
     const textGizmo = this.entity.as(hz.TextGizmo);
     if (textGizmo) {
         textGizmo.text.set(
-            "=== REDLINE v26.1.58 ===\n" +
-            "December 18, 2026\n\n" +
-            "• Speed balls sit just above the zombie floor.\n" +
-            "• The boss winner gets full health, 3 minutes of speed, and 10,000 XP.\n" +
-            "• Speed balls start on wave 1, land apart, and a kill has a 20% chance to drop one.\n" +
-            "• Zombies spawn from the doors. One stuck in a door steps out beside that door.\n" +
-            "• Boss health sits under the wave sign and goes away when the boss dies.\n" +
-            "• Joining places you on the moving lobby so you do not drop onto the roof.\n" +
-            "• Admin speed counts down from 10 in your headset, then starts after you return.\n" +
-            "• Clearing a wave gives a little health back. One zombie left says LAST ONE.\n" +
-            "• Phone: aim with the camera. Main button fires. Second button reloads.\n" +
-            "• VR: grab the gun. Weapons can take a few seconds to show up.\n\n" +
+            "=== REDLINE v26.1.59 ===\n" +
+            "December 19, 2026\n\n" +
+            "• Phone: center crosshair, phone aim assist, and no knife in the hand.\n" +
+            "• Reload now uses reserve ammo. OUT OF AMMO warns when you run dry.\n" +
+            "• Health pickups heal 4 HP and work on every device.\n" +
+            "• The last living player gets one SECOND WIND at half health.\n" +
+            "• Boss XP is 1,500. Phone headshots pay 40 XP. Ammo drops rise with the wave.\n" +
+            "• Kill streaks call out at 3 kills and every 5 after that.\n" +
+            "• Wave and session timers sit under the clock. Accuracy shows on your stats.\n" +
+            "• Every 4th non-boss wave is a DOUBLE XP ROUND.\n" +
+            "• Admin can jump straight to a chosen wave.\n\n" +
             "HOLD THE LINE."
         );
     }
