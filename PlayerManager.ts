@@ -880,6 +880,15 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
         this.popupAlive("BOSS  " + name, 3, 'boss');
       }, 2200));
     }
+
+    // DOUBLE XP ROUND: announce the 4th wave of each block (not boss waves).
+    if (GameConfig.isDoubleXpWave(data.wave)) {
+      const waveNum = data.wave;
+      this.pendingTimers.push(this.async.setTimeout(() => {
+        if (!this.playing || this.currentWave !== waveNum) return;
+        this.popupAlive("DOUBLE XP ROUND", 2, 'speed');
+      }, 1200));
+    }
   }
 
   /** Wipes one player's stored best wave and keeps this session from writing that number back. */

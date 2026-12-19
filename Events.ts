@@ -165,7 +165,8 @@ export const Events = {
   // --- GAME ADMIN EVENTS ---
   requestGameReset: new hz.NetworkEvent<{ playerName: string }>('requestGameReset'),
   requestWaveReset: new hz.NetworkEvent<{}>('requestWaveReset'),
-  requestWaveSkip: new hz.NetworkEvent<{}>('requestWaveSkip'),
+  // targetWave 0 = next wave. targetWave N > 0 = jump to wave N.
+  requestWaveSkip: new hz.NetworkEvent<{ targetWave: number }>('requestWaveSkip'),
 
   // --- FREEZE RECOVERY ---
   // Server broadcasts this when a player has been position-and-rotation-stationary

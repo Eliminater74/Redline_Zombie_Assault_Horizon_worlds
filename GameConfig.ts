@@ -97,6 +97,11 @@ export class GameConfig {
     "Crowe.775"
   ];
 
+  /** Every 4th wave that is not a boss wave is a DOUBLE XP round. */
+  static isDoubleXpWave(waveNum: number): boolean {
+    return waveNum > 0 && waveNum % 4 === 0 && waveNum % 5 !== 0;
+  }
+
   static isModerator(playerName: string): boolean {
       if (!playerName) return false;
       return this.MODERATOR_LIST.some(mod => mod.toLowerCase() === playerName.toLowerCase());

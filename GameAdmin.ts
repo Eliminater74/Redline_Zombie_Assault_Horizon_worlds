@@ -25,6 +25,9 @@ class GameAdmin extends hz.Component<typeof GameAdmin> {
     playerQuitTrigger: { type: hz.PropTypes.Entity },
     resetWaveTrigger: { type: hz.PropTypes.Entity },
     skipWaveTrigger: { type: hz.PropTypes.Entity },
+    // Optional trigger: jumps straight to skipToWaveNumber.
+    skipToWaveTrigger: { type: hz.PropTypes.Entity },
+    skipToWaveNumber: { type: hz.PropTypes.Number, default: 10 },
 
     // Saved stats for the person who walks in, except the wipes noted below.
     resetSavedWaveTrigger: { type: hz.PropTypes.Entity },
@@ -95,7 +98,10 @@ class GameAdmin extends hz.Component<typeof GameAdmin> {
       this.sendNetworkBroadcastEvent(Events.requestWaveReset, {});
     });
     this.setupProtectedTrigger(this.props.skipWaveTrigger, "SKIPPING WAVE...", () => {
-      this.sendNetworkBroadcastEvent(Events.requestWaveSkip, {});
+      this.sendNetworkBroadcastEvent(Events.requestWaveSkip, { targetWave: 0 });
+    });
+    this.setupProtectedTrigger(this.props.skipToWaveTrigger, "JUMPING TO WAVE...", () => {
+      this.sendNetworkBroadcastEvent(Events.requestWaveSkip, { targetWave: this.props.skipToWaveNumber });
     });
 
     this.setupProtectedTrigger(this.props.resetSavedWaveTrigger, "WIPING SAVED WAVE...", (p) => this.resetSavedWave(p));

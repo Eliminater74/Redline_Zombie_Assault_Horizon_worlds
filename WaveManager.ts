@@ -1057,13 +1057,14 @@ class WaveManager extends hz.Component<typeof WaveManager> {
   }
 
   /**
-   * Skips to the next wave.
-   * Kills all zombies and starts wave + 1.
+   * Skips to the next wave, or jumps to data.targetWave when it is above 0.
+   * Kills all zombies and starts the new wave.
    */
-  private onWaveSkip(): void {
+  private onWaveSkip(data: { targetWave?: number }): void {
     if (!this.isServer()) return;
 
-    console.log("[WaveManager] Skipping Wave " + wave);
+    const target = data && typeof data.targetWave === 'number' ? Math.floor(data.targetWave) : 0;
+    console.log("[WaveManager] Skip from Wave " + wave + (target > 0 ? " to Wave " + target : " to next wave"));
 
     // Stop and Clear
     this.isSpawning = false;
@@ -1082,10 +1083,17 @@ class WaveManager extends hz.Component<typeof WaveManager> {
         this.async.clearTimeout(this.waveTransitionTimer);
     }
 
-    // Increment Wave
-    wave++;
-    health = Math.min(health * healthIncrease, maxHealth);
-    speed = Math.min(speed * SpeedIncrease, maxSpeed);
+    // Increment Wave, or jump to the target wave.
+    if (target > 0) {
+        wave = Math.max(1, target);
+        // Rebuild health and speed for the target wave from the wave 1 base values.
+        health = Math.min(initHealth * Math.pow(healthIncrease, wave - 1), maxHealth);
+        speed = Math.min(initSpeed * Math.pow(SpeedIncrease, wave - 1), maxSpeed);
+    } else {
+        wave++;
+        health = Math.min(health * healthIncrease, maxHealth);
+        speed = Math.min(speed * SpeedIncrease, maxSpeed);
+    }
 
     this.sendWaveToHud();
     

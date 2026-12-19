@@ -47,6 +47,8 @@ class LevelManager extends hz.Component<typeof LevelManager> {
   private processedZombieDeathSeq = new Map<string, number>();
   // HORIZON BUG WORKAROUND: Track one-shot join timers so cleanup() can cancel them.
   private pendingJoinTimers: number[] = [];
+  // Current wave, kept in step by the server-side newWave local event. Used for DOUBLE XP rounds.
+  private currentWave = 1;
   /** XP is counted in memory and written on a timer. A write per headshot stalls wave 30. */
   private dirtyXpIds = new Set<number>();
   private xpFlushTimer: number | null = null;
@@ -67,6 +69,11 @@ class LevelManager extends hz.Component<typeof LevelManager> {
     this.connectNetworkBroadcastEvent(Events.zombieDeath, this.onZombieDeath.bind(this));
     this.connectLocalBroadcastEvent(Events.playerHeadshot, this.onHeadshot.bind(this));
     this.connectNetworkBroadcastEvent(Events.waveComplete, this.onWaveComplete.bind(this));
+
+    // Track the live wave for DOUBLE XP rounds.
+    this.connectLocalBroadcastEvent(Events.newWave, (data: { wave: number, bossName: string }) => {
+      this.currentWave = data.wave;
+    });
 
     // Track game state for survival bonus
     this.connectNetworkBroadcastEvent(Events.startGame, this.onStartGame.bind(this));
@@ -194,7 +201,8 @@ class LevelManager extends hz.Component<typeof LevelManager> {
     }
     if (!data.killer) return;
     const killer = this.world.getPlayers().find(p => p.id === data.killer!.id) ?? data.killer;
-    this.awardXP(killer, LevelManager.XP_PER_KILL, "Kill");
+    const double = GameConfig.isDoubleXpWave(this.currentWave) ? 2 : 1;
+    this.awardXP(killer, LevelManager.XP_PER_KILL * double, double > 1 ? "Kill x2" : "Kill");
     if (data.isBoss === true) {
       this.awardXP(killer, LevelManager.XP_PER_BOSS, "Boss");
     }
@@ -208,7 +216,8 @@ class LevelManager extends hz.Component<typeof LevelManager> {
         bonus = LevelManager.XP_PER_HEADSHOT_BONUS_MOBILE;
       }
     } catch (e) { /* keep the default bonus */ }
-    this.awardXP(data.player, bonus, "Headshot");
+    const double = GameConfig.isDoubleXpWave(this.currentWave) ? 2 : 1;
+    this.awardXP(data.player, bonus * double, double > 1 ? "Headshot x2" : "Headshot");
   }
 
   private onWaveComplete(data: { wave: number, duration: number }) {
@@ -216,8 +225,9 @@ class LevelManager extends hz.Component<typeof LevelManager> {
     const serverPlayerId = this.world.getServerPlayer().id;
     const allPlayers = this.world.getPlayers().filter(p => p.id !== serverPlayerId);
 
-    const waveXP = LevelManager.XP_PER_WAVE_BASE * data.wave;
-    const survivalXP = LevelManager.XP_PER_SURVIVAL_BASE * data.wave;
+    const double = GameConfig.isDoubleXpWave(data.wave) ? 2 : 1;
+    const waveXP = LevelManager.XP_PER_WAVE_BASE * data.wave * double;
+    const survivalXP = LevelManager.XP_PER_SURVIVAL_BASE * data.wave * double;
 
     for (const player of allPlayers) {
       // Only award if player was in the game
@@ -237,6 +247,7 @@ class LevelManager extends hz.Component<typeof LevelManager> {
   private onStartGame() {
     // Track all players in the current game
     this.playersInGame.clear();
+    this.currentWave = 1;
     const serverPlayerId = this.world.getServerPlayer().id;
     const allPlayers = this.world.getPlayers().filter(p => p.id !== serverPlayerId);
 
