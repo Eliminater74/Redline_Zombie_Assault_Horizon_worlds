@@ -985,6 +985,35 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
   // ============================================================================
 
   /**
+   * World height of the head line, measured from the zombie model itself.
+   * Uses the render bounding box (the visible model), then the collider box.
+   * This follows each model's real height (samurai, lich) and the boss 2x scale,
+   * and it does not depend on the root position, so slopes do not shift it.
+   * Returns null when the engine has no valid box yet.
+   */
+  private getHeadLineY(): number | null {
+    try {
+      if (!this.entity.isValidReference.get()) return null;
+      const b = this.entity.getRenderBounds();
+      if (b && b.extents) {
+        const top = b.max().y;
+        const h = top - b.min().y;
+        if (h > 0.6) return top - h * 0.15; // the head is the top ~15% of the model
+      }
+    } catch (e) { /* no render bounds on this machine */ }
+    try {
+      if (!this.entity.isValidReference.get()) return null;
+      const b = this.entity.getPhysicsBounds();
+      if (b && b.extents) {
+        const top = b.max().y;
+        const h = top - b.min().y;
+        if (h > 0.6) return top - h * 0.15;
+      }
+    } catch (e) { /* no physics bounds */ }
+    return null;
+  }
+
+  /**
    * Called when this zombie takes damage.
    * Handles headshot detection, damage multipliers, and death triggering.
    */
@@ -1004,12 +1033,14 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
 
     let finalDamage = data.damage;
 
-    // HEADSHOT DETECTION: Check if hit position is above zombie's head height
+    // HEADSHOT DETECTION: Check if the hit is above the model's real head line.
     if (data.hitPos) {
-        const myY = this.entity.position.get().y;
-        // The giant's chest sits above a normal zombie's head. Raise the line with the scale.
-        const headLine = this.isBossZombie ? 3.2 : 1.6;
-        if ((data.hitPos.y - myY) > headLine) {
+        const measured = this.getHeadLineY();
+        // Fallback only: if the engine has no bounds yet, use the old root height.
+        const headLine = measured !== null
+            ? measured
+            : this.entity.position.get().y + (this.isBossZombie ? 3.2 : 1.6);
+        if (data.hitPos.y > headLine) {
              // Boss headshots stay at 2x. The wave bands would erase a giant in a few shots.
              let multiplier = 2;
              if (!this.isBossZombie) {
