@@ -1,12 +1,20 @@
 # Redline: Zombie Assault — Changelog
 
-**Current world version:** v26.1.56 (December 18, 2026)
+**Current world version:** v26.1.57 (December 18, 2026)
 
 **TypeScript:** 4.7.4. That is the compiler shipped with the Horizon desktop editor, and it is the compiler the test build uses. A newer TypeScript on npm would not change this world. `package.json` and `editor_scripts` both stay on 4.7.4.
 
 This December update is what players see on the in-world changelog sign and the notes sign.
 
-**On the in-world sign (v26.1.56, December 18, 2026):** the player who kills the boss sees the same winner banner everyone else sees, then SPEED 3:00.
+**On the in-world sign (v26.1.57, December 18, 2026):** the boss winner gets full health, 3 minutes of speed, and 10,000 XP.
+
+---
+
+## [26.1.57] — 2026-12-18
+
+### Boss
+
+- **LevelManager.ts** — A boss kill now adds 10,000 XP. The reward number was in the script, and the kill never awarded it. Full health and 3 minutes of speed were already given to the killer.
 
 ---
 

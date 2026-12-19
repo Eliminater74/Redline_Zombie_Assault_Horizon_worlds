@@ -12,10 +12,10 @@ class Changelog extends hz.Component<typeof Changelog> {
     const textGizmo = this.entity.as(hz.TextGizmo);
     if (textGizmo) {
         textGizmo.text.set(
-            "=== REDLINE v26.1.56 ===\n" +
+            "=== REDLINE v26.1.57 ===\n" +
             "December 18, 2026\n\n" +
             "• Speed balls sit on the zombie floor, at the same height as the doors.\n" +
-            "• The boss winner sees the same banner everyone else sees, then SPEED 3:00.\n" +
+            "• The boss winner gets full health, 3 minutes of speed, and 10,000 XP.\n" +
             "• Speed balls start on wave 1, land apart, and a kill has a 20% chance to drop one.\n" +
             "• Zombies spawn from the doors. One stuck in a door steps out beside that door.\n" +
             "• Boss health sits under the wave sign and goes away when the boss dies.\n" +

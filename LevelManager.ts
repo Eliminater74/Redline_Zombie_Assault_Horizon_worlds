@@ -182,7 +182,7 @@ class LevelManager extends hz.Component<typeof LevelManager> {
   // EVENT HANDLERS
   // =========================================================================
 
-  private onZombieDeath(data: { zombie: hz.Entity, killer?: hz.Player, seq?: number }) {
+  private onZombieDeath(data: { zombie: hz.Entity, killer?: hz.Player, seq?: number, isBoss?: boolean }) {
     const deathKey = data.zombie?.id?.toString?.() ?? '';
     if (deathKey && data.seq !== undefined) {
       const lastSeq = this.processedZombieDeathSeq.get(deathKey) ?? 0;
@@ -190,7 +190,11 @@ class LevelManager extends hz.Component<typeof LevelManager> {
       this.processedZombieDeathSeq.set(deathKey, data.seq);
     }
     if (!data.killer) return;
-    this.awardXP(data.killer, LevelManager.XP_PER_KILL, "Kill");
+    const killer = this.world.getPlayers().find(p => p.id === data.killer!.id) ?? data.killer;
+    this.awardXP(killer, LevelManager.XP_PER_KILL, "Kill");
+    if (data.isBoss === true) {
+      this.awardXP(killer, LevelManager.XP_PER_BOSS, "Boss");
+    }
   }
 
   private onHeadshot(data: { player: hz.Player }) {
