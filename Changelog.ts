@@ -20,7 +20,7 @@ class Changelog extends hz.Component<typeof Changelog> {
     holdSeconds: { type: hz.PropTypes.Number, default: 8 },
   };
 
-  private readonly version = 'v26.1.59';
+  private readonly version = 'v26.1.60';
   private readonly date = 'December 19, 2026';
 
   /** One user-friendly note per line. */
@@ -38,6 +38,7 @@ class Changelog extends hz.Component<typeof Changelog> {
     "• Wave and session timers sit under the clock. Accuracy shows on your stats.",
     "• Every 4th non-boss wave is a DOUBLE XP ROUND.",
     "• Admin can jump straight to a chosen wave.",
+    "• This sign now plays in pages, so every note gets time to read.",
   ];
 
   /** How many notes fit on one page. */

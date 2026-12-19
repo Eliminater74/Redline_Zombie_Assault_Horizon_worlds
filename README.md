@@ -7,15 +7,24 @@
 [![Repo Size](https://img.shields.io/github/repo-size/Eliminater74/Redline_Zombie_Assault_Horizon_worlds?style=flat&color=orange)](https://github.com/Eliminater74/Redline_Zombie_Assault_Horizon_worlds)
 [![TypeScript](https://img.shields.io/badge/TypeScript-4.7.4-3178C6?style=flat&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Platform](https://img.shields.io/badge/Platform-Meta%20Horizon%20Worlds-blueviolet?style=flat&logo=meta)](https://www.meta.com/horizon-worlds/)
-[![Version](https://img.shields.io/badge/Version-v26.1.59-red?style=flat)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-v26.1.60-red?style=flat)](CHANGELOG.md)
 
 A wave-based zombie survival game built in [Meta Horizon Worlds](https://www.meta.com/horizon-worlds/). Fight through endless waves of increasingly aggressive zombies, earn XP, level up, and compete on five separate leaderboards.
 
-**Current Version:** v26.1.59 (December 19, 2026)
+**Current Version:** v26.1.60 (December 19, 2026)
 
 **TypeScript:** 4.7.4 — the Horizon desktop editor compiles the test build with this version. It was checked on December 13 and left unchanged.
 
 ---
+
+## What's New — v26.1.60
+
+- **Boss traits** — each boss name has one trait: THE BUTCHER hits for 2 health, THE GRAVEKING has 1.4x health, THE HOLLOW SAINT is 1.25x faster, THE RED WARDEN takes 0.75x damage, THE BONE CHOIR attacks 0.65x faster. The trait shows under the boss name and in the popup.
+- **Headshots on every model** — the head line now comes from the zombie's own model box, so the samurai, the lich, bosses, and slopes give the right headshot.
+- **Speed countdown** — a cyan "SPEED m:ss" line counts down under the clock while a speed boost is on.
+- **Low ammo warning** — when a wave is cleared with less than one magazine in reserve, you see "LOW AMMO - GRAB AMMO BOXES".
+- **Changelog sign plays in pages** — 5 notes per page, 8 seconds each (change `holdSeconds`), then it loops. Attach the script to the backboard and assign the Text Gizmo to the `textGizmo` slot.
+- **Ammo drops** — spawn controllers are freed when the box is gone, so long games no longer leak them.
 
 ## What's New — v26.1.59
 
@@ -286,6 +295,7 @@ See [CHANGELOG.md](CHANGELOG.md) for full version history.
 - **Stuck recovery** — persistently stuck zombies are automatically teleported to a valid position
 - **Zombie variants** — Female, Male, Skeleton, Lich, Henchman, Samurai
 - **Boss every 5th wave** — one giant whose model is a random assigned zombie. Titles stay THE BUTCHER, Graveking, Hollow Saint, Red Warden, Bone Choir. At least 5000 health, half speed, and it only takes 45% of a hit. The panel turns red and the name pops up.
+- **Boss traits** — each boss title adds one trait: THE BUTCHER hits for 2 health, THE GRAVEKING has 1.4x health, THE HOLLOW SAINT moves 1.25x faster, THE RED WARDEN takes 0.75x damage, THE BONE CHOIR attacks 0.65x faster. The trait shows under the boss name on the HUD.
 
 ### Spawn System
 

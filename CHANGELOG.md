@@ -1,6 +1,26 @@
 # Redline: Zombie Assault — Changelog
 
-**Current world version:** v26.1.59 (December 19, 2026)
+**Current world version:** v26.1.60 (December 19, 2026)
+
+## [26.1.60] — 2026-12-19
+
+### Boss traits
+- **BossTraits.ts (new) / SpawnManager.ts / Zombie.ts / HUD.ts / PlayerManager.ts / Events.ts** — Each boss name now has one trait. THE BUTCHER hits for 2 health. THE GRAVEKING has 1.4x health. THE HOLLOW SAINT moves 1.25x faster. THE RED WARDEN takes 0.75x damage. THE BONE CHOIR attacks 0.65x faster. Base boss health and speed are unchanged. The trait shows under the boss name on the HUD and in the boss popup. `hitPlayer` takes an optional damage value (default 1).
+
+### Headshots
+- **Zombie.ts** — Headshot detection now uses the zombie model's own bounding box (render bounds, then physics bounds). The head line is the top 15% of that box. Short or tall models (samurai, lich), the 2x boss scale, and slopes now give correct headshot labels. Old 1.6 m / 3.2 m root height stays as a fallback.
+
+### HUD and feedback
+- **Events.ts / PlayerManager.ts / HUD.ts / Gun.ts** — Speed boost now shows a "SPEED m:ss" countdown under the clock. `applySpeedBoost` carries the boost length in seconds.
+- **Gun.ts** — Low ammo callout: when a wave is cleared and the reserve is below one full magazine, the player sees "LOW AMMO - GRAB AMMO BOXES" (at most once every 10 seconds).
+- **Changelog.ts** — The in-world changelog sign now shows pages of 5 notes, holds each page for `holdSeconds` (default 8), and loops. The script can sit on any object (for example the backboard); assign the Text Gizmo to the new `textGizmo` slot. The old setup (script on the Text Gizmo) still works.
+
+### Bug Fixes
+- **WaveManager.ts** — Ammo drop spawn controllers are now unloaded and disposed when a box is picked up or expires, when old boxes are trimmed, at game end, and when a spawn fails. Old boxes no longer leak controllers in long games.
+- **bump-version.sh** — The Changelog.ts step now updates the `version` and `date` fields to match the new sign script.
+
+---
+
 
 ## [26.1.59] — 2026-12-19
 

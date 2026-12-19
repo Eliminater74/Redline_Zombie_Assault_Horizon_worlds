@@ -109,10 +109,15 @@ replace_in_file \
 # 3. Changelog.ts — in-world text gizmo header
 # ---------------------------------------------------------------------------
 echo "[3/4] Changelog.ts"
-# Replace the version number in the UPDATE line (keeps whatever date was there)
-# Also stamp today's date label
+# The sign script keeps the version and the date in two fields.
+replace_in_file \
+    "$SCRIPT_DIR/Changelog.ts" \
+    "private readonly version = 'v${CURRENT_VERSION}';" \
+    "private readonly version = 'v${NEW_VERSION}';"
+# Stamp today's full date (e.g. December 19, 2026) into the date field.
+YEAR=$(date "+%Y")
 perl -i -pe \
-    "s/=== UPDATE v${CURRENT_VERSION}[^=]*/=== UPDATE v${NEW_VERSION} (${DATE_LABEL}) ===/g" \
+    "s/private readonly date = '[^']*';/private readonly date = '${DATE_LABEL}, ${YEAR}';/g" \
     "$SCRIPT_DIR/Changelog.ts"
 echo "  OK    Changelog.ts"
 echo "  NOTE  Update the changelog notes inside Changelog.ts manually."
