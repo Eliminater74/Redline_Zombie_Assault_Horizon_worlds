@@ -92,10 +92,10 @@ const speedDropChance = 0.20;
 const SPEED_WAVE_CARRYOVER = 2;
 
 /** How far above the door floor a speed ball is spawned. */
-const SPEED_DROP_LIFT = 0.15;
+const SPEED_DROP_LIFT = 0.5;
 
 /** Where the visible ball should sit above the door floor after spawn. */
-const SPEED_DROP_SIT = 0.2;
+const SPEED_DROP_SIT = 0.5;
 
 /** A nav point higher than this above a door is a roof or ledge, not the play floor. */
 const SPEED_FLOOR_SLACK = 0.8;
@@ -881,7 +881,7 @@ class WaveManager extends hz.Component<typeof WaveManager> {
 
   /**
    * The spawn lift and the ball mesh are not always the same height.
-   * Pull the root down so the visible ball sits just above the floor.
+   * Move the root so the visible ball sits just above the floor.
    */
   private seatSpeedDrop(root: hz.Entity | null, floorY: number): void {
     if (!root) return;
@@ -904,12 +904,12 @@ class WaveManager extends hz.Component<typeof WaveManager> {
         if (kp.y > visualY) visualY = kp.y;
       }
     } catch {}
-    const dropBy = visualY - (floorY + SPEED_DROP_SIT);
-    if (dropBy < 0.08) return;
+    const shift = visualY - (floorY + SPEED_DROP_SIT);
+    if (Math.abs(shift) < 0.05) return;
     try {
-      root.position.set(new hz.Vec3(rootPos.x, rootPos.y - dropBy, rootPos.z));
+      root.position.set(new hz.Vec3(rootPos.x, rootPos.y - shift, rootPos.z));
     } catch (e) {
-      console.warn("[WaveManager] Could not lower a speed ball", e);
+      console.warn("[WaveManager] Could not set a speed ball height", e);
     }
   }
 

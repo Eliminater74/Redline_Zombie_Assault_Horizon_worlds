@@ -1,12 +1,20 @@
 # Redline: Zombie Assault — Changelog
 
-**Current world version:** v26.1.57 (December 18, 2026)
+**Current world version:** v26.1.58 (December 18, 2026)
 
 **TypeScript:** 4.7.4. That is the compiler shipped with the Horizon desktop editor, and it is the compiler the test build uses. A newer TypeScript on npm would not change this world. `package.json` and `editor_scripts` both stay on 4.7.4.
 
 This December update is what players see on the in-world changelog sign and the notes sign.
 
-**On the in-world sign (v26.1.57, December 18, 2026):** the boss winner gets full health, 3 minutes of speed, and 10,000 XP.
+**On the in-world sign (v26.1.58, December 18, 2026):** speed balls sit just above the zombie floor.
+
+---
+
+## [26.1.58] — 2026-12-18
+
+### Speed balls
+
+- **WaveManager.ts** — Balls were sitting slightly in the floor. They now sit half a meter above the door floor, and a ball that landed low is lifted to that height.
 
 ---
 
