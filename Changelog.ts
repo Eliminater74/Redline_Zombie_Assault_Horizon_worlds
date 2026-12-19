@@ -2,7 +2,9 @@ import * as hz from 'horizon/core';
 
 /**
  * CHANGELOG DISPLAY
- * Attaches to a Text Gizmo (the big sign in the world).
+ * Attach this script to the backboard. Then put the Text Gizmo in the
+ * textGizmo slot on the script.
+ * (If textGizmo is empty, it still works when the script is on the Text Gizmo itself.)
  *
  * The sign shows a few lines at a time: hold, next page, hold, next page,
  * then back to the first page. It loops like a short video.
@@ -12,6 +14,8 @@ import * as hz from 'horizon/core';
  */
 class Changelog extends hz.Component<typeof Changelog> {
   static propsDefinition = {
+    /** The Text Gizmo that shows the notes. Assign it on the backboard. */
+    textGizmo: { type: hz.PropTypes.Entity },
     /** Seconds each page stays on the sign. */
     holdSeconds: { type: hz.PropTypes.Number, default: 8 },
   };
@@ -48,9 +52,15 @@ class Changelog extends hz.Component<typeof Changelog> {
   private pageTimer: number | null = null;
 
   start() {
-    const gizmo = this.entity.as(hz.TextGizmo);
+    // Prefer the Text Gizmo from the slot. Fall back to the entity this script sits on.
+    let gizmo: hz.TextGizmo | null = null;
+    if (this.props.textGizmo) {
+      try { gizmo = this.props.textGizmo.as(hz.TextGizmo); } catch (e) { gizmo = null; }
+      if (!gizmo) console.warn("[Changelog] The textGizmo slot is not a Text Gizmo.");
+    }
+    if (!gizmo) gizmo = this.entity.as(hz.TextGizmo);
     if (!gizmo) {
-      console.warn("[Changelog] Script must be attached to a Text Gizmo.");
+      console.warn("[Changelog] Assign a Text Gizmo to the textGizmo slot on this script.");
       return;
     }
     this.textGizmo = gizmo;
