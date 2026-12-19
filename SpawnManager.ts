@@ -1,6 +1,7 @@
 import * as hz from 'horizon/core';
 import { Events } from 'Events';
 import { spawnLocations } from 'ZombieSpawnPoint';
+import { getBossTrait } from 'BossTraits';
 
 /**
  * SPAWN MANAGER
@@ -150,8 +151,12 @@ export class SpawnManager {
       // 5000 HP plus the damage cut in Zombie.hitZombie is a real fight.
       this.bossHealth = Math.min(Math.max(5000, Math.round(this.currentHealth * 20)), 15000);
       this.bossSpeed = Math.max(0.55, this.currentSpeed * 0.55);
+      // Boss trait: each boss name has its own health and speed multiplier.
+      const trait = getBossTrait(this.bossName);
+      this.bossHealth = Math.round(this.bossHealth * trait.healthMultiplier);
+      this.bossSpeed = this.bossSpeed * trait.speedMultiplier;
       this.controllers.push(sc);
-      console.log(`[SpawnManager] Wave ${this.currentWave} boss is ${pick.name}. ${choices.length} different model(s) assigned. Health ${this.bossHealth}.`);
+      console.log(`[SpawnManager] Wave ${this.currentWave} boss is ${this.bossName || pick.name}${trait.label ? ' (' + trait.label + ')' : ''}. ${choices.length} different model(s) assigned. Health ${this.bossHealth}.`);
       if (choices.length < 2) {
           console.warn('[SpawnManager] Only one zombie prefab is assigned on Wave Manager, so every boss uses that model.');
       }

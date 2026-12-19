@@ -9,6 +9,7 @@ import { HUD_KillFeed } from './HUD_KillFeed';
 import { HUD_PlayerList } from './HUD_PlayerList';
 import { HUD_PlayerStats } from './HUD_PlayerStats';
 import { showCallout } from 'Callouts';
+import { getBossTrait } from 'BossTraits';
 
 /**
  * HUD COMPONENT (Optimized v2.1)
@@ -46,6 +47,8 @@ export class HUD extends ui.UIComponent<typeof HUD> {
   waveScale = new ui.Binding<number>(1);
   waveLabel = new ui.Binding<string>('WAVE');
   bossName = new ui.Binding<string>('');
+  // Short trait text under the boss name, for example HITS HARD.
+  bossTrait = new ui.Binding<string>('');
   bossBarVisible = new ui.Binding<boolean>(false);
   bossHealthWidth = new ui.Binding<string>('100%');
   bossHealthLabel = new ui.Binding<string>('100%');
@@ -526,6 +529,7 @@ export class HUD extends ui.UIComponent<typeof HUD> {
     this.wave.set(data.wave);
     const boss = data.bossName;
     this.bossName.set(boss);
+    this.bossTrait.set(boss ? getBossTrait(boss).label : '');
     this.waveLabel.set(boss ? 'BOSS' : 'WAVE');
     this.waveBorder.set(boss ? '#ff4444' : '#00e5ff');
     if (!boss) this.bossBarVisible.set(false);
@@ -1059,6 +1063,15 @@ export class HUD extends ui.UIComponent<typeof HUD> {
             fontFamily: 'Roboto-Mono', fontWeight: 'bold', letterSpacing: 1,
             marginTop: 2,
             display: this.bossName.derive(name => name ? 'flex' : 'none'),
+          }
+        }),
+        ui.Text({
+          text: this.bossTrait,
+          style: {
+            fontSize: 11, textAlign: 'center', color: '#ffb0a0',
+            fontFamily: 'Roboto-Mono', fontWeight: 'bold', letterSpacing: 1,
+            marginTop: -2,
+            display: this.bossTrait.derive(t => t ? 'flex' : 'none'),
           }
         }),
         ui.View({

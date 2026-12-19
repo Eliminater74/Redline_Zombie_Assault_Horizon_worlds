@@ -14,6 +14,7 @@ import {
   clearPlayerSnapshots,
 } from 'GameState';
 import { PersistenceManager } from 'PersistenceManager';
+import { getBossTrait } from 'BossTraits';
 import { showCallout, showCalloutEveryone, CalloutKind } from 'Callouts';
 
 
@@ -715,11 +716,13 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     if (this.props.HUD) this.sendNetworkEvent(this.props.HUD, Events.viewHealth, { health: newHP, player: data.player });
   }
 
-  hitPlayer(data: { player: hz.Player; pos: hz.Vec3 }) {
+  hitPlayer(data: { player: hz.Player; pos: hz.Vec3; damage?: number }) {
     if (!this.playing) return; 
     const hp = this.getPlayerHealth(data.player);
     if (hp === undefined) return;
-    const newHP = Math.max(0, hp - 1);
+    // Boss traits can raise the hit damage (THE BUTCHER hits for 2). Normal is 1.
+    const dmg = Math.max(1, Math.round(data.damage ?? 1));
+    const newHP = Math.max(0, hp - dmg);
     this.setPlayerHealth(data.player, newHP);
     if (this.props.HUD) this.sendNetworkEvent(this.props.HUD, Events.viewHealth, { health: newHP, player: data.player });
     // Play hit sound at player position
@@ -882,7 +885,8 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
       const waveNum = data.wave;
       this.pendingTimers.push(this.async.setTimeout(() => {
         if (!this.playing || this.currentWave !== waveNum) return;
-        this.popupAlive("BOSS  " + name, 3, 'boss');
+        const trait = getBossTrait(name);
+        this.popupAlive("BOSS  " + name + (trait.label ? " - " + trait.label : ""), 3, 'boss');
       }, 2200));
     }
 

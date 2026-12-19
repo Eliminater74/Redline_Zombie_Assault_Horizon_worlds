@@ -6,6 +6,7 @@ import { alivePlayers, alivePlayerIds, playerHealthMap, ignoredPlayerIds, player
 import { Events } from 'Events';
 import { ZombieNavigator } from 'ZombieNav';
 import { registerZombie, unregisterZombie, IUpdatable } from 'ZombieUpdateManager';
+import { getBossTrait } from 'BossTraits';
 
 // Shared across all Zombie instances — tracks zombie count per target player for cooperative targeting in multiplayer.
 const targetPressure = new Map<number, number>();
@@ -86,6 +87,10 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
   /** Boss zombies are scaled up. Cleared on every revive so a reused mesh shrinks again. */
   private isBossZombie = false;
   private bossName = '';
+  // BOSS TRAITS: per-name multipliers, reset on every revive.
+  private bossHitDamage = 1;
+  private bossDamageTakenMultiplier = 1;
+  private bossAttackCooldownMultiplier = 1;
   /** Last headset bar step already sent, so bullets do not flood the HUD. */
   private lastBossBarStep = -1;
   /** The player this zombie is currently targeting (sticky targeting) */
@@ -755,6 +760,11 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
     if (data.wave) this.spawnWave = data.wave;
     this.isBossZombie = data.isBoss === true;
     this.bossName = data.bossName ?? '';
+    // Boss trait multipliers. Non-boss zombies always get the neutral values.
+    const trait = this.isBossZombie ? getBossTrait(this.bossName) : null;
+    this.bossHitDamage = trait ? trait.hitDamage : 1;
+    this.bossDamageTakenMultiplier = trait ? trait.damageTakenMultiplier : 1;
+    this.bossAttackCooldownMultiplier = trait ? trait.attackCooldownMultiplier : 1;
     this.lastBossBarStep = -1;
     this.holdUntilVisible();
 
@@ -852,7 +862,7 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
 
     // Wave-scaled aggression: faster attacks, wider reach, quicker brain at higher waves (caps at wave 30).
     const waveT = Math.min((this.spawnWave - 1) / 29, 1.0);
-    this.attackCooldown = Math.round(2500 - waveT * 800);    // 2500ms → 1700ms
+    this.attackCooldown = Math.round((2500 - waveT * 800) * this.bossAttackCooldownMultiplier);    // 2500ms → 1700ms
     this.attackRange = this.isBossZombie ? 4.5 : (2.5 + waveT * 0.5);
     this.waveThinkInterval = Math.round(200 - waveT * 80);   // 200ms → 120ms
     this.currentThinkInterval = this.waveThinkInterval;
@@ -1022,7 +1032,8 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
     }
 
     // The giant soaks most of a hit. Without this, an assault rifle deletes 5000 HP in a few seconds.
-    if (this.isBossZombie) finalDamage *= 0.45;
+    // THE RED WARDEN takes even less damage (bossDamageTakenMultiplier 0.75).
+    if (this.isBossZombie) finalDamage *= 0.45 * this.bossDamageTakenMultiplier;
 
     // Apply damage
     this.currentHealth = Math.max(0, this.currentHealth - finalDamage);
@@ -1261,10 +1272,11 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
              const dist = adx * adx + ady * ady + adz * adz;
              if (dist <= (this.attackRange * this.attackRange) + 1) {
                  if (this.isServer()) {
-                     // Deal damage to player
+                     // Deal damage to player (boss traits can raise it, e.g. THE BUTCHER)
                      this.sendLocalBroadcastEvent(Events.hitPlayer, {
                         player: target,
                         pos: this.entity.position.get(),
+                        damage: this.bossHitDamage,
                      });
                  }
              }

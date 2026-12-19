@@ -53,7 +53,7 @@ export const Events = {
   syncState: new hz.NetworkEvent<{ wave: number, isPlaying: boolean }>('syncState'),
 
   // --- PLAYER EVENTS ---
-  hitPlayer: new hz.LocalEvent<{ player: hz.Player, pos: hz.Vec3 }>('hitPlayer'),
+  hitPlayer: new hz.LocalEvent<{ player: hz.Player, pos: hz.Vec3, damage?: number }>('hitPlayer'),
   giveAmmo: new hz.NetworkEvent<{}>('giveAmmo'),
   // Sent to the player who used the admin ammo button. Their gun adds 1000 reserve.
   fillGun: new hz.NetworkEvent<{}>('fillGun'),
