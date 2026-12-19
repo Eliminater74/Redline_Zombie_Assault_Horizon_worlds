@@ -1,12 +1,20 @@
 # Redline: Zombie Assault — Changelog
 
-**Current world version:** v26.1.55 (December 18, 2026)
+**Current world version:** v26.1.56 (December 18, 2026)
 
 **TypeScript:** 4.7.4. That is the compiler shipped with the Horizon desktop editor, and it is the compiler the test build uses. A newer TypeScript on npm would not change this world. `package.json` and `editor_scripts` both stay on 4.7.4.
 
 This December update is what players see on the in-world changelog sign and the notes sign.
 
-**On the in-world sign (v26.1.55, December 18, 2026):** speed balls sit on the zombie floor, at the same height as the doors.
+**On the in-world sign (v26.1.56, December 18, 2026):** the player who kills the boss sees the same winner banner everyone else sees, then SPEED 3:00.
+
+---
+
+## [26.1.56] — 2026-12-18
+
+### Boss
+
+- **PlayerManager.ts** — The other player saw the winner banner, and the killer saw nothing. The speed popup was replacing that banner on the killer, and the death packet's player reference could miss their screen. The killer now gets the winner banner on their own headset, and SPEED 3:00 follows after it.
 
 ---
 

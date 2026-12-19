@@ -420,14 +420,23 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
       this.sendPlayerStats(data.killer);
 
       if (data.isBoss === true) {
-          this.setPlayerHealth(data.killer, 20);
+          // The death packet's player wrapper can miss that player's own popup.
+          const killer = this.world.getPlayers().find(p => p.id === data.killer!.id) ?? data.killer;
+          this.setPlayerHealth(killer, 20);
           if (this.props.HUD) {
-              this.sendNetworkEvent(this.props.HUD, Events.viewHealth, { health: 20, player: data.killer });
+              this.sendNetworkEvent(this.props.HUD, Events.viewHealth, { health: 20, player: killer });
           }
           const bossTitle = data.bossName ? data.bossName : "THE BOSS";
-          const winner = data.killer.name.get();
-          showCalloutEveryone(this.world, "★  " + winner + "  FELLED " + bossTitle + "  ★", 4, 'crown');
-          this.startSpeedBoost(data.killer, "SPEED  3:00", 180000);
+          let winner = "A PLAYER";
+          try { winner = killer.name.get(); } catch {}
+          const banner = "★  " + winner + "  FELLED " + bossTitle + "  ★";
+          showCalloutEveryone(this.world, banner, 4, 'crown');
+          // Show the winner their own banner. The speed line waits so it does not wipe this one.
+          showCallout(this.world, killer, banner, 4, 'crown');
+          this.startSpeedBoost(killer, "SPEED  3:00", 180000, false);
+          this.pendingTimers.push(this.async.setTimeout(() => {
+              showCallout(this.world, killer, "SPEED  3:00", 3, 'speed');
+          }, 4000));
           console.log(`[PlayerManager] Boss reward for ${winner}`);
       }
   }
@@ -496,13 +505,13 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
       this.speedArmTimers.delete(playerId);
   }
 
-  private startSpeedBoost(player: hz.Player, popup: string, durationMs: number = 120000): void {
+  private startSpeedBoost(player: hz.Player, popup: string, durationMs: number = 120000, announce: boolean = true): void {
       try {
           if (!player.isValidReference.get()) return;
       } catch { return; }
       this.applyMoveSpeed(player, true);
       const kind: CalloutKind = popup.indexOf('BOSS') === 0 ? 'boss' : 'speed';
-      showCallout(this.world, player, popup, 3, kind);
+      if (announce) showCallout(this.world, player, popup, 3, kind);
       console.log(`[PlayerManager] Speed boost on for ${player.name.get()}`);
       const existing = this.speedTimers.get(player.id);
       if (existing !== undefined) this.async.clearTimeout(existing);
