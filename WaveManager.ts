@@ -156,8 +156,8 @@ class WaveManager extends hz.Component<typeof WaveManager> {
   /** Timestamp when current wave started (for duration tracking) */
   private waveStartTime: number = 0;
 
-  /** Ammo entities currently on the ground */
-  private spawnedAmmo: hz.Entity[] = [];
+  /** Ammo boxes currently on the ground. One record per spawned box, with its spawn controller. */
+  private ammoDrops: { controller: hz.SpawnController | null, entities: hz.Entity[], ready: boolean, x: number, y: number, z: number }[] = [];
   /** One controller per ball. Position is kept even if the root is not ready yet. */
   private speedDrops: { controller: hz.SpawnController | null, root: hz.Entity | null, x: number, y: number, z: number }[] = [];
   /** The nav mesh the zombies walk. Speed pickups are snapped onto it. */
@@ -247,6 +247,7 @@ class WaveManager extends hz.Component<typeof WaveManager> {
     this.connectNetworkBroadcastEvent(Events.requestWaveReset, this.onWaveReset.bind(this));
     this.connectNetworkBroadcastEvent(Events.requestWaveSkip, this.onWaveSkip.bind(this));
     this.connectNetworkBroadcastEvent(Events.despawnSpeed, this.onDespawnSpeed.bind(this));
+    this.connectNetworkBroadcastEvent(Events.despawnAmmo, this.onDespawnAmmo.bind(this));
   }
 
   start(): void {
@@ -370,29 +371,56 @@ class WaveManager extends hz.Component<typeof WaveManager> {
    * Deletes oldest ammo first if over the limit.
    */
   cleanupOldAmmo(): void {
-    // 1. FILTER: Remove invalid references (ammo picked up by players)
-    // This prevents the list from filling with dead entities
-    this.spawnedAmmo = this.spawnedAmmo.filter(e => {
-        try {
-            return e.isValidReference.get();
-        } catch {
-            return false;
-        }
+    // 1. FILTER: Drop boxes that are gone (picked up, expired, or deleted) and free their controllers.
+    this.ammoDrops = this.ammoDrops.filter(drop => {
+      drop.entities = drop.entities.filter(e => {
+        try { return e.isValidReference.get(); } catch { return false; }
+      });
+      if (drop.entities.length > 0) return true;
+      if (!drop.ready) return true; // spawn still in flight
+      this.releaseAmmoController(drop);
+      return false;
     });
 
-    // 2. TRIM: Delete oldest ammo until we hit the 'keep' limit
-    const keepCount = AMMO_WAVE_CARRYOVER; // 5
-    
-    while (this.spawnedAmmo.length > keepCount) {
-      const oldAmmo = this.spawnedAmmo.shift();
-      if (oldAmmo) {
+    // 2. TRIM: Delete oldest ammo boxes until we hit the 'keep' limit
+    while (this.ammoDrops.length > AMMO_WAVE_CARRYOVER) {
+      const oldAmmo = this.ammoDrops.shift();
+      if (!oldAmmo) break;
+      oldAmmo.entities.forEach(e => {
         try {
-          if (oldAmmo.isValidReference.get()) {
-             this.world.deleteAsset(oldAmmo, true);
+          if (e.isValidReference.get()) {
+             this.world.deleteAsset(e, true);
           }
-        } catch (e) { /* Ignore */ }
-      }
+        } catch (err) { /* Ignore */ }
+      });
+      this.releaseAmmoController(oldAmmo);
     }
+  }
+
+  /** Server: a box was picked up or expired. Remove its record and free the spawn controller. */
+  private onDespawnAmmo(data: { id: string }): void {
+    if (!this.isServer()) return;
+    const index = this.ammoDrops.findIndex(drop => drop.entities.some(e => this.treeHasId(e, data.id)));
+    if (index < 0) return;
+    const drop = this.ammoDrops[index];
+    this.ammoDrops.splice(index, 1);
+    this.releaseAmmoController(drop);
+  }
+
+  /** Unload and dispose an ammo spawn controller so old boxes do not leak. */
+  private releaseAmmoController(drop: { controller: hz.SpawnController | null }): void {
+    const sc = drop.controller;
+    if (!sc) return;
+    drop.controller = null;
+    let finished = false;
+    const done = () => {
+      if (finished) return;
+      finished = true;
+      try { sc.dispose(); } catch (e) { /* ignore */ }
+    };
+    try {
+      sc.unload().then(done).catch(done);
+    } catch (e) { done(); }
   }
 
   // -------------------------------------------------------------------------
@@ -627,11 +655,19 @@ class WaveManager extends hz.Component<typeof WaveManager> {
       // bundle cache, so this is a single async step instead of two sequential round-trips.
       // (Matching the pattern SpawnManager uses for zombies, which has no spawn delay.)
       const sc = new hz.SpawnController(this.props.ammo, pos, rot, hz.Vec3.one);
+      // Track the controller with the box so it can be unloaded and freed when the box is gone.
+      const drop = { controller: sc as hz.SpawnController | null, entities: [] as hz.Entity[], ready: false, x: pos.x, y: pos.y, z: pos.z };
+      this.ammoDrops.push(drop);
       sc.spawn()
         .then(() => {
-          const entities = sc.rootEntities.get();
+          let entities: hz.Entity[] = [];
+          try { entities = sc.rootEntities.get() || []; } catch { entities = []; }
           if (!entities || entities.length === 0) {
             console.warn("[WaveManager] ammo spawn returned no entities.");
+            drop.ready = true;
+            const idx = this.ammoDrops.indexOf(drop);
+            if (idx > -1) this.ammoDrops.splice(idx, 1);
+            this.releaseAmmoController(drop);
             return;
           }
           entities.forEach(e => {
@@ -639,11 +675,16 @@ class WaveManager extends hz.Component<typeof WaveManager> {
               // Toggle false→true forces a replication packet even if AmmoBox.start()
               // already set visible=true (same-value sets are deduped by Horizon).
               try { e.visible.set(false); e.visible.set(true); } catch {}
-              this.spawnedAmmo.push(e);
+              drop.entities.push(e);
             }
           });
+          drop.ready = true;
         }).catch(e => {
           console.error("[WaveManager] Failed to spawn ammo pickup:", e);
+          drop.ready = true;
+          const idx = this.ammoDrops.indexOf(drop);
+          if (idx > -1) this.ammoDrops.splice(idx, 1);
+          this.releaseAmmoController(drop);
         });
     }
 
@@ -694,13 +735,16 @@ class WaveManager extends hz.Component<typeof WaveManager> {
     this.winConditionPending = false; // Reset flag on game end
     this.clearControllers();
     
-    // Cleanup all spawned ammo boxes
-    this.spawnedAmmo.forEach(ammo => {
-      try {
-        this.world.deleteAsset(ammo, true);
-      } catch (e) { /* Ignore if already deleted */ }
+    // Cleanup all spawned ammo boxes and free their spawn controllers
+    this.ammoDrops.forEach(drop => {
+      drop.entities.forEach(ammo => {
+        try {
+          this.world.deleteAsset(ammo, true);
+        } catch (e) { /* Ignore if already deleted */ }
+      });
+      this.releaseAmmoController(drop);
     });
-    this.spawnedAmmo = [];
+    this.ammoDrops = [];
     this.speedDrops.forEach(drop => this.removeSpeedDrop(drop));
     this.speedDrops = [];
   }
