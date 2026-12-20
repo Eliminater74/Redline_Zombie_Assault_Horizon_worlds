@@ -17,7 +17,7 @@
 ## [26.1.61] — 2026-12-19
 
 ### Joke target
-- **Events.ts / Gun.ts / PlayerManager.ts / LevelManager.ts** — A shot that hits a Player now broadcasts `hitJokeTarget`. On the server, PlayerManager checks the name against the new `jokeTargetNames` list (comma separated, upper/lower case ignored, default `BummerTown`, empty turns it off). During a running game, hits on a listed player count like zombie hits: hit sound, "HIT NAME n/5", and the target sees "SHOT BY <shooter>".
+- **Events.ts / Gun.ts / PlayerManager.ts / LevelManager.ts** — A shot that hits a Player now broadcasts `hitJokeTarget`. On the server, PlayerManager checks the name against the new `jokeTargetNames` list (comma separated, upper/lower case ignored, default `bummertownbum`, empty turns it off). During a running game, hits on a listed player count like zombie hits: hit sound, "HIT NAME n/5", and the target sees "SHOT BY <shooter>".
 - **PlayerManager.ts** — At the last hit (`jokeHitsToKill`, default 5), every headset shows a banner for 5 seconds: "★ <killer> PUT DOWN <target> ★". The killer also sees their own copy, so the name is easy to read. The target's real health, score and game are not changed.
 - **PlayerManager.ts / Gun.ts / LevelManager.ts** — Reward for the killer: 500 XP, 20% health (+4 HP, capped at 20), full ammo (new `refillGun` event fills the magazine and reserve), and 2 minutes of speed. The reward line shows after the banner ends so it does not cover the name. The target can be shot again after the kill.
 

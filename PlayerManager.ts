@@ -43,9 +43,9 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     quitTrigger: { type: hz.PropTypes.Entity },
 
     // Joke targets: these players can be shot by others during a game.
-    // Type names separated by commas, for example: BummerTown, TestGuy, Sam.
+    // Type names separated by commas, for example: bummertownbum, TestGuy, Sam.
     // Upper/lower case and extra spaces are ignored. Leave it empty to turn it off.
-    jokeTargetNames: { type: hz.PropTypes.String, default: 'BummerTown' },
+    jokeTargetNames: { type: hz.PropTypes.String, default: 'bummertownbum' },
     // Hits needed to put the joke target down.
     jokeHitsToKill: { type: hz.PropTypes.Number, default: 5 },
   };
@@ -499,7 +499,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
   private onJokeTargetHit(data: { shooter: hz.Player, target: hz.Player, seq: number }): void {
     if (!this.isServer()) return;
     if (!this.playing) return;
-    // Read the comma list: "BummerTown, TestGuy" -> ['bummertown', 'testguy'].
+    // Read the comma list: "bummertownbum, TestGuy" -> ['bummertownbum', 'testguy'].
     const wantedNames = (this.props.jokeTargetNames ?? '')
       .split(',')
       .map(s => s.trim().toLowerCase())
