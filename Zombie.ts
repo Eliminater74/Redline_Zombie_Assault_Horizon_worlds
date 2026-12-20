@@ -135,13 +135,6 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
   private lastVisCheck = 0;
   private lastUprightCheck = 0;
   private readonly appearDelayMs = 3000;
-  // SAFE HOLD: a new zombie that is close to a player stays frozen and harmless
-  // a little longer, up to a hard cap, so an unseen body cannot hurt anyone.
-  private readonly nearPlayerHoldRange = 3;
-  private readonly nearPlayerHoldMs = 3000;
-  private readonly maxSafeHoldMs = 12000;
-  /** Hard time limit (ms since epoch) for the safe hold after a spawn. */
-  private safeHoldCapAt = 0;
   private visPulseTimers: number[] = [];
   private lastProcessedDamageSeq = 0;
   private lastProcessedGunshotSeq = 0;
@@ -401,16 +394,6 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
         try {
             if (!this.entity.visible.get()) this.entity.visible.set(true);
         } catch (e) {}
-    }
-
-    // SAFE HOLD: while a fresh zombie is standing near a player, keep pushing its
-    // hold forward (3 s each check, capped at 12 s from spawn). An invisible body
-    // that someone walks into therefore cannot hit them.
-    if (this.alive && appearNow < this.attackReadyAt && appearNow < this.safeHoldCapAt) {
-        if (this.isPlayerWithin(this.nearPlayerHoldRange)) {
-            const until = Math.min(this.safeHoldCapAt, appearNow + this.nearPlayerHoldMs);
-            if (until > this.attackReadyAt) this.attackReadyAt = until;
-        }
     }
 
     if (this.alive && appearNow < this.attackReadyAt) {
@@ -901,30 +884,9 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
     this.lastAnimSpeed = 0;
   }
 
-  /** True when any known player is within range of this zombie. */
-  private isPlayerWithin(range: number): boolean {
-      const rangeSq = range * range;
-      let myPos: hz.Vec3;
-      try { myPos = this.entity.position.get(); } catch { return false; }
-      let found = false;
-      // Use forEach: Map.values() with for...of needs ES2015 target in the editor build.
-      playerLookupMap.forEach((p) => {
-          if (found) return;
-          try {
-              if (!p || !p.isValidReference.get()) return;
-              const pPos = playerPositionCache.get(p.id) ?? p.position.get();
-              const dx = pPos.x - myPos.x, dy = pPos.y - myPos.y, dz = pPos.z - myPos.z;
-              if (dx * dx + dy * dy + dz * dz <= rangeSq) found = true;
-          } catch { /* skip bad player wrapper */ }
-      });
-      return found;
-  }
-
   /** Invisible bodies were reaching players. Hold still and do not hit until the mesh can arrive. */
   private holdUntilVisible(): void {
-    const heldAt = Date.now();
-    const until = heldAt + this.appearDelayMs;
-    this.safeHoldCapAt = heldAt + this.maxSafeHoldMs;
+    const until = Date.now() + this.appearDelayMs;
     if (this.attackReadyAt < until) this.attackReadyAt = until;
     if (this.attackDamageTimer !== null) {
       this.async.clearTimeout(this.attackDamageTimer);

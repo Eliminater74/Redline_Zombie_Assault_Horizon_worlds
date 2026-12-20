@@ -7,20 +7,25 @@
 [![Repo Size](https://img.shields.io/github/repo-size/Eliminater74/Redline_Zombie_Assault_Horizon_worlds?style=flat&color=orange)](https://github.com/Eliminater74/Redline_Zombie_Assault_Horizon_worlds)
 [![TypeScript](https://img.shields.io/badge/TypeScript-4.7.4-3178C6?style=flat&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Platform](https://img.shields.io/badge/Platform-Meta%20Horizon%20Worlds-blueviolet?style=flat&logo=meta)](https://www.meta.com/horizon-worlds/)
-[![Version](https://img.shields.io/badge/Version-v26.1.62-red?style=flat)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-v26.1.63-red?style=flat)](CHANGELOG.md)
 
 A wave-based zombie survival game built in [Meta Horizon Worlds](https://www.meta.com/horizon-worlds/). Fight through endless waves of increasingly aggressive zombies, earn XP, level up, and compete on five separate leaderboards.
 
-**Current Version:** v26.1.62 (December 19, 2026)
+**Current Version:** v26.1.63 (December 19, 2026)
 
 **TypeScript:** 4.7.4 — the Horizon desktop editor compiles the test build with this version. It was checked on December 13 and left unchanged.
 
 ---
 
+## What's New — v26.1.63
+
+- **Removed the safe hold** — the stage E hold frozen near players made zombies walk oddly. Removed. The 7 m safe spawn stays.
+- **Joke target move** — on the last hit the target moves to another alive spawn point (if alive in the game).
+- **Joke target name** — default is now `bummertownbum`.
+
 ## What's New — v26.1.62
 
 - **Safe spawn** — zombies no longer spawn within 7 m of a living player. If every door is close, the spawn waits a second and retries (max 4 tries, then the farthest door).
-- **Safe hold** — a fresh zombie near a player stays frozen and harmless longer, up to 12 s from spawn, so an invisible body cannot hurt you.
 - **Zombie model preload (editor)** — keep one copy of each zombie model out of sight in the world. Every headset loads them at world load, so spawned zombies show faster.
 
 ## What's New — v26.1.61

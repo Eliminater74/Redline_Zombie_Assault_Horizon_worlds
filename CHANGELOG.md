@@ -1,12 +1,24 @@
 # Redline: Zombie Assault — Changelog
 
-**Current world version:** v26.1.62 (December 19, 2026)
+**Current world version:** v26.1.63 (December 19, 2026)
+
+## [26.1.63] — 2026-12-19
+
+### Changes
+- **Zombie.ts / PlayerManager.ts** — Joke target: on the last hit the target now moves to another alive spawn point (at least 2 m from where they stand) and sees "MOVED TO A NEW SPOT". Health, score and ammo are unchanged.
+- **PlayerManager.ts** — Joke target default name is `bummertownbum`.
+
+### Bug Fixes
+- **Zombie.ts** — Removed the stage E safe hold (added in v26.1.62). It froze zombies near players and made them walk oddly. The normal 3 s appear hold and the safe spawn in SpawnManager stay.
+
+---
+
 
 ## [26.1.62] — 2026-12-19
 
 ### Invisible zombie fixes
 - **SpawnManager.ts** — Safe spawn: a spawn point is used only when it is at least 7 m from every living player (cached player positions). If no door is clear, the spawn waits 1 s and tries again. After 4 retries it uses the door farthest from players, so a wave never stalls. `pickSpawnLocation` picks at random from safe doors only and falls back to the farthest door.
-- **Zombie.ts** — Safe hold: while a fresh zombie is still in its appear hold, if a player is within 3 m its hold moves forward 3 s on each check, up to a hard cap of 12 s from spawn. It stays frozen and cannot hit during this time, so an unseen body that someone walks into cannot hurt them. The normal 3 s hold and the visibility pulses are unchanged.
+- **Zombie.ts** — Safe hold (stage E) was removed in v26.1.63: it made zombies freeze and walk oddly near players. The normal 3 s appear hold is unchanged.
 
 ### Setup note
 - **Editor (no code)** — One copy of each zombie model sits out of sight at the bottom of the world. Every headset loads those models when the world loads, so spawned zombies show sooner. Keep them in the world. Assign WaveManager slots from those same models.
