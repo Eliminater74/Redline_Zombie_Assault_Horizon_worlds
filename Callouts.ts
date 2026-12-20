@@ -1,7 +1,7 @@
 import * as hz from 'horizon/core';
 
 /** Colored banners. Horizon's default popup is black text on a white card. */
-export type CalloutKind = 'wave' | 'boss' | 'crown' | 'ammo' | 'speed' | 'back' | 'warn' | 'heal' | 'info';
+export type CalloutKind = 'wave' | 'boss' | 'crown' | 'ammo' | 'speed' | 'back' | 'warn' | 'heal' | 'info' | 'joke' | 'jokeHit';
 
 function look(kind: CalloutKind): Partial<hz.PopupOptions> {
   switch (kind) {
@@ -11,6 +11,12 @@ function look(kind: CalloutKind): Partial<hz.PopupOptions> {
       return { fontSize: 8, fontColor: hz.Color.fromHex('#ff5c4a'), backgroundColor: hz.Color.fromHex('#2a0909'), playSound: true, showTimer: false };
     case 'crown':
       return { fontSize: 8, fontColor: hz.Color.fromHex('#ffe9a0'), backgroundColor: hz.Color.fromHex('#2a1604'), playSound: true, showTimer: false };
+    case 'joke':
+      // Long joke target banner: small font so the whole line fits on screen.
+      return { fontSize: 3, fontColor: hz.Color.fromHex('#ffe9a0'), backgroundColor: hz.Color.fromHex('#2a1604'), playSound: true, showTimer: false };
+    case 'jokeHit':
+      // Short "HIT NAME 2/5" callout: smaller than the old crown size 8.
+      return { fontSize: 4, fontColor: hz.Color.fromHex('#ffe9a0'), backgroundColor: hz.Color.fromHex('#2a1604'), playSound: false, showTimer: false };
     case 'ammo':
       return { fontSize: 5, fontColor: hz.Color.fromHex('#7dffa6'), backgroundColor: hz.Color.fromHex('#0b2414'), playSound: false, showTimer: false };
     case 'speed':

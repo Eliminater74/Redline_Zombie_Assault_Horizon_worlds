@@ -1,6 +1,14 @@
 # Redline: Zombie Assault — Changelog
 
-**Current world version:** v26.1.64 (December 20, 2026)
+**Current world version:** v26.1.65 (December 20, 2026)
+
+## [26.1.65] — 2026-12-20
+
+### Changes
+- **Callouts.ts / PlayerManager.ts — smaller joke target banner.** The PUT DOWN banner and the reward line used the crown kind (font size 8), which was too large to read when the line is long. New callout kinds: `joke` (font size 3, gold) for the PUT DOWN banner, and `jokeHit` (font size 4, gold) for the "HIT NAME n/5" line and the reward summary line. Text and timing are the same.
+
+---
+
 
 ## [26.1.64] — 2026-12-20
 

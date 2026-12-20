@@ -530,7 +530,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     try { shooterName = shooter.name.get(); } catch {}
 
     if (left > 0) {
-      showCallout(this.world, shooter, "HIT " + targetName.toUpperCase() + "  " + (needed - left) + "/" + needed, 1, 'crown');
+      showCallout(this.world, shooter, "HIT " + targetName.toUpperCase() + "  " + (needed - left) + "/" + needed, 1, 'jokeHit');
       showCallout(this.world, target, "SHOT BY " + shooterName, 1, 'warn');
       return;
     }
@@ -538,8 +538,8 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     // Last hit: banner for everyone (and again for the killer, since the
     // broadcast popup can miss the killer's own headset).
     const banner = "★  " + shooterName + " PUT DOWN " + targetName + "  ★";
-    showCalloutEveryone(this.world, banner, this.jokeBannerSeconds, 'crown');
-    showCallout(this.world, shooter, banner, this.jokeBannerSeconds, 'crown');
+    showCalloutEveryone(this.world, banner, this.jokeBannerSeconds, 'joke');
+    showCallout(this.world, shooter, banner, this.jokeBannerSeconds, 'joke');
     showCallout(this.world, target, targetName + " GOT SHOT BY " + shooterName, this.jokeBannerSeconds, 'warn');
 
     // Put down: move the target to another alive spawn point (not the one they stand on).
@@ -563,7 +563,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     // 4. Speed for 2 minutes. The summary line waits so it does not wipe the banner.
     this.startSpeedBoost(shooter, "SPEED  2:00", 120000, false);
     this.pendingTimers.push(this.async.setTimeout(() => {
-      showCallout(this.world, shooter, "+" + this.jokeXpReward + " XP   +20% HEALTH   +100 AMMO   SPEED 2:00", this.jokeBannerSeconds, 'crown');
+      showCallout(this.world, shooter, "+" + this.jokeXpReward + " XP   +20% HEALTH   +100 AMMO   SPEED 2:00", this.jokeBannerSeconds, 'jokeHit');
     }, this.jokeBannerSeconds * 1000));
     console.log(`[PlayerManager] Joke target: ${shooterName} put down ${targetName}`);
     this.jokeHp = 0;
