@@ -10,6 +10,10 @@ export const Events = {
   hitJokeTarget: new hz.NetworkEvent<{ shooter: hz.Player, target: hz.Player, seq: number }>('hitJokeTarget'),
   // Server tells the killer's HUD and scripts that the joke target went down.
   jokeTargetKill: new hz.NetworkEvent<{ killer: hz.Player }>('jokeTargetKill'),
+  // Joke list admin menu: HUD client asks the server to add/remove/refresh a name.
+  jokeListEdit: new hz.NetworkEvent<{ action: string, name: string, player: hz.Player }>('jokeListEdit'),
+  // Server broadcasts the saved joke list back to the HUD menus.
+  jokeListState: new hz.NetworkEvent<{ names: string[] }>('jokeListState'),
   zombieHitAnim: new hz.NetworkEvent<{ zombie: hz.Entity }>('zombieHitAnim'),
   attackSFX: new hz.NetworkEvent<{ pos: hz.Vec3 }>('attackSFX'),
   playerHeadshot: new hz.LocalEvent<{ player: hz.Player }>("playerHeadshot"), // Server-side notification

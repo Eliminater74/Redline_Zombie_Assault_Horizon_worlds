@@ -7,20 +7,23 @@
 [![Repo Size](https://img.shields.io/github/repo-size/Eliminater74/Redline_Zombie_Assault_Horizon_worlds?style=flat&color=orange)](https://github.com/Eliminater74/Redline_Zombie_Assault_Horizon_worlds)
 [![TypeScript](https://img.shields.io/badge/TypeScript-4.7.4-3178C6?style=flat&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Platform](https://img.shields.io/badge/Platform-Meta%20Horizon%20Worlds-blueviolet?style=flat&logo=meta)](https://www.meta.com/horizon-worlds/)
-[![Version](https://img.shields.io/badge/Version-v26.1.66-red?style=flat)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-v26.1.67-red?style=flat)](CHANGELOG.md)
 
 A wave-based zombie survival game built in [Meta Horizon Worlds](https://www.meta.com/horizon-worlds/). Fight through endless waves of increasingly aggressive zombies, earn XP, level up, and compete on five separate leaderboards.
 
-**Current Version:** v26.1.66 (December 20, 2026)
+**Current Version:** v26.1.67 (December 20, 2026)
 
 **TypeScript:** 4.7.4 — the Horizon desktop editor compiles the test build with this version. It was checked on December 13 and left unchanged.
 
 ---
 
+## What's New — v26.1.67
+
+- **Joke list HUD menu** — admins and mods raise the left hand above the head to open a point-and-click HUD panel. Players online get ADD and REMOVE buttons; the saved joke list has REMOVE buttons. No world triggers or editor fields. Removed the trigger tool from v26.1.66.
+
 ## What's New — v26.1.66
 
-- **Joke list admin tool** — admins and mods can pick any online player with a NEXT trigger, then add or remove that name from the saved joke list with ADD and REMOVE triggers. A Text Gizmo panel shows the list. New GameAdmin props: `jokeNextTrigger`, `jokeAddTrigger`, `jokeRemoveTrigger`, `jokeListDisplay`.
-- The saved world list is merged with the `jokeTargetNames` prop.
+- **Joke list admin tool (replaced in v26.1.67 by the HUD menu with hand gesture; triggers removed).**
 
 ## What's New — v26.1.65
 

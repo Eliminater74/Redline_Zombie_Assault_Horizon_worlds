@@ -10,6 +10,8 @@ import { HUD_PlayerList } from './HUD_PlayerList';
 import { HUD_PlayerStats } from './HUD_PlayerStats';
 import { showCallout } from 'Callouts';
 import { getBossTrait } from 'BossTraits';
+import { HUD_JokeMenu, JokeMenuRow } from 'HUD_JokeMenu';
+import { AccessControl } from 'AccessControl';
 
 /**
  * HUD COMPONENT (Optimized v2.1)
@@ -125,6 +127,16 @@ export class HUD extends ui.UIComponent<typeof HUD> {
   private lastClockTick = 0;
   private clockWatchdog: number | null = null;
 
+  // JOKE LIST ADMIN MENU: opened by raising the left hand above the head.
+  private jokeMenu: HUD_JokeMenu | null = null;
+  private jokeGestureInterval: number | null = null;
+  private jokeGestureWasActive = false;
+  private lastJokeGestureToggle = 0;
+  /** Player ids that have the joke menu open on their headset. */
+  private jokeMenuOpenIds: number[] = [];
+  /** Last saved joke names from the server (lowercase). */
+  private jokeSavedNames: string[] = [];
+
   // WAVE STATE (for headshot multiplier - Global is fine for Wave)
   private currentWave = 1;
   // HORIZON BUG WORKAROUND: Timer/Interval race conditions after destroy — store handle to cancel in dispose().
@@ -146,13 +158,14 @@ export class HUD extends ui.UIComponent<typeof HUD> {
   // PRESTART
   // ---------------------------------------------------------
   preStart(): void {
-    console.log("[HUD] Script Loaded v26.1.66");
+    console.log("[HUD] Script Loaded v26.1.67");
     
     // Initialize Sub-Components if not already done
     if (!this.proximitySensor) this.proximitySensor = new HUD_ProximitySensor(this);
     if (!this.killFeed) this.killFeed = new HUD_KillFeed(this);
     if (!this.playerList) this.playerList = new HUD_PlayerList(this);
     if (!this.playerStats) this.playerStats = new HUD_PlayerStats(this);
+    if (!this.jokeMenu) this.jokeMenu = new HUD_JokeMenu(this);
 
     // Global Events (Not player-specific)
     this.connectCodeBlockEvent(
@@ -175,6 +188,7 @@ export class HUD extends ui.UIComponent<typeof HUD> {
     this.connectNetworkBroadcastEvent(Events.playerJoined, this.onPlayerJoined.bind(this));
     this.connectNetworkBroadcastEvent(Events.updateZombieCount, this.onUpdateZombieCount.bind(this));
     this.connectNetworkBroadcastEvent(Events.updatePlayerList, this.onUpdatePlayerList.bind(this));
+    this.connectNetworkBroadcastEvent(Events.jokeListState, this.onJokeListState.bind(this));
     
     // Local Broadcasts (From other scripts on same client/server)
     this.connectLocalBroadcastEvent(Events.zombieProximity, this.onZombieProximity.bind(this));
@@ -232,6 +246,9 @@ export class HUD extends ui.UIComponent<typeof HUD> {
         this.clockInterval = this.async.setInterval(tick, 1000);
       }
     }, 5000);
+
+    // Joke list admin menu gesture: left hand above the head (ModToolkit check).
+    this.jokeGestureInterval = this.async.setInterval(() => this.checkJokeGesture(), 100);
   }
 
   // ---------------------------------------------------------
@@ -246,6 +263,10 @@ export class HUD extends ui.UIComponent<typeof HUD> {
     if (this.clockWatchdog !== null) {
       this.async.clearInterval(this.clockWatchdog);
       this.clockWatchdog = null;
+    }
+    if (this.jokeGestureInterval !== null) {
+      this.async.clearInterval(this.jokeGestureInterval);
+      this.jokeGestureInterval = null;
     }
     if (this.gameEndInterval !== null) {
       this.async.clearInterval(this.gameEndInterval);
@@ -761,6 +782,7 @@ export class HUD extends ui.UIComponent<typeof HUD> {
     if (!this.killFeed) this.killFeed = new HUD_KillFeed(this);
     if (!this.playerList) this.playerList = new HUD_PlayerList(this);
     if (!this.playerStats) this.playerStats = new HUD_PlayerStats(this);
+    if (!this.jokeMenu) this.jokeMenu = new HUD_JokeMenu(this);
 
     // Phone clients draw a joystick on the bottom left and action buttons on
     // the bottom right, on top of this panel. Lift those HUD pieces.
@@ -784,12 +806,112 @@ export class HUD extends ui.UIComponent<typeof HUD> {
         this.clockView(phone),
         ...(phone ? [this.crosshairView()] : []),
         this.gameEndingOverlay(),
+        this.jokeMenu.createView(),
       ],
       style: {
         width: '100%',
         height: '100%',
       }
     });
+  }
+
+  // =========================================================
+  // JOKE LIST ADMIN MENU (admins and mods only)
+  // =========================================================
+
+  /** Polls the local player's left hand. Hand above the head toggles the menu. */
+  private checkJokeGesture(): void {
+    if (!this.jokeMenu) return;
+    let local: hz.Player | null = null;
+    try { local = this.world.getLocalPlayer(); } catch { local = null; }
+    if (!local) return;
+    let allowed = false;
+    try { allowed = AccessControl.isModOrHigher(local); } catch { allowed = false; }
+    if (!allowed) return;
+    let active = false;
+    try { active = local.leftHand.position.get().y > local.head.position.get().y + 0.3; } catch { active = false; }
+    const now = Date.now();
+    if (active && !this.jokeGestureWasActive && now - this.lastJokeGestureToggle >= 1000) {
+      this.lastJokeGestureToggle = now;
+      this.toggleJokeMenu(local);
+    }
+    this.jokeGestureWasActive = active;
+  }
+
+  private toggleJokeMenu(player: hz.Player): void {
+    if (!this.jokeMenu) return;
+    if (this.jokeMenuOpenIds.indexOf(player.id) !== -1) {
+      this.jokeMenuClose(player);
+      return;
+    }
+    this.jokeMenuOpenIds.push(player.id);
+    this.jokeMenu.visible.set(true, [player]);
+    this.jokeMenu.status.set('', [player]);
+    this.jokeMenu.saved.set([], [player]);
+    this.jokeMenu.online.set([], [player]);
+    this.refreshJokeOnline(player);
+    // Ask the server for the saved list.
+    try { this.sendNetworkBroadcastEvent(Events.jokeListEdit, { action: 'refresh', name: '', player }); } catch {}
+  }
+
+  /** Called by the menu CLOSE button. */
+  jokeMenuClose(player: hz.Player): void {
+    if (!this.jokeMenu) return;
+    const idx = this.jokeMenuOpenIds.indexOf(player.id);
+    if (idx !== -1) this.jokeMenuOpenIds.splice(idx, 1);
+    this.jokeMenu.visible.set(false, [player]);
+    this.jokeMenu.online.set([], [player]);
+    this.jokeMenu.saved.set([], [player]);
+    this.jokeMenu.status.set('', [player]);
+  }
+
+  /** Called by the menu ADD / REMOVE buttons. */
+  jokeMenuRequest(player: hz.Player, action: string, name: string): void {
+    let allowed = false;
+    try { allowed = AccessControl.isModOrHigher(player); } catch { allowed = false; }
+    if (!allowed) return;
+    if (this.jokeMenu) {
+      this.jokeMenu.status.set(action === 'add' ? 'Adding ' + name + '...' : 'Removing ' + name + '...', [player]);
+    }
+    try { this.sendNetworkBroadcastEvent(Events.jokeListEdit, { action, name, player }); } catch {}
+  }
+
+  private refreshJokeOnline(player: hz.Player): void {
+    if (!this.jokeMenu) return;
+    const rows: JokeMenuRow[] = [];
+    let serverId = -1;
+    try { serverId = this.world.getServerPlayer().id; } catch {}
+    try {
+      this.world.getPlayers().forEach(p => {
+        try {
+          if (!p || p.id === serverId) return;
+          const name = p.name.get();
+          if (!name) return;
+          rows.push({ name, onList: this.jokeSavedNames.indexOf(name.toLowerCase()) !== -1 });
+        } catch {}
+      });
+    } catch {}
+    rows.sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
+    this.jokeMenu.online.set(rows, [player]);
+  }
+
+  /** Server broadcast with the saved joke list. Redraws every open menu. */
+  private onJokeListState(data: { names: string[] }): void {
+    this.jokeSavedNames = Array.isArray(data.names) ? data.names.slice() : [];
+    if (!this.jokeMenu || this.jokeMenuOpenIds.length === 0) return;
+    let players: hz.Player[] = [];
+    try { players = this.world.getPlayers(); } catch {}
+    for (let i = 0; i < this.jokeMenuOpenIds.length; i++) {
+      const id = this.jokeMenuOpenIds[i];
+      let p: hz.Player | null = null;
+      for (let j = 0; j < players.length; j++) {
+        try { if (players[j].id === id) { p = players[j]; break; } } catch {}
+      }
+      if (!p) continue;
+      this.jokeMenu.saved.set(this.jokeSavedNames.slice(), [p]);
+      this.jokeMenu.status.set('', [p]);
+      this.refreshJokeOnline(p);
+    }
   }
 
   // Red flash overlay (Fixed to avoid nested Binding type error)

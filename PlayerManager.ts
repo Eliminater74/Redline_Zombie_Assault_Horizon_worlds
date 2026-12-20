@@ -16,6 +16,7 @@ import {
 import { PersistenceManager } from 'PersistenceManager';
 import { getBossTrait } from 'BossTraits';
 import { showCallout, showCalloutEveryone, CalloutKind } from 'Callouts';
+import { AccessControl } from 'AccessControl';
 
 
 class PlayerManager extends hz.Component<typeof PlayerManager> {
@@ -284,6 +285,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     this.connectNetworkBroadcastEvent(Events.requestSpeedBoost, this.onSpeedPickedUp.bind(this));
     this.connectNetworkBroadcastEvent(Events.adminSpeedArm, this.onAdminSpeedArm.bind(this));
     this.connectNetworkBroadcastEvent(Events.hitJokeTarget, this.onJokeTargetHit.bind(this));
+    this.connectNetworkBroadcastEvent(Events.jokeListEdit, this.onJokeListEdit.bind(this));
     
     // NEW: Listen for zombie moans (ambient sounds)
     this.connectLocalBroadcastEvent(Events.zombieMoan, this.onZombieMoan.bind(this));
@@ -577,6 +579,72 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     }, this.jokeBannerSeconds * 1000));
     console.log(`[PlayerManager] Joke target: ${shooterName} put down ${targetName}`);
     this.jokeHp = 0;
+  }
+
+  /** Saved world joke list (lowercase, no duplicates). */
+  private readJokeList(): string[] {
+    try {
+      const raw = this.world.persistentStorageWorld.getWorldVariable<string[]>(GameConfig.JOKE_LIST_KEY);
+      if (!Array.isArray(raw)) return [];
+      const out: string[] = [];
+      raw.forEach(n => {
+        const s = String(n).trim().toLowerCase();
+        if (s.length > 0 && out.indexOf(s) === -1) out.push(s);
+      });
+      return out;
+    } catch { return []; }
+  }
+
+  private saveJokeList(list: string[]): void {
+    try {
+      this.world.persistentStorageWorld.setWorldVariableAcrossAllInstancesAsync<string[]>(GameConfig.JOKE_LIST_KEY, list)
+        .catch(e => console.warn("[PlayerManager] Could not save joke list: " + e));
+    } catch (e) {
+      console.warn("[PlayerManager] Could not save joke list: " + e);
+    }
+  }
+
+  /**
+   * HUD joke menu request (admins and mods only).
+   * action: 'refresh' sends the saved list, 'add' and 'remove' change it.
+   */
+  private onJokeListEdit(data: { action: string, name: string, player: hz.Player }): void {
+    if (!this.isServer()) return;
+    const admin = data.player;
+    let allowed = false;
+    try { allowed = !!admin && admin.isValidReference.get() && AccessControl.isModOrHigher(admin); } catch { allowed = false; }
+    if (!allowed) return;
+
+    const action = data.action;
+    let list = this.readJokeList();
+    if (action === 'refresh') {
+      this.sendNetworkBroadcastEvent(Events.jokeListState, { names: list });
+      return;
+    }
+
+    const shownName = (data.name ?? '').trim();
+    const key = shownName.toLowerCase();
+    if (!key) return;
+
+    if (action === 'add') {
+      if (list.indexOf(key) === -1) {
+        list.push(key);
+        this.saveJokeList(list);
+        showCallout(this.world, admin, "ADDED " + shownName + " TO JOKE LIST", 3, 'info');
+      } else {
+        showCallout(this.world, admin, shownName + " IS ALREADY ON THE JOKE LIST", 2, 'warn');
+      }
+    } else if (action === 'remove') {
+      const idx = list.indexOf(key);
+      if (idx !== -1) {
+        list.splice(idx, 1);
+        this.saveJokeList(list);
+        showCallout(this.world, admin, "REMOVED " + shownName + " FROM JOKE LIST", 3, 'info');
+      } else {
+        showCallout(this.world, admin, shownName + " IS NOT ON THE JOKE LIST", 2, 'warn');
+      }
+    }
+    this.sendNetworkBroadcastEvent(Events.jokeListState, { names: list });
   }
 
   /**

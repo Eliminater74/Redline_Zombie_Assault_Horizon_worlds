@@ -3,7 +3,6 @@ import { Events } from 'Events';
 import { AccessControl } from 'AccessControl';
 import { GameConfig } from 'GameConfig';
 import { PersistenceManager } from 'PersistenceManager';
-import { showCallout } from 'Callouts';
 
 /**
  * GAME ADMIN
@@ -50,13 +49,6 @@ class GameAdmin extends hz.Component<typeof GameAdmin> {
     lobbySpawn: { type: hz.PropTypes.Entity },
     deniedSFX: { type: hz.PropTypes.Entity },
     grantedSFX: { type: hz.PropTypes.Entity },
-
-    // Joke target list tool (admins and mods only).
-    // Step on next to pick an online player, then add or remove that player.
-    jokeNextTrigger: { type: hz.PropTypes.Entity },
-    jokeAddTrigger: { type: hz.PropTypes.Entity },
-    jokeRemoveTrigger: { type: hz.PropTypes.Entity },
-    jokeListDisplay: { type: hz.PropTypes.Entity },
   };
 
   private isHolding = false;
@@ -64,8 +56,6 @@ class GameAdmin extends hz.Component<typeof GameAdmin> {
   private readonly holdDuration = 10;
   private holdTimer: number | null = null;
   private statusClearTimer: number | null = null;
-  /** Name picked with the NEXT trigger (last online player shown to an admin). */
-  private jokeSelectionName = '';
 
   start() {}
 
@@ -82,8 +72,6 @@ class GameAdmin extends hz.Component<typeof GameAdmin> {
 
   preStart() {
     this.setupTriggers();
-    this.setupJokeTool();
-    this.updateJokeDisplay();
     this.connectNetworkBroadcastEvent(Events.statusReport, this.onStatusReport.bind(this));
   }
 
@@ -183,174 +171,6 @@ class GameAdmin extends hz.Component<typeof GameAdmin> {
 
   private checkAccess(player: hz.Player): boolean {
     return AccessControl.hasAccess(player, this.entity);
-  }
-
-  // ------------------------------------------------------------------
-  // JOKE TARGET LIST TOOL (admins and mods only)
-  // ------------------------------------------------------------------
-
-  private setupJokeTool(): void {
-    const guard = (player: hz.Player): boolean => {
-      let allowed = false;
-      try { allowed = AccessControl.isModOrHigher(player); } catch { allowed = false; }
-      if (!allowed) {
-        this.playSfx(this.props.deniedSFX);
-        this.showStatus("❌ ACCESS DENIED");
-        try { showCallout(this.world, player, "ACCESS DENIED", 2, 'warn'); } catch {}
-      }
-      return allowed;
-    };
-
-    if (this.props.jokeNextTrigger) {
-      this.connectCodeBlockEvent(this.props.jokeNextTrigger, hz.CodeBlockEvents.OnPlayerEnterTrigger, (player: hz.Player) => {
-        if (!guard(player)) return;
-        this.jokeNextPlayer(player);
-      });
-    }
-    if (this.props.jokeAddTrigger) {
-      this.connectCodeBlockEvent(this.props.jokeAddTrigger, hz.CodeBlockEvents.OnPlayerEnterTrigger, (player: hz.Player) => {
-        if (!guard(player)) return;
-        this.jokeAddPlayer(player);
-      });
-    }
-    if (this.props.jokeRemoveTrigger) {
-      this.connectCodeBlockEvent(this.props.jokeRemoveTrigger, hz.CodeBlockEvents.OnPlayerEnterTrigger, (player: hz.Player) => {
-        if (!guard(player)) return;
-        this.jokeRemovePlayer(player);
-      });
-    }
-  }
-
-  /** All real players online now, sorted by name. */
-  private getOnlinePlayers(): hz.Player[] {
-    let serverId = -1;
-    try { serverId = this.world.getServerPlayer().id; } catch {}
-    const players: hz.Player[] = [];
-    try {
-      this.world.getPlayers().forEach(p => {
-        if (p && p.id !== serverId) players.push(p);
-      });
-    } catch {}
-    players.sort((a, b) => {
-      try { return a.name.get().toLowerCase().localeCompare(b.name.get().toLowerCase()); } catch { return 0; }
-    });
-    return players;
-  }
-
-  /** Pick the next online player and popup that name to the admin only. */
-  private jokeNextPlayer(admin: hz.Player): void {
-    const players = this.getOnlinePlayers();
-    if (players.length === 0) {
-      try { showCallout(this.world, admin, "NO PLAYERS ONLINE", 2, 'warn'); } catch {}
-      return;
-    }
-    const want = admin.name.get();
-    // First press picks the admin's own name (or the first player), then goes down the list.
-    let nextName = '';
-    if (this.jokeSelectionName === '') {
-      let first = players[0];
-      for (let i = 0; i < players.length; i++) {
-        try { if (players[i].name.get() === want) { first = players[i]; break; } } catch {}
-      }
-      try { nextName = first.name.get(); } catch {}
-    } else {
-      let cur = -1;
-      for (let i = 0; i < players.length; i++) {
-        try { if (players[i].name.get() === this.jokeSelectionName) { cur = i; break; } } catch {}
-      }
-      const next = players[(cur + 1 + players.length) % players.length];
-      try { nextName = next.name.get(); } catch {}
-    }
-    this.jokeSelectionName = nextName;
-    const onList = this.readJokeList().indexOf(nextName.toLowerCase()) !== -1;
-    try {
-      showCallout(this.world, admin, "JOKE PICK: " + nextName + (onList ? "  [ON LIST]" : "") + "  (NEXT FOR NEXT)", 3, 'info');
-    } catch {}
-    this.updateJokeDisplay();
-  }
-
-  /** The picked player still online? Returns their name, else ''. */
-  private getSelectedJokeName(): string {
-    if (!this.jokeSelectionName) return '';
-    const players = this.getOnlinePlayers();
-    for (let i = 0; i < players.length; i++) {
-      try {
-        if (players[i].name.get() === this.jokeSelectionName) return this.jokeSelectionName;
-      } catch {}
-    }
-    return '';
-  }
-
-  private readJokeList(): string[] {
-    try {
-      const raw = this.world.persistentStorageWorld.getWorldVariable<string[]>(GameConfig.JOKE_LIST_KEY);
-      if (!Array.isArray(raw)) return [];
-      const out: string[] = [];
-      raw.forEach(n => {
-        const s = String(n).trim().toLowerCase();
-        if (s.length > 0 && out.indexOf(s) === -1) out.push(s);
-      });
-      return out;
-    } catch { return []; }
-  }
-
-  private async saveJokeList(list: string[]): Promise<void> {
-    try {
-      await this.world.persistentStorageWorld.setWorldVariableAcrossAllInstancesAsync<string[]>(GameConfig.JOKE_LIST_KEY, list);
-    } catch (e) {
-      console.warn("[GameAdmin] Could not save joke list: " + e);
-    }
-  }
-
-  private jokeAddPlayer(admin: hz.Player): void {
-    const name = this.getSelectedJokeName();
-    if (!name) {
-      try { showCallout(this.world, admin, "PRESS NEXT TO PICK A PLAYER", 2, 'warn'); } catch {}
-      return;
-    }
-    const key = name.trim().toLowerCase();
-    const list = this.readJokeList();
-    if (list.indexOf(key) === -1) {
-      list.push(key);
-      this.saveJokeList(list);
-      this.playSfx(this.props.grantedSFX);
-      try { showCallout(this.world, admin, "ADDED " + name + " TO JOKE LIST", 3, 'info'); } catch {}
-    } else {
-      try { showCallout(this.world, admin, name + " IS ALREADY ON THE JOKE LIST", 2, 'warn'); } catch {}
-    }
-    this.updateJokeDisplay();
-  }
-
-  private jokeRemovePlayer(admin: hz.Player): void {
-    const name = this.getSelectedJokeName();
-    if (!name) {
-      try { showCallout(this.world, admin, "PRESS NEXT TO PICK A PLAYER", 2, 'warn'); } catch {}
-      return;
-    }
-    const key = name.trim().toLowerCase();
-    const list = this.readJokeList();
-    const idx = list.indexOf(key);
-    if (idx !== -1) {
-      list.splice(idx, 1);
-      this.saveJokeList(list);
-      this.playSfx(this.props.grantedSFX);
-      try { showCallout(this.world, admin, "REMOVED " + name + " FROM JOKE LIST", 3, 'info'); } catch {}
-    } else {
-      try { showCallout(this.world, admin, name + " IS NOT ON THE JOKE LIST", 2, 'warn'); } catch {}
-    }
-    this.updateJokeDisplay();
-  }
-
-  /** Redraw the joke list panel: saved names + the picked player. */
-  private updateJokeDisplay(): void {
-    const display = this.props.jokeListDisplay?.as(hz.TextGizmo);
-    if (!display) return;
-    const list = this.readJokeList();
-    let text = "JOKE LIST\n";
-    if (list.length === 0) text += "(empty)\n";
-    else list.forEach((n, i) => { text += (i + 1) + ". " + n + "\n"; });
-    text += this.jokeSelectionName ? "PICKED: " + this.jokeSelectionName : "PICKED: (press NEXT)";
-    display.text.set(text);
   }
 
   private startHoldLoop() {

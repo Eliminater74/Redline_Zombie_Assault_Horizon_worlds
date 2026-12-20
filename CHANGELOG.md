@@ -1,10 +1,22 @@
 # Redline: Zombie Assault — Changelog
 
-**Current world version:** v26.1.66 (December 20, 2026)
+**Current world version:** v26.1.67 (December 20, 2026)
+
+## [26.1.67] — 2026-12-20
+
+### Changes
+- **HUD joke list menu (replaces the trigger tool from v26.1.66).** New `HUD_JokeMenu.ts` adds a point-and-click panel to the HUD for admins and mods only. Open or close it by raising the left hand above the head (`leftHand.position.y > head.position.y + 0.3`, the same check as the ModToolkit gesture manager, checked every 100 ms, 1 s debounce, 0.3 threshold). No world triggers or new editor fields.
+- **Menu contents:** PLAYERS ONLINE with ADD and REMOVE buttons per player (ON shows when a player is already listed), JOKE LIST with a REMOVE button per saved name (works when the player is offline), a status line, and a CLOSE button.
+- **HUD.ts / PlayerManager.ts / Events.ts:** new events `jokeListEdit` (HUD asks the server to refresh, add or remove) and `jokeListState` (server broadcasts the saved list). PlayerManager checks `AccessControl.isModOrHigher` on the server, changes the saved world list, shows the result popup to the admin, and broadcasts the new list. The saved list is still merged with `jokeTargetNames`.
+- **GameAdmin.ts:** the joke trigger tool fields (`jokeNextTrigger`, `jokeAddTrigger`, `jokeRemoveTrigger`, `jokeListDisplay`) and methods from v26.1.66 were removed.
+
+---
+
 
 ## [26.1.66] — 2026-12-20
 
 ### Changes
+- **Replaced in v26.1.67 by the HUD joke menu (hand gesture, no triggers).**
 - **GameAdmin.ts — joke list tool for admins and mods.** New GameAdmin props: `jokeNextTrigger`, `jokeAddTrigger`, `jokeRemoveTrigger`, and `jokeListDisplay` (Text Gizmo). Admins and mods step on NEXT to pick an online player, then ADD or REMOVE to change that player in the saved joke list. Other players get ACCESS DENIED. Popups go only to the admin or mod. The panel shows the saved list and the picked player.
 - **GameConfig.ts** — new world variable key `JOKE_LIST_KEY` (`WorldData:jokeTargetList`), saved across servers with `persistentStorageWorld.setWorldVariableAcrossAllInstancesAsync`.
 - **PlayerManager.ts** — the joke target check now merges `jokeTargetNames` from the prop with the saved world list.
