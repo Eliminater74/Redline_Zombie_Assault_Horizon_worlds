@@ -7,15 +7,22 @@
 [![Repo Size](https://img.shields.io/github/repo-size/Eliminater74/Redline_Zombie_Assault_Horizon_worlds?style=flat&color=orange)](https://github.com/Eliminater74/Redline_Zombie_Assault_Horizon_worlds)
 [![TypeScript](https://img.shields.io/badge/TypeScript-4.7.4-3178C6?style=flat&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Platform](https://img.shields.io/badge/Platform-Meta%20Horizon%20Worlds-blueviolet?style=flat&logo=meta)](https://www.meta.com/horizon-worlds/)
-[![Version](https://img.shields.io/badge/Version-v26.1.60-red?style=flat)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-v26.1.61-red?style=flat)](CHANGELOG.md)
 
 A wave-based zombie survival game built in [Meta Horizon Worlds](https://www.meta.com/horizon-worlds/). Fight through endless waves of increasingly aggressive zombies, earn XP, level up, and compete on five separate leaderboards.
 
-**Current Version:** v26.1.60 (December 19, 2026)
+**Current Version:** v26.1.61 (December 19, 2026)
 
 **TypeScript:** 4.7.4 — the Horizon desktop editor compiles the test build with this version. It was checked on December 13 and left unchanged.
 
 ---
+
+## What's New — v26.1.61
+
+- **Joke target** — during a game, shots can hit a player on the joke list. New property on PlayerManager: `jokeTargetNames` (comma list, default `BummerTown`; empty turns it off) and `jokeHitsToKill` (default 5).
+- **Put down banner** — at the last hit, everyone sees "★ <killer> PUT DOWN <target> ★" for 5 seconds. The target's real health and game are not changed.
+- **Killer reward** — 500 XP, 20% health, full ammo, and 2 minutes of speed.
+- **Boss speed timer** — a boss kill now shows SPEED 3:00 and counts down the real 3 minutes. Speed balls and admin speed still show 2:00.
 
 ## What's New — v26.1.60
 

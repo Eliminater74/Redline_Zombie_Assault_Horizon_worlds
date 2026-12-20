@@ -20,7 +20,7 @@ class Changelog extends hz.Component<typeof Changelog> {
     holdSeconds: { type: hz.PropTypes.Number, default: 8 },
   };
 
-  private readonly version = 'v26.1.60';
+  private readonly version = 'v26.1.61';
   private readonly date = 'December 19, 2026';
 
   /** One user-friendly note per line. */
@@ -31,6 +31,8 @@ class Changelog extends hz.Component<typeof Changelog> {
     "• The last living player gets one SECOND WIND at half health.",
     "• Boss XP is 1,500. Phone headshots pay 40 XP. Ammo drops rise with the wave.",
     "• Bosses now have traits: THE BUTCHER hits harder, THE GRAVEKING has more health, and more.",
+    "• Boss kill speed now counts down the full 3:00.",
+    "• Try to put down BUMMERTOWN in a game: 500 XP, full ammo, and 2 minutes of speed.",
     "• Speed boost shows a countdown under the clock.",
     "• Low ammo warning when a wave is cleared.",
     "• Headshots now land true on every zombie model and on slopes.",
