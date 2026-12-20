@@ -906,15 +906,18 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
       const rangeSq = range * range;
       let myPos: hz.Vec3;
       try { myPos = this.entity.position.get(); } catch { return false; }
-      for (const p of playerLookupMap.values()) {
+      let found = false;
+      // Use forEach: Map.values() with for...of needs ES2015 target in the editor build.
+      playerLookupMap.forEach((p) => {
+          if (found) return;
           try {
-              if (!p || !p.isValidReference.get()) continue;
+              if (!p || !p.isValidReference.get()) return;
               const pPos = playerPositionCache.get(p.id) ?? p.position.get();
               const dx = pPos.x - myPos.x, dy = pPos.y - myPos.y, dz = pPos.z - myPos.z;
-              if (dx * dx + dy * dy + dz * dz <= rangeSq) return true;
+              if (dx * dx + dy * dy + dz * dz <= rangeSq) found = true;
           } catch { /* skip bad player wrapper */ }
-      }
-      return false;
+      });
+      return found;
   }
 
   /** Invisible bodies were reaching players. Hold still and do not hit until the mesh can arrive. */
