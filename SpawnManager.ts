@@ -2,6 +2,7 @@ import * as hz from 'horizon/core';
 import { Events } from 'Events';
 import { spawnLocations } from 'ZombieSpawnPoint';
 import { getBossTrait } from 'BossTraits';
+import { alivePlayers, playerPositionCache } from 'GameState';
 
 /**
  * SPAWN MANAGER
@@ -15,6 +16,12 @@ const ZOMBIE_REMOVAL_DELAY = 4.0; // Seconds — allow death animation to finish
 const SPAWN_STAGGER_MS = 400;
 const MAX_SPAWNING = 3;
 const JANITOR_STUCK_MS = 150000;
+// SAFE SPAWN: do not spawn a zombie within this distance of a living player.
+const SAFE_SPAWN_DIST = 7;
+const SAFE_SPAWN_DIST_SQ = SAFE_SPAWN_DIST * SAFE_SPAWN_DIST;
+// If every door is close to a player, wait 1s and retry. After this many retries,
+// spawn at the door farthest from players so the wave never stalls.
+const UNSAFE_RETRY_LIMIT = 4;
 
 export class SpawnManager {
   // CONFIG
@@ -64,6 +71,8 @@ export class SpawnManager {
   // that outlives the wave will otherwise decrement the next wave's remaining count
   // and call spawn() on a controller startWave already disposed.
   private pendingSpawnTimers: number[] = [];
+  /** Consecutive waits because every spawn point was too close to a player. */
+  private unsafeSpawnRetries = 0;
 
   constructor(world: hz.World, component: hz.Component<any>, async: any, props: any) {
     this.world = world;
@@ -88,6 +97,7 @@ export class SpawnManager {
       this.waveTotalZombies = totalZombies;
       this.pendingSpawnCount = 0;
       this.killedZombiesCount = 0;
+      this.unsafeSpawnRetries = 0;
       this.zombieToController.clear();
       this.reservedControllers.clear();
       this.clearSpawnRetry();
@@ -339,8 +349,45 @@ export class SpawnManager {
       });
   }
 
+  /** Squared distance from a spawn point to the nearest living player. Infinity if no player. */
+  private nearestPlayerDistSq(location: hz.Entity): number {
+      let pos: hz.Vec3;
+      try { pos = location.position.get(); } catch { return Infinity; }
+      const players = alivePlayers.length > 0 ? alivePlayers : this.world.getPlayers();
+      let closest = Infinity;
+      for (let i = 0; i < players.length; i++) {
+          const p = players[i];
+          try {
+              if (!p || !p.isValidReference.get()) continue;
+              const pPos = playerPositionCache.get(p.id) ?? p.position.get();
+              const dx = pPos.x - pos.x, dy = pPos.y - pos.y, dz = pPos.z - pos.z;
+              const dSq = dx * dx + dy * dy + dz * dz;
+              if (dSq < closest) closest = dSq;
+          } catch { /* skip bad player wrapper */ }
+      }
+      return closest;
+  }
+
+  /** True if at least one spawn point is far enough from every living player. */
+  private hasSafeSpawnLocation(candidates: hz.Entity[]): boolean {
+      for (let i = 0; i < candidates.length; i++) {
+          if (this.nearestPlayerDistSq(candidates[i]) >= SAFE_SPAWN_DIST_SQ) return true;
+      }
+      return false;
+  }
+
   private pickSpawnLocation(candidates: hz.Entity[]): hz.Entity {
-      return candidates[Math.floor(Math.random() * candidates.length)];
+      // Prefer a door at least SAFE_SPAWN_DIST from every player.
+      const safe = candidates.filter(loc => this.nearestPlayerDistSq(loc) >= SAFE_SPAWN_DIST_SQ);
+      if (safe.length > 0) return safe[Math.floor(Math.random() * safe.length)];
+      // All doors are close (players are standing on them): use the farthest one.
+      let best = candidates[0];
+      let bestDistSq = -1;
+      for (let i = 0; i < candidates.length; i++) {
+          const dSq = this.nearestPlayerDistSq(candidates[i]);
+          if (dSq > bestDistSq) { bestDistSq = dSq; best = candidates[i]; }
+      }
+      return best;
   }
 
   private canScheduleController(sc: hz.SpawnController): boolean {
@@ -401,6 +448,17 @@ export class SpawnManager {
       if (validSpawnLocations.length === 0) {
           this.scheduleSpawnRetry(1000);
           return;
+      }
+      // SAFE SPAWN: never pop a zombie next to a player. Wait a second and retry.
+      // After a few retries, spawn at the door farthest from players so the wave never stalls.
+      if (!this.hasSafeSpawnLocation(validSpawnLocations)) {
+          if (this.unsafeSpawnRetries < UNSAFE_RETRY_LIMIT) {
+              this.unsafeSpawnRetries++;
+              this.scheduleSpawnRetry(1000);
+              return;
+          }
+      } else {
+          this.unsafeSpawnRetries = 0;
       }
 
       const availableWorkers = this.controllers.filter(sc => {
