@@ -42,9 +42,10 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     // Quit trigger - players step on this to leave the game voluntarily
     quitTrigger: { type: hz.PropTypes.Entity },
 
-    // Joke target: this player can be shot by others during a game.
-    // Leave the name empty to turn it off.
-    jokeTargetName: { type: hz.PropTypes.String, default: 'BummerTown' },
+    // Joke targets: these players can be shot by others during a game.
+    // Type names separated by commas, for example: BummerTown, TestGuy, Sam.
+    // Upper/lower case and extra spaces are ignored. Leave it empty to turn it off.
+    jokeTargetNames: { type: hz.PropTypes.String, default: 'BummerTown' },
     // Hits needed to put the joke target down.
     jokeHitsToKill: { type: hz.PropTypes.Number, default: 5 },
   };
@@ -498,14 +499,18 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
   private onJokeTargetHit(data: { shooter: hz.Player, target: hz.Player, seq: number }): void {
     if (!this.isServer()) return;
     if (!this.playing) return;
-    const wanted = (this.props.jokeTargetName ?? '').trim().toLowerCase();
-    if (!wanted) return;
+    // Read the comma list: "BummerTown, TestGuy" -> ['bummertown', 'testguy'].
+    const wantedNames = (this.props.jokeTargetNames ?? '')
+      .split(',')
+      .map(s => s.trim().toLowerCase())
+      .filter(s => s.length > 0);
+    if (wantedNames.length === 0) return;
     if (!data.shooter || !data.target) return;
     if (data.shooter.id === data.target.id) return;
 
     let targetName = '';
     try { targetName = data.target.name.get().trim(); } catch { return; }
-    if (targetName.toLowerCase() !== wanted) return;
+    if (wantedNames.indexOf(targetName.toLowerCase()) === -1) return;
 
     // Drop duplicate or out-of-order packets (same pattern as zombie hits).
     const prevSeq = this.lastJokeHitSeq.get(data.shooter.id) ?? 0;
