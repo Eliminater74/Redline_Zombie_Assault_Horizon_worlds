@@ -1,6 +1,15 @@
 # Redline: Zombie Assault — Changelog
 
-**Current world version:** v26.1.63 (December 19, 2026)
+**Current world version:** v26.1.64 (December 20, 2026)
+
+## [26.1.64] — 2026-12-20
+
+### Bug Fixes
+- **Gun.ts — joke target reward no longer deletes reserve ammo.** `refillAmmo` used to set the reserve back to the weapon default (for example 180), which wiped large reserves such as 10,000. It now adds +100 reserve and fills the magazine, and keeps the current reserve. Callout: "+100 AMMO  CLIP FULL".
+- **PlayerManager.ts** — reward summary line now says "+100 AMMO" instead of "FULL AMMO".
+
+---
+
 
 ## [26.1.63] — 2026-12-19
 

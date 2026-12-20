@@ -61,7 +61,7 @@ export const Events = {
   giveAmmo: new hz.NetworkEvent<{}>('giveAmmo'),
   // Sent to the player who used the admin ammo button. Their gun adds 1000 reserve.
   fillGun: new hz.NetworkEvent<{}>('fillGun'),
-  // Joke target reward: the player's gun refills the magazine and the reserve.
+  // Joke target reward: the player's gun adds 100 reserve and fills the magazine (reserve kept).
   refillGun: new hz.NetworkEvent<{}>('refillGun'),
   // The player who used the admin health button. Server fills them to 100%.
   adminHeal: new hz.NetworkEvent<{ player: hz.Player }>('adminHeal'),

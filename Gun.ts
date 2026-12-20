@@ -588,13 +588,15 @@ export class GunController extends hz.Component<typeof GunController> {
     console.log(`[Gun] Admin ammo +1000 for ${this.owner.name.get()}`);
   }
 
-  /** Joke target reward: full magazine and full reserve, no accuracy reset. */
+  /** Joke target reward: +100 reserve and a full magazine. Never reduces the reserve. */
   refillAmmo() {
     if (!this.isLocal()) return;
-    this.totalAmmo = this.weapon.totalAmmo;
+    // AMMO FIX: do not reset the reserve to the weapon default. That deleted
+    // large reserves (for example 10,000 rounds) on every joke target kill.
+    this.totalAmmo += 100;
     this.ammo = this.weapon.magSize;
     this.sendHUD();
-    try { showCallout(this.world, this.owner, "FULL AMMO", 2, 'ammo'); } catch {}
+    try { showCallout(this.world, this.owner, "+100 AMMO  CLIP FULL", 2, 'ammo'); } catch {}
   }
 
   giveAmmo() {

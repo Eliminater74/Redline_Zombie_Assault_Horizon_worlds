@@ -493,7 +493,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
    * JOKE TARGET
    * A shot hit a player. If that player's name is the joke target, count the hit.
    * At the last hit, everyone sees a banner with the killer's name and the
-   * killer gets 500 XP, 20% health, full ammo and a 2 minute speed boost.
+   * killer gets 500 XP, 20% health, +100 ammo with a full magazine and a 2 minute speed boost.
    * Real health, score and death are not changed for the target.
    */
   private onJokeTargetHit(data: { shooter: hz.Player, target: hz.Player, seq: number }): void {
@@ -558,12 +558,12 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
       this.setPlayerHealth(shooter, newHP);
       if (this.props.HUD) this.sendNetworkEvent(this.props.HUD, Events.viewHealth, { health: newHP, player: shooter });
     }
-    // 3. Full ammo: the shooter's gun fills the magazine and the reserve.
+    // 3. Ammo: +100 reserve and a full magazine. The current reserve is kept.
     this.sendNetworkEvent(shooter, Events.refillGun, {});
     // 4. Speed for 2 minutes. The summary line waits so it does not wipe the banner.
     this.startSpeedBoost(shooter, "SPEED  2:00", 120000, false);
     this.pendingTimers.push(this.async.setTimeout(() => {
-      showCallout(this.world, shooter, "+" + this.jokeXpReward + " XP   +20% HEALTH   FULL AMMO   SPEED 2:00", this.jokeBannerSeconds, 'crown');
+      showCallout(this.world, shooter, "+" + this.jokeXpReward + " XP   +20% HEALTH   +100 AMMO   SPEED 2:00", this.jokeBannerSeconds, 'crown');
     }, this.jokeBannerSeconds * 1000));
     console.log(`[PlayerManager] Joke target: ${shooterName} put down ${targetName}`);
     this.jokeHp = 0;
