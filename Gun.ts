@@ -149,6 +149,7 @@ export class GunController extends hz.Component<typeof GunController> {
     // Now it's safe to bind network events
     this.connectNetworkEvent(this.owner, Events.giveAmmo, this.giveAmmo.bind(this));
     this.connectNetworkEvent(this.owner, Events.fillGun, this.adminBoostAmmo.bind(this));
+    this.connectNetworkEvent(this.owner, Events.refillGun, this.refillAmmo.bind(this));
     this.connectNetworkEvent(this.owner, Events.applySpeedBoost, (data: { boosted: boolean, seconds?: number }) => {
       try {
         this.owner.locomotionSpeed.set(data.boosted ? 8 : 4.5);
@@ -563,6 +564,14 @@ export class GunController extends hz.Component<typeof GunController> {
           // Tag each hit so Zombie.ts can ignore duplicate or stale damage packets.
           seq: ++this.shotSeq,
       });
+    } else if (result.targetType === hz.RaycastTargetType.Player) {
+      // Joke target: a player can be hit by a shot. The server checks the name
+      // and counts the hits, so other players are not affected.
+      this.sendNetworkBroadcastEvent(Events.hitJokeTarget, {
+          shooter: this.owner,
+          target: result.target,
+          seq: ++this.shotSeq,
+      });
     }
 
     this.props.hitVFX?.position.set(result.hitPoint);
@@ -577,6 +586,15 @@ export class GunController extends hz.Component<typeof GunController> {
     this.ammo = this.weapon.magSize;
     this.sendHUD();
     console.log(`[Gun] Admin ammo +1000 for ${this.owner.name.get()}`);
+  }
+
+  /** Joke target reward: full magazine and full reserve, no accuracy reset. */
+  refillAmmo() {
+    if (!this.isLocal()) return;
+    this.totalAmmo = this.weapon.totalAmmo;
+    this.ammo = this.weapon.magSize;
+    this.sendHUD();
+    try { showCallout(this.world, this.owner, "FULL AMMO", 2, 'ammo'); } catch {}
   }
 
   giveAmmo() {

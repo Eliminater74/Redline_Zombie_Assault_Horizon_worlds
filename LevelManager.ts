@@ -35,6 +35,8 @@ class LevelManager extends hz.Component<typeof LevelManager> {
   private static readonly XP_PER_VISIT = 100;         // Award for visiting (showWelcome)
   // BALANCE: was 10000. One boss kill used to skip many levels at once.
   private static readonly XP_PER_BOSS = 1500;
+  // Joke target: the player who puts the joke target down gets this much XP.
+  private static readonly XP_PER_JOKE_TARGET = 500;
 
   // Persistence Keys (from GameConfig)
   private get XP_KEY(): string { return GameConfig.XP_KEY; }
@@ -67,6 +69,7 @@ class LevelManager extends hz.Component<typeof LevelManager> {
 
     // Listen for XP-granting events
     this.connectNetworkBroadcastEvent(Events.zombieDeath, this.onZombieDeath.bind(this));
+    this.connectNetworkBroadcastEvent(Events.jokeTargetKill, this.onJokeTargetKill.bind(this));
     this.connectLocalBroadcastEvent(Events.playerHeadshot, this.onHeadshot.bind(this));
     this.connectNetworkBroadcastEvent(Events.waveComplete, this.onWaveComplete.bind(this));
 
@@ -206,6 +209,14 @@ class LevelManager extends hz.Component<typeof LevelManager> {
     if (data.isBoss === true) {
       this.awardXP(killer, LevelManager.XP_PER_BOSS, "Boss");
     }
+  }
+
+  /** Joke target kill reward: flat 500 XP to the killer. */
+  private onJokeTargetKill(data: { killer: hz.Player }) {
+    if (!this.isServer()) return;
+    if (!data.killer) return;
+    const killer = this.world.getPlayers().find(p => p.id === data.killer!.id) ?? data.killer;
+    this.awardXP(killer, LevelManager.XP_PER_JOKE_TARGET, "Joke Target");
   }
 
   private onHeadshot(data: { player: hz.Player }) {

@@ -41,6 +41,12 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     
     // Quit trigger - players step on this to leave the game voluntarily
     quitTrigger: { type: hz.PropTypes.Entity },
+
+    // Joke target: this player can be shot by others during a game.
+    // Leave the name empty to turn it off.
+    jokeTargetName: { type: hz.PropTypes.String, default: 'BummerTown' },
+    // Hits needed to put the joke target down.
+    jokeHitsToKill: { type: hz.PropTypes.Number, default: 5 },
   };
 
   // --- STATE ---
@@ -96,6 +102,15 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
   private readonly boostedMoveSpeed = 8;
   /** Length of a speed boost in seconds. Sent to the HUD for the countdown. */
   private readonly speedBoostSeconds = 120;
+
+  // JOKE TARGET
+  private readonly jokeXpReward = 500;
+  /** Banner time for the joke kill. 5 seconds so players can read the name. */
+  private readonly jokeBannerSeconds = 5;
+  /** Hits left on the joke target. 0 or less means a fresh round. */
+  private jokeHp = 0;
+  /** Last shot seq seen per shooter, to drop duplicate or stale hit packets. */
+  private lastJokeHitSeq = new Map<number, number>();
 
   private isServer(): boolean {
     return this.entity.owner.get().id === this.world.getServerPlayer().id;
@@ -267,6 +282,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     this.connectLocalBroadcastEvent(Events.speedPickedUp, this.onSpeedPickedUp.bind(this));
     this.connectNetworkBroadcastEvent(Events.requestSpeedBoost, this.onSpeedPickedUp.bind(this));
     this.connectNetworkBroadcastEvent(Events.adminSpeedArm, this.onAdminSpeedArm.bind(this));
+    this.connectNetworkBroadcastEvent(Events.hitJokeTarget, this.onJokeTargetHit.bind(this));
     
     // NEW: Listen for zombie moans (ambient sounds)
     this.connectLocalBroadcastEvent(Events.zombieMoan, this.onZombieMoan.bind(this));
@@ -472,6 +488,76 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
       this.sendPlayerStats(data.player);
   }
 
+  /**
+   * JOKE TARGET
+   * A shot hit a player. If that player's name is the joke target, count the hit.
+   * At the last hit, everyone sees a banner with the killer's name and the
+   * killer gets 500 XP, 20% health, full ammo and a 2 minute speed boost.
+   * Real health, score and death are not changed for the target.
+   */
+  private onJokeTargetHit(data: { shooter: hz.Player, target: hz.Player, seq: number }): void {
+    if (!this.isServer()) return;
+    if (!this.playing) return;
+    const wanted = (this.props.jokeTargetName ?? '').trim().toLowerCase();
+    if (!wanted) return;
+    if (!data.shooter || !data.target) return;
+    if (data.shooter.id === data.target.id) return;
+
+    let targetName = '';
+    try { targetName = data.target.name.get().trim(); } catch { return; }
+    if (targetName.toLowerCase() !== wanted) return;
+
+    // Drop duplicate or out-of-order packets (same pattern as zombie hits).
+    const prevSeq = this.lastJokeHitSeq.get(data.shooter.id) ?? 0;
+    if (data.seq <= prevSeq) return;
+    this.lastJokeHitSeq.set(data.shooter.id, data.seq);
+
+    const needed = Math.max(1, Math.round(this.props.jokeHitsToKill ?? 5));
+    if (this.jokeHp <= 0) this.jokeHp = needed;
+    this.jokeHp--;
+
+    const left = Math.max(0, this.jokeHp);
+    const shooter = this.world.getPlayers().find(p => p.id === data.shooter.id) ?? data.shooter;
+    const target = this.world.getPlayers().find(p => p.id === data.target.id) ?? data.target;
+    try { playZombieHit(target.position.get()); } catch {}
+
+    let shooterName = 'A PLAYER';
+    try { shooterName = shooter.name.get(); } catch {}
+
+    if (left > 0) {
+      showCallout(this.world, shooter, "HIT " + targetName.toUpperCase() + "  " + (needed - left) + "/" + needed, 1, 'crown');
+      showCallout(this.world, target, "SHOT BY " + shooterName, 1, 'warn');
+      return;
+    }
+
+    // Last hit: banner for everyone (and again for the killer, since the
+    // broadcast popup can miss the killer's own headset).
+    const banner = "★  " + shooterName + " PUT DOWN " + targetName + "  ★";
+    showCalloutEveryone(this.world, banner, this.jokeBannerSeconds, 'crown');
+    showCallout(this.world, shooter, banner, this.jokeBannerSeconds, 'crown');
+    showCallout(this.world, target, targetName + " GOT SHOT BY " + shooterName, this.jokeBannerSeconds, 'warn');
+
+    // Reward the killer.
+    // 1. 500 XP: LevelManager listens to jokeTargetKill on the broadcast.
+    this.sendNetworkBroadcastEvent(Events.jokeTargetKill, { killer: shooter });
+    // 2. 20% health (max health is 20, so +4 HP).
+    const hp = this.getPlayerHealth(shooter);
+    if (hp !== undefined && hp > 0) {
+      const newHP = Math.min(20, hp + 4);
+      this.setPlayerHealth(shooter, newHP);
+      if (this.props.HUD) this.sendNetworkEvent(this.props.HUD, Events.viewHealth, { health: newHP, player: shooter });
+    }
+    // 3. Full ammo: the shooter's gun fills the magazine and the reserve.
+    this.sendNetworkEvent(shooter, Events.refillGun, {});
+    // 4. Speed for 2 minutes. The summary line waits so it does not wipe the banner.
+    this.startSpeedBoost(shooter, "SPEED  2:00", 120000, false);
+    this.pendingTimers.push(this.async.setTimeout(() => {
+      showCallout(this.world, shooter, "+" + this.jokeXpReward + " XP   +20% HEALTH   FULL AMMO   SPEED 2:00", this.jokeBannerSeconds, 'crown');
+    }, this.jokeBannerSeconds * 1000));
+    console.log(`[PlayerManager] Joke target: ${shooterName} put down ${targetName}`);
+    this.jokeHp = 0;
+  }
+
   /** Walk speed 4.5 -> 8 for 2 minutes. Another pickup refreshes the timer. */
   onSpeedPickedUp(data: { player: hz.Player }): void {
       if (!this.isServer()) return;
@@ -622,6 +708,8 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
 
     this.currentWave = 1;
     this.playing = true;
+    this.jokeHp = 0;
+    this.lastJokeHitSeq.clear();
     
     // Reset Kills - REMOVED for Lifetime Kills
     // this.playerKills.clear();

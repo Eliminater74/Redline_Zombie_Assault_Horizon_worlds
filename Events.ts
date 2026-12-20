@@ -6,6 +6,10 @@ export const Events = {
   reviveZombie: new hz.NetworkEvent<{ zombie: hz.Entity, health?: number, speed?: number, wave?: number, position?: hz.Vec3, isBoss: boolean, bossName: string }>('reviveZombie'),
   zombieDeath: new hz.NetworkEvent<{ zombie: hz.Entity, killer?: hz.Player, deathPos?: hz.Vec3, seq?: number, isBoss: boolean, bossName: string }>('zombieDeath'),
   hitZombie: new hz.NetworkEvent<{ damage: number, instigator?: hz.Player, hitPos?: hz.Vec3, seq?: number }>('hitZombie'),
+  // Joke target: a shotgun ray hit a player. Broadcast; the server checks the name.
+  hitJokeTarget: new hz.NetworkEvent<{ shooter: hz.Player, target: hz.Player, seq: number }>('hitJokeTarget'),
+  // Server tells the killer's HUD and scripts that the joke target went down.
+  jokeTargetKill: new hz.NetworkEvent<{ killer: hz.Player }>('jokeTargetKill'),
   zombieHitAnim: new hz.NetworkEvent<{ zombie: hz.Entity }>('zombieHitAnim'),
   attackSFX: new hz.NetworkEvent<{ pos: hz.Vec3 }>('attackSFX'),
   playerHeadshot: new hz.LocalEvent<{ player: hz.Player }>("playerHeadshot"), // Server-side notification
@@ -57,6 +61,8 @@ export const Events = {
   giveAmmo: new hz.NetworkEvent<{}>('giveAmmo'),
   // Sent to the player who used the admin ammo button. Their gun adds 1000 reserve.
   fillGun: new hz.NetworkEvent<{}>('fillGun'),
+  // Joke target reward: the player's gun refills the magazine and the reserve.
+  refillGun: new hz.NetworkEvent<{}>('refillGun'),
   // The player who used the admin health button. Server fills them to 100%.
   adminHeal: new hz.NetworkEvent<{ player: hz.Player }>('adminHeal'),
   ammoPickedUp: new hz.LocalEvent<{ player: hz.Player }>('ammoPickedUp'),
