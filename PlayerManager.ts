@@ -86,8 +86,10 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
   // HORIZON BUG WORKAROUND: Timer/Interval race conditions — track ALL one-shot timers so
   // cleanup() can cancel them if the component is destroyed while they're still pending.
   private pendingTimers: number[] = [];
-  /** Active 2-minute speed boost timers, keyed by player id. */
+  /** Active speed boost timers, keyed by player id. */
   private speedTimers = new Map<number, number>();
+  /** When each player's speed boost ends (ms since epoch), so the HUD gets the real time left. */
+  private speedBoostEnds = new Map<number, number>();
   /** Countdown before an admin speed boost, so the teleport back into the game does not wipe it. */
   private speedArmTimers = new Map<number, number>();
   private readonly normalMoveSpeed = 4.5;
@@ -522,6 +524,8 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
       try {
           if (!player.isValidReference.get()) return;
       } catch { return; }
+      // Save the real end time first, so the HUD gets the full length (2:00 pickup, 3:00 boss).
+      this.speedBoostEnds.set(player.id, Date.now() + durationMs);
       this.applyMoveSpeed(player, true);
       const kind: CalloutKind = popup.indexOf('BOSS') === 0 ? 'boss' : 'speed';
       if (announce) showCallout(this.world, player, popup, 3, kind);
@@ -530,6 +534,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
       if (existing !== undefined) this.async.clearTimeout(existing);
       const timer = this.async.setTimeout(() => {
           this.speedTimers.delete(player.id);
+          this.speedBoostEnds.delete(player.id);
           try {
               if (player.isValidReference.get()) {
                   this.applyMoveSpeed(player, false);
@@ -550,10 +555,18 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
       } catch (e) {
           console.warn("[PlayerManager] Speed boost failed", e);
       }
+      // Seconds left in this boost. The boss boost is 180s, pickups and admin are 120s.
+      // Later re-sends (admin re-apply after teleport) keep the same end time.
+      let seconds = 0;
+      if (boosted) {
+          const endsAt = this.speedBoostEnds.get(player.id);
+          const leftMs = endsAt !== undefined ? endsAt - Date.now() : this.speedBoostSeconds * 1000;
+          seconds = Math.max(1, Math.ceil(leftMs / 1000));
+      }
       try {
           this.sendNetworkEvent(player, Events.applySpeedBoost, {
               boosted,
-              seconds: boosted ? this.speedBoostSeconds : 0,
+              seconds,
           });
       } catch (e) {
           console.warn("[PlayerManager] Speed boost event failed", e);
