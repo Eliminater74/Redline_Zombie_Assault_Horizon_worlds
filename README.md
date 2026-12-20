@@ -25,7 +25,7 @@ A wave-based zombie survival game built in [Meta Horizon Worlds](https://www.met
 
 ## What's New — v26.1.61
 
-- **Joke target** — during a game, shots can hit a player on the joke list. New property on PlayerManager: `jokeTargetNames` (comma list, default `bummertownbum`; empty turns it off) and `jokeHitsToKill` (default 5).
+- **Joke target** — during a game, shots can hit a player on the joke list. New property on PlayerManager: `jokeTargetNames` (comma list, default `bummertownbum`; empty turns it off) and `jokeHitsToKill` (default 5). On the last hit the target moves to another alive spawn point (if alive in the game).
 - **Put down banner** — at the last hit, everyone sees "★ <killer> PUT DOWN <target> ★" for 5 seconds. The target's real health and game are not changed.
 - **Killer reward** — 500 XP, 20% health, full ammo, and 2 minutes of speed.
 - **Boss speed timer** — a boss kill now shows SPEED 3:00 and counts down the real 3 minutes. Speed balls and admin speed still show 2:00.

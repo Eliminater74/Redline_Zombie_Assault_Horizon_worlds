@@ -542,6 +542,12 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     showCallout(this.world, shooter, banner, this.jokeBannerSeconds, 'crown');
     showCallout(this.world, target, targetName + " GOT SHOT BY " + shooterName, this.jokeBannerSeconds, 'warn');
 
+    // Put down: move the target to another alive spawn point (not the one they stand on).
+    // Only for a living player in a running game. Real health and score stay untouched.
+    if (this.teleportJokeTarget(target)) {
+      showCallout(this.world, target, "MOVED TO A NEW SPOT", 2, 'info');
+    }
+
     // Reward the killer.
     // 1. 500 XP: LevelManager listens to jokeTargetKill on the broadcast.
     this.sendNetworkBroadcastEvent(Events.jokeTargetKill, { killer: shooter });
@@ -561,6 +567,37 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     }, this.jokeBannerSeconds * 1000));
     console.log(`[PlayerManager] Joke target: ${shooterName} put down ${targetName}`);
     this.jokeHp = 0;
+  }
+
+  /**
+   * Teleport the joke target to a random alive spawn point that is at least 2 m
+   * from where they stand now. Returns true when the player was moved.
+   */
+  private teleportJokeTarget(target: hz.Player): boolean {
+    if (!this.playing) return false;
+    if (this.aliveSpawnPoints.length === 0) return false;
+    let isAliveInGame = false;
+    for (let i = 0; i < alivePlayers.length; i++) {
+      if (alivePlayers[i] && alivePlayers[i].id === target.id) { isAliveInGame = true; break; }
+    }
+    if (!isAliveInGame) return false;
+    let pos: hz.Vec3;
+    try { pos = target.position.get(); } catch { return false; }
+    const farSpots = this.aliveSpawnPoints.filter(sp => {
+      try {
+        const spPos = sp.position.get();
+        const dx = spPos.x - pos.x, dy = spPos.y - pos.y, dz = spPos.z - pos.z;
+        return dx * dx + dy * dy + dz * dz > 4; // more than 2 m away = another spot
+      } catch { return false; }
+    });
+    const spots = farSpots.length > 0 ? farSpots : this.aliveSpawnPoints;
+    const chosen = spots[Math.floor(Math.random() * spots.length)];
+    try {
+      const gizmo = chosen.as(hz.SpawnPointGizmo);
+      if (!gizmo) return false;
+      gizmo.teleportPlayer(target);
+      return true;
+    } catch { return false; }
   }
 
   /** Walk speed 4.5 -> 8 for 2 minutes. Another pickup refreshes the timer. */
