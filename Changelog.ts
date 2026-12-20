@@ -20,7 +20,7 @@ class Changelog extends hz.Component<typeof Changelog> {
     holdSeconds: { type: hz.PropTypes.Number, default: 8 },
   };
 
-  private readonly version = 'v26.1.61';
+  private readonly version = 'v26.1.62';
   private readonly date = 'December 19, 2026';
 
   /** One user-friendly note per line. */
@@ -41,6 +41,7 @@ class Changelog extends hz.Component<typeof Changelog> {
     "• Every 4th non-boss wave is a DOUBLE XP ROUND.",
     "• Admin can jump straight to a chosen wave.",
     "• This sign now plays in pages, so every note gets time to read.",
+    "• Zombies no longer spawn close to players, and new spawns stay harmless near you until they show.",
   ];
 
   /** How many notes fit on one page. */
