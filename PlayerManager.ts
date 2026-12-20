@@ -504,6 +504,16 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
       .split(',')
       .map(s => s.trim().toLowerCase())
       .filter(s => s.length > 0);
+    // Merge the saved world list that admins and mods edit with the joke tool.
+    try {
+      const saved = this.world.persistentStorageWorld.getWorldVariable<string[]>(GameConfig.JOKE_LIST_KEY);
+      if (Array.isArray(saved)) {
+        saved.forEach(n => {
+          const s = String(n).trim().toLowerCase();
+          if (s.length > 0 && wantedNames.indexOf(s) === -1) wantedNames.push(s);
+        });
+      }
+    } catch {}
     if (wantedNames.length === 0) return;
     if (!data.shooter || !data.target) return;
     if (data.shooter.id === data.target.id) return;

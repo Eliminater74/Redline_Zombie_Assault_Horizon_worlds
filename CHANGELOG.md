@@ -1,6 +1,22 @@
 # Redline: Zombie Assault — Changelog
 
-**Current world version:** v26.1.65 (December 20, 2026)
+**Current world version:** v26.1.66 (December 20, 2026)
+
+## [26.1.66] — 2026-12-20
+
+### Changes
+- **GameAdmin.ts — joke list tool for admins and mods.** New GameAdmin props: `jokeNextTrigger`, `jokeAddTrigger`, `jokeRemoveTrigger`, and `jokeListDisplay` (Text Gizmo). Admins and mods step on NEXT to pick an online player, then ADD or REMOVE to change that player in the saved joke list. Other players get ACCESS DENIED. Popups go only to the admin or mod. The panel shows the saved list and the picked player.
+- **GameConfig.ts** — new world variable key `JOKE_LIST_KEY` (`WorldData:jokeTargetList`), saved across servers with `persistentStorageWorld.setWorldVariableAcrossAllInstancesAsync`.
+- **PlayerManager.ts** — the joke target check now merges `jokeTargetNames` from the prop with the saved world list.
+
+### Editor setup (new GameAdmin fields)
+- `jokeNextTrigger` — trigger to pick the next online player.
+- `jokeAddTrigger` — trigger to add the picked player to the joke list.
+- `jokeRemoveTrigger` — trigger to remove the picked player from the joke list.
+- `jokeListDisplay` — Text Gizmo that shows the list and the picked player.
+
+---
+
 
 ## [26.1.65] — 2026-12-20
 
