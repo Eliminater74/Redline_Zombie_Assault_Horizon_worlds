@@ -1047,6 +1047,15 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
             this.sendPlayerStats(player);
             this.popup(player, "WAVE 1", 2, 'wave');
         });
+        this.pendingTimers.push(this.async.setTimeout(() => {
+            if (!this.playing) return;
+            const serverId = this.world.getServerPlayer().id;
+            for (let i = 0; i < alivePlayers.length; i++) {
+                if (alivePlayers[i].id === serverId) continue;
+                this.popup(alivePlayers[i], "DOWNED PLAYERS RETURN NEXT WAVE. LAST ONE STANDING GETS ONE SECOND WIND.", 4, 'info');
+            }
+            this.refreshSecondWindHud();
+        }, 2200));
         
         // this.startAFKCheck(); // Moved to AFKWatchdog.ts
     }
@@ -1185,12 +1194,17 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
       if (this.props.HUD) {
         this.sendNetworkEvent(this.props.HUD, Events.viewHealth, { health: 10, player });
       }
-      showCallout(this.world, player, "SECOND WIND", 2, 'back');
+      showCallout(this.world, player, "SECOND WIND  HALF HEALTH  LAST LIFE", 3, 'back');
+      this.refreshSecondWindHud();
       return;
     }
 
     if (showDowned) {
-      showCallout(this.world, player, "DOWNED  WAVE " + this.currentWave + "  — back next wave", 3, 'warn');
+      showCallout(this.world, player, "DOWNED  WAVE " + this.currentWave + "  — YOU RETURN NEXT WAVE", 3, 'warn');
+    } else if (remaining.length > 0) {
+      showCallout(this.world, player, "DOWNED  WAVE " + this.currentWave + "  — YOU RETURN NEXT WAVE", 3, 'warn');
+    } else if (this.secondWindUsed.has(player.id)) {
+      showCallout(this.world, player, "SECOND WIND ALREADY USED", 3, 'warn');
     }
     this.props.deadSpawn?.as(hz.SpawnPointGizmo)?.teleportPlayer(player);
     
@@ -1200,6 +1214,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     setAlivePlayers(alivePlayers.filter(p => p.id !== player.id));
     alivePlayerIds.delete(player.id);
     this.clearPlayerState(player);
+    this.refreshSecondWindHud();
     this.checkForEnd();
   }
 
@@ -1218,6 +1233,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     setAlivePlayers(alivePlayers.filter(p => p.id !== player.id));
     alivePlayerIds.delete(player.id);
     this.clearPlayerState(player);
+    this.refreshSecondWindHud();
     this.checkForEnd();
   }
 
@@ -1268,6 +1284,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
         }
     });
     this.sendNetworkBroadcastEvent(Events.endGame, {});
+    this.clearSecondWindHud();
     this.playing = false;
     playedThisMatch.clear();
     this.clearAllSpeedTimers();
@@ -1306,6 +1323,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
         this.popup(player, "YOU'RE BACK", 2, 'back');
       }
     });
+    this.refreshSecondWindHud();
 
     if (data.bossName) {
       const name = data.bossName;
@@ -1369,6 +1387,34 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
 
   private popup(player: hz.Player, text: string, seconds: number, kind: CalloutKind): void {
     showCallout(this.world, player, text, seconds, kind);
+  }
+
+  /** Show the last standing player whether their one second wind is still ready. */
+  private refreshSecondWindHud(): void {
+    if (!this.props.HUD) return;
+    const serverId = this.world.getServerPlayer().id;
+    const living = alivePlayers.filter(p => p.id !== serverId);
+    const players = this.world.getPlayers();
+    for (let i = 0; i < players.length; i++) {
+      const player = players[i];
+      if (player.id === serverId) continue;
+      let text = '';
+      if (this.playing && living.length === 1 && living[0].id === player.id) {
+        text = this.secondWindUsed.has(player.id) ? 'SECOND WIND USED' : 'SECOND WIND READY';
+      }
+      try { this.sendNetworkEvent(this.props.HUD, Events.viewSecondWind, { text, player }); } catch {}
+    }
+  }
+
+  private clearSecondWindHud(): void {
+    if (!this.props.HUD) return;
+    let serverId = -1;
+    try { serverId = this.world.getServerPlayer().id; } catch {}
+    const players = this.world.getPlayers();
+    for (let i = 0; i < players.length; i++) {
+      if (players[i].id === serverId) continue;
+      try { this.sendNetworkEvent(this.props.HUD, Events.viewSecondWind, { text: '', player: players[i] }); } catch {}
+    }
   }
 
   private popupAlive(text: string, seconds: number, kind: CalloutKind): void {

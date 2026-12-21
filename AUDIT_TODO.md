@@ -82,7 +82,7 @@ Work top to bottom. Check a box when that stage is committed.
 - [ ] Proximity heartbeat
 - [ ] Self-serve stats reset pad
 - [ ] Wave recap
-- [ ] Clearer co-op second-wind rules
+- [x] Clearer co-op second-wind rules
 - [x] Moderation actions on the joke menu
 - [x] Mod-only debug toggle
 - [x] Next-wave preload during the clear gap

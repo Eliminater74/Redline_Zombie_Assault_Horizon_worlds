@@ -113,6 +113,8 @@ export const Events = {
   // bossName is required. Horizon drops optional network-event fields, and an
   // empty string means a normal wave.
   viewWave: new hz.NetworkEvent<{ wave: number, bossName: string }>('viewWave'),
+  // Per player. Empty text hides the second-wind line.
+  viewSecondWind: new hz.NetworkEvent<{ text: string, player: hz.Player }>('viewSecondWind'),
   // percent is 0-100 in steps of 5. visible false hides the headset bar.
   viewBossHealth: new hz.NetworkEvent<{ percent: number, visible: boolean }>('viewBossHealth'),
   

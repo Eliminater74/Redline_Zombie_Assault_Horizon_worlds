@@ -52,6 +52,7 @@ export class HUD extends ui.UIComponent<typeof HUD> {
   bossName = new ui.Binding<string>('');
   // Short trait text under the boss name, for example HITS HARD.
   bossTrait = new ui.Binding<string>('');
+  secondWindText = new ui.Binding<string>('');
   bossBarVisible = new ui.Binding<boolean>(false);
   bossHealthWidth = new ui.Binding<string>('100%');
   bossHealthLabel = new ui.Binding<string>('100%');
@@ -196,6 +197,7 @@ export class HUD extends ui.UIComponent<typeof HUD> {
     this.connectNetworkBroadcastEvent(Events.updatePlayerList, this.onUpdatePlayerList.bind(this));
     this.connectNetworkEvent(this.entity, Events.jokeListState, this.onJokeListState.bind(this));
     this.connectNetworkBroadcastEvent(Events.syncState, this.onSyncState.bind(this));
+    this.connectNetworkEvent(this.entity, Events.viewSecondWind, this.viewSecondWind.bind(this));
     
     // Local Broadcasts (From other scripts on same client/server)
     this.connectLocalBroadcastEvent(Events.zombieProximity, this.onZombieProximity.bind(this));
@@ -601,6 +603,11 @@ export class HUD extends ui.UIComponent<typeof HUD> {
     this.runLater(300, () => {
       this.waveScale.set(1.0);
     });
+  }
+
+  viewSecondWind(data: { text: string, player: hz.Player }) {
+    if (!data.player) return;
+    this.secondWindText.set(data.text ?? '', [data.player]);
   }
   
   viewBossHealth(data: { percent: number, visible: boolean }) {
@@ -1363,6 +1370,14 @@ export class HUD extends ui.UIComponent<typeof HUD> {
             alignItems: 'center',
             marginTop: 6,
             display: this.bossBarVisible.derive(show => show ? 'flex' : 'none'),
+          }
+        }),
+        ui.Text({
+          text: this.secondWindText,
+          style: {
+            fontSize: 11, textAlign: 'center', color: '#b6ff6a',
+            fontFamily: 'Roboto-Mono', fontWeight: 'bold', marginTop: 4,
+            display: this.secondWindText.derive(t => t ? 'flex' : 'none'),
           }
         })
       ],
