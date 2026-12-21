@@ -1,6 +1,65 @@
 # Redline: Zombie Assault — Changelog
 
-**Current world version:** v27.0.0 (December 21, 2026)
+**Current world version:** v27.1.0 (December 21, 2026)
+
+## [27.1.0] — 2026-12-21
+
+This release covers the script audit after v27.0.0: server authority, match saves, AFK, HUD, joke list, stats, and the in-world changelog sign.
+
+### Features
+- **Server hit validation.** Gun and knife hits must match a known weapon, a live zombie, and a nearby hit point. Knife range is 5 m. Damage still comes from the server weapon table.
+- **Admin live overlay.** Mods see `W# A:# L:# P:# Q:#` under the zombie counter. Other players do not.
+- **Saved best kill streak.** `PlayerData:bestStreak` keeps the highest combo. YOUR STATS shows Best Streak.
+- **Lifetime waves survived.** `PlayerData:wavesSurvived` counts each cleared wave for living players who spawned into the match. YOUR STATS shows Waves Survived. This is separate from Highest Wave.
+- **Joke put-down notice.** The fake-killed player sees `YOU WERE KILLED BY` plus the shooter's name for 5 seconds. `MOVED TO A NEW SPOT` waits until that message ends.
+- **Joke List gesture.** Admins and mods open or close the menu by putting the left hand behind the left side of the head. The panel is drawn on the existing HUD Custom UI. A `JOKE LIST` popup confirms the open.
+
+### Bug Fixes
+- **Admin match commands** now fire as server local events after the pad check, then re-check `AccessControl`.
+- **Joke list edits** are allowed only while that mod has the menu open on the server.
+- **Gun and knife damage** ignore client damage. Shots are rate-limited. Headshots are computed on the server.
+- **Knife kills** send the killer, hit point, and sequence, so the kill, XP, and wave count apply.
+- **Highest Wave** saves only for players who spawned into the match.
+- **Heals, speed, ammo fill, and joke hits** are collected on the server and clamped.
+- **Joke target hits** are stored per target.
+- **Game end** unloads live zombie controllers and cancels wave timers.
+- **Mod lists** now match. `SouthernRebelTX` and `Crowe.775` were removed. Mods are `EliminatorPK` and `bummertownbum`. Admin is `Eliminater74`.
+- **AFK watchdog** counts head and hand motion, shots, and damage. Stage 1 shows a warning popup.
+- **Kill, headshot, and ammo saves** batch on an 8 s flush, level-up, and exit, and refuse a lower stored total.
+- **Late joiners** get the live wave on the HUD.
+- **Notes sign** lists 1,500 boss XP and the current build.
+- **VERSION** and `notes.ts` are included in the version bump.
+- **Proximity sensor loops** stop when a player leaves.
+- **XP and level-up popup timers** are per player.
+- **Spawn debug counts** stay off the player HUD.
+- **Joke list updates** go only to mods with the menu open.
+- **Global reset** wipes ammo and offline players on next join.
+- **PersistenceDoctor** dumps keys only for authorized players.
+- **Ammo ground cap** is used. Speed drop controllers are disposed.
+- **Stuck zombies** that stay stuck after teleport are recycled.
+- **Joke menu state** clears on leave. YOUR STATS hides while the menu is open.
+- **Admin portal** opens for any nearby authorized player.
+- **Next-wave preload** runs during the 1 s clear window.
+- **Joke target prop** defaults to empty.
+- **Session timer** starts when each player joins.
+- **Death-sequence maps** roll each wave and still check the previous wave.
+- **Speed timers** cancel on cleanup, end, and leave.
+- **Zombie visibility pulses** clear in cleanup.
+- **Zombie targeting** uses cached player positions.
+- **Freeze recovery** falls back to the lobby, then a dead spawn.
+- **Joke List menu** no longer waits for the left hand to rise above the head.
+
+### Editor setup
+- Keep the existing HUD Custom UI. No second Custom UI is needed for the Joke List menu.
+- For ADD / REMOVE / CLOSE, set that HUD Custom UI to Interactive, with Raycast on for VR.
+- `bestStreak` and `wavesSurvived` are PlayerData number variables. They are already in the world if those two were created.
+
+### In-world changelog sign
+- `Changelog.ts` lists one player note per line for v27.1.0.
+- The sign still shows 5 notes per page, holds each page for `holdSeconds` (default 8), then loops.
+
+---
+
 
 ## [27.0.0] — 2026-12-21
 

@@ -7,15 +7,26 @@
 [![Repo Size](https://img.shields.io/github/repo-size/Eliminater74/Redline_Zombie_Assault_Horizon_worlds?style=flat&color=orange)](https://github.com/Eliminater74/Redline_Zombie_Assault_Horizon_worlds)
 [![TypeScript](https://img.shields.io/badge/TypeScript-4.7.4-3178C6?style=flat&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Platform](https://img.shields.io/badge/Platform-Meta%20Horizon%20Worlds-blueviolet?style=flat&logo=meta)](https://www.meta.com/horizon-worlds/)
-[![Version](https://img.shields.io/badge/Version-v27.0.0-red?style=flat)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-v27.1.0-red?style=flat)](CHANGELOG.md)
 
 A wave-based zombie survival game built in [Meta Horizon Worlds](https://www.meta.com/horizon-worlds/). Fight through endless waves of increasingly aggressive zombies, earn XP, level up, and compete on five separate leaderboards.
 
-**Current Version:** v27.0.0 (December 21, 2026)
+**Current Version:** v27.1.0 (December 21, 2026)
 
 **TypeScript:** 4.7.4 — the Horizon desktop editor compiles the test build with this version. It was checked on December 13 and left unchanged.
 
 ---
+
+## What's New — v27.1.0
+
+- **Server combat** — gun and knife hits are checked on the server. Knife kills now count.
+- **Match saves** — Highest Wave saves only for players who spawned into the match. Late joiners see the live wave.
+- **AFK** — standing still shows MOVE OR ZOMBIES WILL IGNORE YOU. Head, hands, shots, and hits count as activity.
+- **Stats** — YOUR STATS now shows Best Streak and Waves Survived.
+- **Joke List menu** — admins and mods put the left hand behind the left side of the head. The menu uses the existing HUD Custom UI.
+- **Joke put-down** — the target sees who killed them, then moves to a new spot.
+- **Mods** — EliminatorPK and bummertownbum. Mods can see live spawn counts.
+- **Changelog sign** — notes play page by page, 5 notes at a time.
 
 ## What's New — v27.0.0
 
@@ -433,7 +444,7 @@ A shell script handles all version string updates automatically:
 bash bump-version.sh 26.1.5
 ```
 
-This updates `README.md`, `HUD.ts`, `Changelog.ts`, and prepends a template entry to `CHANGELOG.md`. Fill in the release notes, then commit.
+This updates `README.md`, `HUD.ts`, `Changelog.ts`, `CHANGELOG.md`, `VERSION`, and `notes.ts`. Fill in the release notes, then commit.
 
 ---
 

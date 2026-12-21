@@ -20,30 +20,30 @@ class Changelog extends hz.Component<typeof Changelog> {
     holdSeconds: { type: hz.PropTypes.Number, default: 8 },
   };
 
-  private readonly version = 'v27.0.0';
+  private readonly version = 'v27.1.0';
   private readonly date = 'December 21, 2026';
 
-  /** One user-friendly note per line. */
+  /** One user-friendly note per line. The sign groups these into pages. */
   private readonly notes: string[] = [
-    "• Phone: center crosshair, phone aim assist, and no knife in the hand.",
-    "• Reload now uses reserve ammo. OUT OF AMMO warns when you run dry.",
-    "• Health pickups heal 4 HP and work on every device.",
-    "• The last living player gets one SECOND WIND at half health.",
-    "• Boss XP is 1,500. Phone headshots pay 40 XP. Ammo drops rise with the wave.",
-    "• Bosses now have traits: THE BUTCHER hits harder, THE GRAVEKING has more health, and more.",
-    "• Boss kill speed now counts down the full 3:00.",
-    "• Try to put down BUMMERTOWN in a game: 500 XP, +100 ammo, and 2 minutes of speed.",
+    "• Gun and knife hits are checked on the server. Made-up damage is ignored.",
+    "• Knife kills now count for kills, XP, and clearing the wave.",
+    "• Late joiners see the live wave on the HUD.",
+    "• Highest Wave saves only if you spawned into that match.",
+    "• Stand still and you see MOVE OR ZOMBIES WILL IGNORE YOU. Look, shoot, or get hit to stay active.",
+    "• YOUR STATS now shows Best Streak and Waves Survived.",
+    "• The session clock starts when you join the world.",
+    "• Spawn counts stay off the player HUD. Mods can see the live counts.",
     "• Admins and mods: put your left hand behind the left side of your head to open the Joke List menu.",
-    "• Fixed: the Joke List menu now opens for every admin and mod, not just one.",
-    "• Speed boost shows a countdown under the clock.",
-    "• Low ammo warning when a wave is cleared.",
-    "• Headshots now land true on every zombie model and on slopes.",
-    "• Kill streaks call out at 3 kills and every 5 after that.",
-    "• Wave and session timers sit under the clock. Accuracy shows on your stats.",
-    "• Every 4th non-boss wave is a DOUBLE XP ROUND.",
-    "• Admin can jump straight to a chosen wave.",
-    "• This sign now plays in pages, so every note gets time to read.",
-    "• Zombies no longer spawn close to players, so they do not pop up in your face.",
+    "• The Joke List menu opens for every admin and mod, and closes the same way.",
+    "• If you are on the joke list and get put down, you see who killed you.",
+    "• After that kill message, you move to a new spot.",
+    "• The next wave loads during the clear gap, so the next fight starts sooner.",
+    "• A zombie that stays stuck after a teleport is recycled.",
+    "• Freeze recovery tries the lobby, then a dead spawn, if the first spot fails.",
+    "• The admin portal opens for any nearby authorized player.",
+    "• The joke target prop list starts empty. The saved mod list still applies.",
+    "• YOUR STATS hides while the Joke List menu is open.",
+    "• This sign plays in pages, so every note gets time to read.",
   ];
 
   /** How many notes fit on one page. */
