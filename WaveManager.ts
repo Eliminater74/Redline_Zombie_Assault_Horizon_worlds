@@ -735,6 +735,18 @@ class WaveManager extends hz.Component<typeof WaveManager> {
     speed = initSpeed;
     this.isSpawning = false;
     this.winConditionPending = false; // Reset flag on game end
+    if (this.winConditionTimer !== null) {
+      this.async.clearTimeout(this.winConditionTimer);
+      this.winConditionTimer = null;
+    }
+    if (this.countBroadcastTimer !== null) {
+      this.async.clearTimeout(this.countBroadcastTimer);
+      this.countBroadcastTimer = null;
+    }
+    if (this.waveTransitionTimer !== null) {
+      this.async.clearTimeout(this.waveTransitionTimer);
+      this.waveTransitionTimer = null;
+    }
     this.clearControllers();
     
     // Cleanup all spawned ammo boxes and free their spawn controllers
