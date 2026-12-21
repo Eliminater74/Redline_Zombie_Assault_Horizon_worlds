@@ -110,8 +110,8 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
   private readonly jokeXpReward = 500;
   /** Banner time for the joke kill. 5 seconds so players can read the name. */
   private readonly jokeBannerSeconds = 5;
-  /** Hits left on the joke target. 0 or less means a fresh round. */
-  private jokeHp = 0;
+  /** Hits left per joke target id. Missing or 0 means a fresh round for that player. */
+  private jokeHp = new Map<number, number>();
   /** Last shot seq seen per shooter, to drop duplicate or stale hit packets. */
   private lastJokeHitSeq = new Map<number, number>();
   /** Mods who currently have the joke list menu open. Edits are ignored unless the id is in this set. */
@@ -537,10 +537,9 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     this.lastJokeHitSeq.set(data.shooter.id, data.seq);
 
     const needed = Math.max(1, Math.round(this.props.jokeHitsToKill ?? 5));
-    if (this.jokeHp <= 0) this.jokeHp = needed;
-    this.jokeHp--;
-
-    const left = Math.max(0, this.jokeHp);
+    const currentHp = this.jokeHp.get(targetLive.id) ?? needed;
+    const left = Math.max(0, currentHp - 1);
+    this.jokeHp.set(targetLive.id, left);
     const shooter = shooterLive;
     const target = targetLive;
     try { playZombieHit(target.position.get()); } catch {}
@@ -585,7 +584,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
       showCallout(this.world, shooter, "+" + this.jokeXpReward + " XP   +20% HEALTH   +100 AMMO   SPEED 2:00", this.jokeBannerSeconds, 'jokeHit');
     }, this.jokeBannerSeconds * 1000));
     console.log(`[PlayerManager] Joke target: ${shooterName} put down ${targetName}`);
-    this.jokeHp = 0;
+    this.jokeHp.delete(targetLive.id);
   }
 
   /** Saved world joke list (lowercase, no duplicates). */
@@ -854,7 +853,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
 
     this.currentWave = 1;
     this.playing = true;
-    this.jokeHp = 0;
+    this.jokeHp.clear();
     this.lastJokeHitSeq.clear();
     
     // Reset Kills - REMOVED for Lifetime Kills
