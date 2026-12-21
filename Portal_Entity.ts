@@ -64,7 +64,7 @@ class Portal_Entity extends Component<typeof Portal_Entity> {
         playersNearby.push(player);
       }
 
-      if (dist < 3) {
+      if (dist < 3 && this.hasAlreadyOpened) {
         if (!this.hasAlreadyPlayedFX) {
           this.hasAlreadyPlayedFX = true;
 
@@ -81,7 +81,7 @@ class Portal_Entity extends Component<typeof Portal_Entity> {
       }
     });
 
-    if (playersNearby.length === 1) {
+    if (playersNearby.length >= 1) {
       if (!this.hasAlreadyOpened) {
         this.openPortal();
       }
