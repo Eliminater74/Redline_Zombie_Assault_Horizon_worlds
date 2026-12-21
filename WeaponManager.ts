@@ -9,7 +9,7 @@ import { Events } from 'Events';
  * 
  * OPTIMIZATIONS:
  * - Parallel spawning for multiple players
- * - Faster watchdog (2 seconds instead of 5)
+ * - Watchdog checks missing weapons every 5 seconds
  * - Immediate retry on spawn failure
  * - Better cleanup on player leave
  */

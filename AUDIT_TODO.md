@@ -60,7 +60,7 @@ Work top to bottom. Check a box when that stage is committed.
 - [x] Cancel speed timers on cleanup/end
 - [x] Clear zombie visibility pulse timers
 - [x] Use cached player positions in targeting
-- [ ] Align WeaponManager comments with the 5s watchdog
+- [x] Align WeaponManager comments with the 5s watchdog
 - [ ] Targeted joke-list updates
 - [x] Include ammo in full reset
 - [ ] Freeze-recovery fallback spawn
