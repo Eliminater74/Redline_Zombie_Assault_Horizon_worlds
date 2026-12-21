@@ -15,7 +15,7 @@ Work top to bottom. Check a box when that stage is committed.
 
 ## High
 
-- [ ] **H1. Heals, speed, ammo fill, and joke hits are broadcast-trusted.** Collect pickups on the server and clamp amounts.
+- [x] **H1. Heals, speed, ammo fill, and joke hits are broadcast-trusted.** Collect pickups on the server and clamp amounts.
 - [ ] **H2. All joke targets share one `jokeHp` counter.** Store remaining hits per target.
 - [ ] **H3. Game end disposes zombie controllers without unloading them.** Unload Active/Loading controllers first, matching `forceKillAll`.
 - [ ] **H4. `WaveManager.endGame()` does not cancel wave timers.** Cancel win, transition, and count timers the same way `cleanup()` does.

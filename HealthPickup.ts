@@ -42,10 +42,14 @@ class HealthPickup extends hz.Component<typeof HealthPickup> {
     // BUG FIX: Health is stored on the server. A local event only reached the
     // machine that owns this trigger, so phone players often missed the heal.
     // Ask the server to heal the player instead.
-    this.sendNetworkBroadcastEvent(Events.requestHeal, {
-        amount: this.props.healAmount,
-        player: player
-    });
+    const amount = Math.max(1, Math.min(4, Math.round(this.props.healAmount ?? 4)));
+    let onServer = false;
+    try { onServer = this.entity.owner.get().id === this.world.getServerPlayer().id; } catch {}
+    if (onServer) {
+      this.sendLocalBroadcastEvent(Events.healPlayer, { amount, player });
+    } else {
+      this.sendNetworkBroadcastEvent(Events.requestHeal, { amount, player });
+    }
     try { showCallout(this.world, player, "+HEALTH", 1, 'heal'); } catch {}
 
     if (this.props.pickupSFX) {

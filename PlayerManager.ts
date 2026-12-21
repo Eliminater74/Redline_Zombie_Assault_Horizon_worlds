@@ -521,11 +521,14 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
       }
     } catch {}
     if (wantedNames.length === 0) return;
-    if (!data.shooter || !data.target) return;
-    if (data.shooter.id === data.target.id) return;
+    const shooterLive = AccessControl.resolvePlayer(this.world, data.shooter);
+    const targetLive = AccessControl.resolvePlayer(this.world, data.target);
+    if (!shooterLive || !targetLive) return;
+    if (shooterLive.id === targetLive.id) return;
+    if (!alivePlayerIds.has(shooterLive.id)) return;
 
     let targetName = '';
-    try { targetName = data.target.name.get().trim(); } catch { return; }
+    try { targetName = targetLive.name.get().trim(); } catch { return; }
     if (wantedNames.indexOf(targetName.toLowerCase()) === -1) return;
 
     // Drop duplicate or out-of-order packets (same pattern as zombie hits).
@@ -538,8 +541,8 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     this.jokeHp--;
 
     const left = Math.max(0, this.jokeHp);
-    const shooter = this.world.getPlayers().find(p => p.id === data.shooter.id) ?? data.shooter;
-    const target = this.world.getPlayers().find(p => p.id === data.target.id) ?? data.target;
+    const shooter = shooterLive;
+    const target = targetLive;
     try { playZombieHit(target.position.get()); } catch {}
 
     let shooterName = 'A PLAYER';
@@ -566,7 +569,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
 
     // Reward the killer.
     // 1. 500 XP: LevelManager listens to jokeTargetKill on the broadcast.
-    this.sendNetworkBroadcastEvent(Events.jokeTargetKill, { killer: shooter });
+    this.sendLocalBroadcastEvent(Events.jokeTargetKill, { killer: shooter });
     // 2. 20% health (max health is 20, so +4 HP).
     const hp = this.getPlayerHealth(shooter);
     if (hp !== undefined && hp > 0) {
@@ -701,7 +704,10 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
   /** Walk speed 4.5 -> 8 for 2 minutes. Another pickup refreshes the timer. */
   onSpeedPickedUp(data: { player: hz.Player }): void {
       if (!this.isServer()) return;
-      this.startSpeedBoost(data.player, "SPEED  2:00");
+      const player = AccessControl.resolvePlayer(this.world, data.player);
+      if (!player) return;
+      if (!alivePlayerIds.has(player.id)) return;
+      this.startSpeedBoost(player, "SPEED  2:00");
   }
 
   /**
@@ -953,11 +959,16 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
   healPlayer(data: { amount: number; player: hz.Player }) {
     if (!this.isServer()) return;
     if (!this.playing) return;
-    const hp = this.getPlayerHealth(data.player);
+    const player = AccessControl.resolvePlayer(this.world, data.player);
+    if (!player) return;
+    if (!alivePlayerIds.has(player.id)) return;
+    const amount = Math.max(0, Math.min(4, Math.round(data.amount ?? 0)));
+    if (amount <= 0) return;
+    const hp = this.getPlayerHealth(player);
     if (hp === undefined || hp <= 0) return; 
-    const newHP = Math.min(20, hp + data.amount);
+    const newHP = Math.min(20, hp + amount);
     this.setPlayerHealth(data.player, newHP);
-    if (this.props.HUD) this.sendNetworkEvent(this.props.HUD, Events.viewHealth, { health: newHP, player: data.player });
+    if (this.props.HUD) this.sendNetworkEvent(this.props.HUD, Events.viewHealth, { health: newHP, player });
   }
 
   hitPlayer(data: { player: hz.Player; pos: hz.Vec3; damage?: number }) {

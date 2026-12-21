@@ -10,7 +10,7 @@ export const Events = {
   // Joke target: a shotgun ray hit a player. Broadcast; the server checks the name.
   hitJokeTarget: new hz.NetworkEvent<{ shooter: hz.Player, target: hz.Player, seq: number }>('hitJokeTarget'),
   // Server tells the killer's HUD and scripts that the joke target went down.
-  jokeTargetKill: new hz.NetworkEvent<{ killer: hz.Player }>('jokeTargetKill'),
+  jokeTargetKill: new hz.LocalEvent<{ killer: hz.Player }>('jokeTargetKill'),
   // Server-only. HUD opens or closes the joke menu for one mod.
   jokeMenuOpen: new hz.LocalEvent<{ player: hz.Player, open: boolean }>('jokeMenuOpen'),
   // Server-only. HUD asks to add/remove/refresh a name. PlayerManager checks the open-menu flag.

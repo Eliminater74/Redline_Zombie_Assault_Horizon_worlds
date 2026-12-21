@@ -69,7 +69,7 @@ class LevelManager extends hz.Component<typeof LevelManager> {
 
     // Listen for XP-granting events
     this.connectNetworkBroadcastEvent(Events.zombieDeath, this.onZombieDeath.bind(this));
-    this.connectNetworkBroadcastEvent(Events.jokeTargetKill, this.onJokeTargetKill.bind(this));
+    this.connectLocalBroadcastEvent(Events.jokeTargetKill, this.onJokeTargetKill.bind(this));
     this.connectLocalBroadcastEvent(Events.playerHeadshot, this.onHeadshot.bind(this));
     this.connectNetworkBroadcastEvent(Events.waveComplete, this.onWaveComplete.bind(this));
 
