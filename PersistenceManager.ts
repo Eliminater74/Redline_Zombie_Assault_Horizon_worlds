@@ -69,13 +69,14 @@ export class PersistenceManager {
     if (!player || !player.isValidReference.get()) return;
 
     try {
-      // 1. Leaderboard
+      const stored = world.persistentStorage.getPlayerVariable<number>(player, GameConfig.KILLS_KEY) ?? 0;
+      if (totalKills < stored) {
+        console.warn(`[Persistence] Kept kills for ${player.name.get()}: stored ${stored}, refused ${totalKills}`);
+        return;
+      }
       if (world.leaderboards) {
         world.leaderboards.setScoreForPlayer(GameConfig.LEADERBOARD_KILLS, player, totalKills, true);
       }
-
-      // 2. Persistent Storage
-      // We assume correct total is passed.
       world.persistentStorage.setPlayerVariable(player, GameConfig.KILLS_KEY, totalKills);
     } catch (e) {
       console.error(`[Persistence] Error saving kills for ${player.name.get()}:`, e);
@@ -89,6 +90,11 @@ export class PersistenceManager {
     if (!player || !player.isValidReference.get()) return;
 
     try {
+      const stored = world.persistentStorage.getPlayerVariable<number>(player, GameConfig.HEADSHOTS_KEY) ?? 0;
+      if (totalHeadshots < stored) {
+        console.warn(`[Persistence] Kept headshots for ${player.name.get()}: stored ${stored}, refused ${totalHeadshots}`);
+        return;
+      }
       if (world.leaderboards) {
         world.leaderboards.setScoreForPlayer(GameConfig.LEADERBOARD_HEADSHOTS, player, totalHeadshots, true);
       }

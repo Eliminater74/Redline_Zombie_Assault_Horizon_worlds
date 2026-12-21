@@ -34,7 +34,7 @@ Work top to bottom. Check a box when that stage is committed.
 - [x] **M5.** Joke list is broadcast to every client.
 - [x] **M6.** Global reset only wipes online players and skips ammo.
 - [x] **M7.** `PersistenceDoctor` dumps any visitor’s keys.
-- [ ] **M8.** Kill/headshot saves can overwrite with a lower value.
+- [x] **M8.** Kill/headshot saves can overwrite with a lower value.
 - [ ] **M9.** Hold-reset banner uses `getLocalPlayer()`, not the admin on the pad.
 - [ ] **M10.** Ammo ground cap unused; speed controllers may leak.
 - [ ] **M11.** Stuck-zombie suicide is hard-disabled.
