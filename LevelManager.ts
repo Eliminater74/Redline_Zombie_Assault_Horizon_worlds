@@ -47,6 +47,8 @@ class LevelManager extends hz.Component<typeof LevelManager> {
   private playerLevel = new Map<number, number>();
   private playersInGame = new Set<number>(); // Track who is in the current game
   private processedZombieDeathSeq = new Map<string, number>();
+  /** Last wave's seqs. Kept one wave so a late duplicate cannot award XP twice. */
+  private previousWaveDeathSeq = new Map<string, number>();
   // HORIZON BUG WORKAROUND: Track one-shot join timers so cleanup() can cancel them.
   private pendingJoinTimers: number[] = [];
   // Current wave, kept in step by the server-side newWave local event. Used for DOUBLE XP rounds.
@@ -76,6 +78,8 @@ class LevelManager extends hz.Component<typeof LevelManager> {
     // Track the live wave for DOUBLE XP rounds.
     this.connectLocalBroadcastEvent(Events.newWave, (data: { wave: number, bossName: string }) => {
       this.currentWave = data.wave;
+      this.previousWaveDeathSeq = this.processedZombieDeathSeq;
+      this.processedZombieDeathSeq = new Map<string, number>();
     });
 
     // Track game state for survival bonus
@@ -200,7 +204,7 @@ class LevelManager extends hz.Component<typeof LevelManager> {
   private onZombieDeath(data: { zombie: hz.Entity, killer?: hz.Player, seq?: number, isBoss?: boolean }) {
     const deathKey = data.zombie?.id?.toString?.() ?? '';
     if (deathKey && data.seq !== undefined) {
-      const lastSeq = this.processedZombieDeathSeq.get(deathKey) ?? 0;
+      const lastSeq = this.processedZombieDeathSeq.get(deathKey) ?? this.previousWaveDeathSeq.get(deathKey) ?? 0;
       if (data.seq <= lastSeq) return;
       this.processedZombieDeathSeq.set(deathKey, data.seq);
     }

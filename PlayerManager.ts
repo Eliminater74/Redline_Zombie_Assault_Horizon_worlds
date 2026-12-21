@@ -66,6 +66,8 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
   private playerVisits = new Map<number, number>(); // Track visits by ID
   private playerHighestWave = new Map<number, number>(); // Track highest wave by ID
   private processedZombieDeathSeq = new Map<string, number>();
+  /** Last wave's seqs. Kept one wave so a late duplicate cannot award a second kill. */
+  private previousWaveDeathSeq = new Map<string, number>();
   // NOTE: Sound arrays now imported from ZombieSoundManager
   private aliveSpawnPoints: hz.Entity[] = []; // Array for random spawns
   
@@ -421,7 +423,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
       if (!this.playing) return;
       const deathKey = data.zombie?.id?.toString?.() ?? '';
       if (deathKey && data.seq !== undefined) {
-          const lastSeq = this.processedZombieDeathSeq.get(deathKey) ?? 0;
+          const lastSeq = this.processedZombieDeathSeq.get(deathKey) ?? this.previousWaveDeathSeq.get(deathKey) ?? 0;
           if (data.seq <= lastSeq) return;
           this.processedZombieDeathSeq.set(deathKey, data.seq);
       }
@@ -1173,6 +1175,8 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
 
   newWave(data: { wave: number, bossName: string }) {
     this.currentWave = data.wave;
+    this.previousWaveDeathSeq = this.processedZombieDeathSeq;
+    this.processedZombieDeathSeq = new Map<string, number>();
 
     if (!this.isServer()) return;
     const serverPlayerId = this.world.getServerPlayer().id;

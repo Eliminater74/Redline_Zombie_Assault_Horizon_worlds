@@ -178,6 +178,8 @@ class WaveManager extends hz.Component<typeof WaveManager> {
   /** The nav mesh the zombies walk. Speed pickups are snapped onto it. */
   private speedNavMesh: nav.NavMesh | null = null;
   private processedZombieDeathSeq = new Map<string, number>();
+  /** Last wave's seqs. Kept one wave so a late duplicate cannot count again after the live map rolls. */
+  private previousWaveDeathSeq = new Map<string, number>();
 
   
   // -------------------------------------------------------------------------
@@ -339,6 +341,8 @@ class WaveManager extends hz.Component<typeof WaveManager> {
     }
     
     this.waveStartTime = Date.now();
+    this.previousWaveDeathSeq = this.processedZombieDeathSeq;
+    this.processedZombieDeathSeq = new Map<string, number>();
     this.sendLocalBroadcastEvent(Events.newWave, { wave, bossName: this.bossNameFor(wave) });
 
     // CLEANUP: Broadcast force cleanup to all ammo boxes (purge invisible/collected)
