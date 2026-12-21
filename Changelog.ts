@@ -33,7 +33,7 @@ class Changelog extends hz.Component<typeof Changelog> {
     "• Bosses now have traits: THE BUTCHER hits harder, THE GRAVEKING has more health, and more.",
     "• Boss kill speed now counts down the full 3:00.",
     "• Try to put down BUMMERTOWN in a game: 500 XP, +100 ammo, and 2 minutes of speed.",
-    "• Admins and mods: raise your left hand above your head to open the Joke List menu.",
+    "• Admins and mods: put your left hand behind the left side of your head to open the Joke List menu.",
     "• Fixed: the Joke List menu now opens for every admin and mod, not just one.",
     "• Speed boost shows a countdown under the clock.",
     "• Low ammo warning when a wave is cleared.",

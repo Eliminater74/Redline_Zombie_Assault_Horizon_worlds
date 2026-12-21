@@ -6,8 +6,8 @@ export type JokeMenuRow = { name: string; onList: boolean };
 /**
  * Admin / mod joke target list menu inside the HUD.
  *
- * Opened by the hand gesture (left hand raised above the head), the same
- * check the ModToolkit gesture manager uses. No world triggers are needed.
+ * Opened by putting the left hand behind the left side of the head.
+ * No world triggers are needed.
  * Every binding is per player, so each admin or mod gets their own menu.
  * Button presses call back into HUD.jokeMenuRequest().
  */
@@ -42,6 +42,7 @@ export class HUD_JokeMenu {
         top: 120,
         width: 360,
         display: this.visible.derive(v => v ? 'flex' : 'none'),
+        opacity: this.visible.derive(v => v ? 1 : 0),
         flexDirection: 'column',
         backgroundColor: 'rgba(22,16,6,0.94)',
         borderColor: '#ffe9a0',

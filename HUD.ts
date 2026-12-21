@@ -129,7 +129,7 @@ export class HUD extends ui.UIComponent<typeof HUD> {
   private lastClockTick = 0;
   private clockWatchdog: number | null = null;
 
-  // JOKE LIST ADMIN MENU: opened by raising the left hand above the head.
+  // JOKE LIST ADMIN MENU: opened by putting the left hand behind the left side of the head.
   private jokeMenu: HUD_JokeMenu | null = null;
   private jokeGestureInterval: number | null = null;
   /** Last hand-up state per player id, for edge detection. */
@@ -206,6 +206,10 @@ export class HUD extends ui.UIComponent<typeof HUD> {
 
     // Important Cleanup Hook
     this.connectCodeBlockEvent(this.entity, hz.CodeBlockEvents.OnPlayerExitWorld, this.onPlayerExitWorld.bind(this));
+
+    // Start the gesture poll here as well as in start(). A Custom UI script
+    // still gets preStart even if a later start step fails.
+    this.startJokeGesturePoll();
   }
 
   // ---------------------------------------------------------
@@ -253,7 +257,13 @@ export class HUD extends ui.UIComponent<typeof HUD> {
       }
     }, 5000);
 
-    // Joke list admin menu gesture: left hand above the head (ModToolkit check).
+    // Joke list admin menu gesture: left hand behind the left side of the head.
+    this.startJokeGesturePoll();
+  }
+
+  /** Poll the joke-menu gesture once. Safe to call from preStart and start. */
+  private startJokeGesturePoll(): void {
+    if (this.jokeGestureInterval !== null) return;
     this.jokeGestureInterval = this.async.setInterval(() => this.checkJokeGesture(), 100);
   }
 
@@ -872,22 +882,25 @@ export class HUD extends ui.UIComponent<typeof HUD> {
   // =========================================================
 
   /**
-   * Polls every player's left hand (same check as ModToolkitGestureManager).
-   * Hand above the head toggles the menu for that player only.
+   * Polls every player's left hand.
+   * Left hand behind the left side of the head toggles the menu for that player only.
    * Runs on the server, so it must loop over all players, not getLocalPlayer().
    */
   private checkJokeGesture(): void {
     if (!this.jokeMenu) return;
     let players: hz.Player[] = [];
     try { players = this.world.getPlayers(); } catch { return; }
+    let serverId = -1;
+    try { serverId = this.world.getServerPlayer().id; } catch {}
     const now = Date.now();
     for (let i = 0; i < players.length; i++) {
       const p = players[i];
+      try { if (!p || p.id === serverId || !p.isValidReference.get()) continue; } catch { continue; }
       let allowed = false;
       try { allowed = AccessControl.isModOrHigher(p); } catch { allowed = false; }
       if (!allowed) { this.jokeGestureWasActive.delete(p.id); continue; }
       let active = false;
-      try { active = p.leftHand.position.get().y > p.head.position.get().y + 0.3; } catch { active = false; }
+      try { active = this.isJokeMenuGesture(p); } catch { active = false; }
       const wasActive = this.jokeGestureWasActive.get(p.id) ?? false;
       const lastToggle = this.lastJokeGestureToggle.get(p.id) ?? 0;
       if (active && !wasActive && now - lastToggle >= 1000) {
@@ -896,6 +909,31 @@ export class HUD extends ui.UIComponent<typeof HUD> {
       }
       this.jokeGestureWasActive.set(p.id, active);
     }
+  }
+
+  /**
+   * True when the left hand is behind the left side of the head.
+   * Horizon is left-handed, so forward cross up is the player's left.
+   */
+  private isJokeMenuGesture(p: hz.Player): boolean {
+    const head = p.head.position.get();
+    const hand = p.leftHand.position.get();
+    const dx = hand.x - head.x;
+    const dy = hand.y - head.y;
+    const dz = hand.z - head.z;
+    const distSq = dx * dx + dy * dy + dz * dz;
+    // Hand stays near the head, around head height.
+    if (distSq < 0.08 * 0.08 || distSq > 0.60 * 0.60) return false;
+    if (dy < -0.28 || dy > 0.32) return false;
+
+    const forward = p.forward.get();
+    const up = p.up.get();
+    const leftX = forward.y * up.z - forward.z * up.y;
+    const leftY = forward.z * up.x - forward.x * up.z;
+    const leftZ = forward.x * up.y - forward.y * up.x;
+    const behind = -(dx * forward.x + dy * forward.y + dz * forward.z);
+    const left = dx * leftX + dy * leftY + dz * leftZ;
+    return behind >= 0.03 && left >= 0.0;
   }
 
   private toggleJokeMenu(player: hz.Player): void {
@@ -911,6 +949,7 @@ export class HUD extends ui.UIComponent<typeof HUD> {
     this.jokeMenu.saved.set([], [player]);
     this.jokeMenu.online.set([], [player]);
     this.refreshJokeOnline(player);
+    try { showCallout(this.world, player, "JOKE LIST", 2, 'info'); } catch {}
     try { this.sendLocalBroadcastEvent(Events.jokeMenuOpen, { player, open: true }); } catch {}
     try { this.sendLocalBroadcastEvent(Events.jokeListEdit, { action: 'refresh', name: '', player }); } catch {}
   }
