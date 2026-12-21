@@ -23,7 +23,7 @@ Work top to bottom. Check a box when that stage is committed.
 - [x] **H6. AFK watchdog can freeze-teleport and kill still players.** Count head/hand motion, shots, and damage as activity. Show a warning popup at stage 1.
 - [x] **H7. Kill-stat batching was never wired.** Mark dirty ids and flush on the 8s timer, level-up, and exit. Always `writeStoredStats` on exit.
 - [x] **H8. Late joiners never get a wave HUD sync.** HUD does not listen to `syncState`. Send `viewWave` on join.
-- [ ] **H9. Notes sign still promises 10,000 boss XP** and Build v26.1.57. The kill pays 1,500. Update `notes.ts` to v27.0.0.
+- [x] **H9. Notes sign still promises 10,000 boss XP** and Build v26.1.57. The kill pays 1,500. Update `notes.ts` to v27.0.0.
 
 ## Medium
 
