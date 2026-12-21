@@ -114,17 +114,36 @@ export class HUD_PlayerStats {
     this.levelUpVisible.set(true, [player]);
     this.levelUpScale.set(1.5, [player]);
 
-    if (this.levelUpScaleTimer !== null) this.parent.async.clearTimeout(this.levelUpScaleTimer);
-    this.levelUpScaleTimer = this.parent.async.setTimeout(() => {
-      this.levelUpScaleTimer = null;
+    this.clearTimer(this.levelUpScaleTimers, player.id);
+    this.levelUpScaleTimers.set(player.id, this.parent.async.setTimeout(() => {
+      this.levelUpScaleTimers.delete(player.id);
       this.levelUpScale.set(1.0, [player]);
-    }, 200);
+    }, 200));
 
-    if (this.levelUpHideTimer !== null) this.parent.async.clearTimeout(this.levelUpHideTimer);
-    this.levelUpHideTimer = this.parent.async.setTimeout(() => {
-      this.levelUpHideTimer = null;
+    this.clearTimer(this.levelUpHideTimers, player.id);
+    this.levelUpHideTimers.set(player.id, this.parent.async.setTimeout(() => {
+      this.levelUpHideTimers.delete(player.id);
       this.levelUpVisible.set(false, [player]);
-    }, 3000);
+    }, 3000));
+  }
+
+  clearPlayerTimers(player: hz.Player): void {
+    this.clearTimer(this.xpScaleTimers, player.id);
+    this.clearTimer(this.xpHideTimers, player.id);
+    this.clearTimer(this.levelUpScaleTimers, player.id);
+    this.clearTimer(this.levelUpHideTimers, player.id);
+  }
+
+  private clearTimer(store: Map<number, number>, playerId: number): void {
+    const handle = store.get(playerId);
+    if (handle === undefined) return;
+    this.parent.async.clearTimeout(handle);
+    store.delete(playerId);
+  }
+
+  private clearAllTimers(store: Map<number, number>): void {
+    store.forEach(handle => this.parent.async.clearTimeout(handle));
+    store.clear();
   }
 
   /** Updates the accuracy row from the player's own shot count. */
@@ -374,9 +393,9 @@ export class HUD_PlayerStats {
 
   // HORIZON BUG WORKAROUND: Timer/Interval race conditions after destroy — cancel all timers in dispose().
   dispose() {
-    if (this.xpScaleTimer !== null) { this.parent.async.clearTimeout(this.xpScaleTimer); this.xpScaleTimer = null; }
-    if (this.xpHideTimer !== null) { this.parent.async.clearTimeout(this.xpHideTimer); this.xpHideTimer = null; }
-    if (this.levelUpScaleTimer !== null) { this.parent.async.clearTimeout(this.levelUpScaleTimer); this.levelUpScaleTimer = null; }
-    if (this.levelUpHideTimer !== null) { this.parent.async.clearTimeout(this.levelUpHideTimer); this.levelUpHideTimer = null; }
+    this.clearAllTimers(this.xpScaleTimers);
+    this.clearAllTimers(this.xpHideTimers);
+    this.clearAllTimers(this.levelUpScaleTimers);
+    this.clearAllTimers(this.levelUpHideTimers);
   }
 }
