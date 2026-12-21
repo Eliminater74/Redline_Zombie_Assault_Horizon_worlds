@@ -27,6 +27,9 @@ export class GameConfig {
   private static readonly BASE_LEVEL_KEY = "PlayerData:plevel";
   private static readonly BASE_AMMO_KEY = "PlayerData:ammo";
   private static readonly BASE_TZ_KEY = "PlayerData:tz";
+  private static readonly BASE_STATS_EPOCH_KEY = "PlayerData:statsEpoch";
+  /** World number bumped by a global reset so offline players wipe on next join. */
+  static readonly WORLD_STATS_EPOCH_KEY = "WorldData:statsEpoch";
   // Shared world list of joke target names, edited by the admin tool.
   private static readonly BASE_JOKE_LIST_KEY = "WorldData:jokeTargetList";
 
@@ -63,6 +66,10 @@ export class GameConfig {
   /** Zone index for the HUD clock. 0 is US Eastern. Number variable `tz` in the PlayerData group. */
   static get TZ_KEY(): string {
     return this.withVersion(this.BASE_TZ_KEY);
+  }
+
+  static get STATS_EPOCH_KEY(): string {
+    return this.withVersion(this.BASE_STATS_EPOCH_KEY);
   }
 
   /** World variable with the saved joke target names (lowercase, added by admins/mods). */

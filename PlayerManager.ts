@@ -229,6 +229,21 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     this.writeStoredStats(data.player);
   }
 
+  private onGlobalStatsReset(): void {
+    if (!this.isServer()) return;
+    const serverId = this.world.getServerPlayer().id;
+    this.world.getPlayers().forEach(player => {
+      if (player.id === serverId) return;
+      this.playerKills.set(player.id, 0);
+      this.playerHeadshots.set(player.id, 0);
+      this.playerAmmo.set(player.id, 0);
+      this.playerHighestWave.set(player.id, 0);
+      this.dirtyStatIds.delete(player.id);
+      this.sendPlayerStats(player);
+      this.sendNetworkBroadcastEvent(Events.updateKillCount, { count: 0, player });
+    });
+  }
+
   private startPlayerSnapshotPolling(): void {
     if (this.playerSnapshotTimer !== null) {
       this.async.clearInterval(this.playerSnapshotTimer);
@@ -296,6 +311,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     // NEW: Listen for Headshots
     this.connectLocalBroadcastEvent(Events.playerHeadshot, this.onPlayerHeadshot.bind(this));
     this.connectLocalBroadcastEvent(Events.flushPlayerStats, this.onFlushPlayerStats.bind(this));
+    this.connectLocalBroadcastEvent(Events.globalStatsReset, this.onGlobalStatsReset.bind(this));
 
     // NEW: Listen for ammo pickups for the MostAmmo leaderboard
     this.connectLocalBroadcastEvent(Events.ammoPickedUp, this.onAmmoPickedUp.bind(this));
@@ -1278,6 +1294,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     
     // LOAD LIFETIME KILLS (Server Side)
     if (this.isServer()) {
+        PersistenceManager.applyPendingGlobalReset(this.world, player);
         try {
             // Use the full group:variable key format
             const savedKills = this.world.persistentStorage.getPlayerVariable<number>(player, this.KILLS_KEY);

@@ -84,6 +84,7 @@ class LevelManager extends hz.Component<typeof LevelManager> {
 
     // Listen for Visit XP (from VisitorLeaderboard)
     this.connectNetworkBroadcastEvent(Events.showWelcome, this.onShowWelcome.bind(this));
+    this.connectLocalBroadcastEvent(Events.globalStatsReset, this.onGlobalStatsReset.bind(this));
 
     // Load XP when players join
     this.connectCodeBlockEvent(this.entity, hz.CodeBlockEvents.OnPlayerEnterWorld, this.onPlayerEnter.bind(this));
@@ -289,6 +290,25 @@ class LevelManager extends hz.Component<typeof LevelManager> {
     }
   }
 
+  private onGlobalStatsReset(): void {
+    if (!this.isServer()) return;
+    const serverId = this.world.getServerPlayer().id;
+    this.world.getPlayers().forEach(player => {
+      if (player.id === serverId) return;
+      this.playerXP.set(player.id, 0);
+      this.playerLevel.set(player.id, 0);
+      this.pendingXP.delete(player.id);
+      this.dirtyXpIds.delete(player.id);
+      this.xpLoaded.add(player.id);
+      this.sendNetworkEvent(player, Events.levelSync, {
+        level: 0,
+        totalXP: 0,
+        progress: 0,
+        xpToNext: this.xpForLevel(1)
+      });
+    });
+  }
+
   private onPlayerExit(player: hz.Player): void {
     this.xpLoaded.delete(player.id);
     this.xpLoadPending.delete(player.id);
@@ -330,6 +350,7 @@ class LevelManager extends hz.Component<typeof LevelManager> {
   private tryLoadXP(player: hz.Player): void {
     try { if (!player.isValidReference.get()) return; } catch { return; }
     if (this.xpLoaded.has(player.id)) return;
+    PersistenceManager.applyPendingGlobalReset(this.world, player);
 
     const attempt = (this.xpLoadAttempts.get(player.id) ?? 0) + 1;
     this.xpLoadAttempts.set(player.id, attempt);

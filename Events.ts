@@ -22,6 +22,8 @@ export const Events = {
   playerHeadshot: new hz.LocalEvent<{ player: hz.Player }>("playerHeadshot"), // Server-side notification
   // Server-only. Level-up asks PlayerManager to write kills, headshots, and ammo now.
   flushPlayerStats: new hz.LocalEvent<{ player: hz.Player }>('flushPlayerStats'),
+  // Server-only. Global reset already wiped storage. Clear in-memory stats too.
+  globalStatsReset: new hz.LocalEvent<{}>('globalStatsReset'),
   playerCombo: new hz.NetworkEvent<{ multiplier: number, count: number }>('playerCombo'), // Targeted to specific player
   
   // OPTIMIZATION: Targeted Network Event

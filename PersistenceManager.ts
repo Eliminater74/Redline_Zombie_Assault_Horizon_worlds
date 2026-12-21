@@ -128,8 +128,50 @@ export class PersistenceManager {
   // RESET OPERATIONS (Admin Tools)
   // ===========================================================================
 
+  static getWorldStatsEpoch(world: hz.World): number {
+    try {
+      const value = world.persistentStorageWorld.getWorldVariable<number>(GameConfig.WORLD_STATS_EPOCH_KEY);
+      return typeof value === 'number' && value > 0 ? value : 0;
+    } catch {
+      return 0;
+    }
+  }
+
+  static bumpWorldStatsEpoch(world: hz.World): number {
+    const next = this.getWorldStatsEpoch(world) + 1;
+    try {
+      world.persistentStorageWorld.setWorldVariableAcrossAllInstancesAsync<number>(GameConfig.WORLD_STATS_EPOCH_KEY, next)
+        .catch(e => console.error('[Persistence] Failed to bump stats epoch', e));
+    } catch (e) {
+      console.error('[Persistence] Failed to bump stats epoch', e);
+    }
+    return next;
+  }
+
+  static stampStatsEpoch(world: hz.World, player: hz.Player, epoch: number): void {
+    try {
+      world.persistentStorage.setPlayerVariable(player, GameConfig.STATS_EPOCH_KEY, epoch);
+    } catch {}
+  }
+
+  /** Wipe a returning player if a global reset happened while they were away. */
+  static applyPendingGlobalReset(world: hz.World, player: hz.Player): boolean {
+    if (!player || !player.isValidReference.get()) return false;
+    const worldEpoch = this.getWorldStatsEpoch(world);
+    if (worldEpoch <= 0) return false;
+    let playerEpoch = 0;
+    try {
+      const saved = world.persistentStorage.getPlayerVariable<number>(player, GameConfig.STATS_EPOCH_KEY);
+      if (typeof saved === 'number') playerEpoch = saved;
+    } catch {}
+    if (playerEpoch >= worldEpoch) return false;
+    this.resetAllStats(world, player);
+    this.stampStatsEpoch(world, player, worldEpoch);
+    return true;
+  }
+
   /**
-   * FULL RESET: Wipes Kills, Headshots, Wave, and XP.
+   * FULL RESET: Wipes Kills, Headshots, Wave, XP, Level, and Ammo.
    */
   static resetAllStats(world: hz.World, player: hz.Player) {
     if (!player || !player.isValidReference.get()) return;
@@ -143,6 +185,7 @@ export class PersistenceManager {
       world.persistentStorage.setPlayerVariable(player, GameConfig.HEADSHOTS_KEY, 0);
       world.persistentStorage.setPlayerVariable(player, GameConfig.XP_KEY, 0);
       world.persistentStorage.setPlayerVariable(player, GameConfig.LEVEL_KEY, 0);
+      world.persistentStorage.setPlayerVariable(player, GameConfig.AMMO_KEY, 0);
 
       // 2. Leaderboards
       if (world.leaderboards) {
@@ -150,6 +193,7 @@ export class PersistenceManager {
         world.leaderboards.setScoreForPlayer(GameConfig.LEADERBOARD_KILLS, player, 0, true);
         world.leaderboards.setScoreForPlayer(GameConfig.LEADERBOARD_HEADSHOTS, player, 0, true);
         world.leaderboards.setScoreForPlayer(GameConfig.LEADERBOARD_LEVEL, player, 0, true);
+        world.leaderboards.setScoreForPlayer(GameConfig.LEADERBOARD_AMMO, player, 0, true);
       }
     } catch (e) {
       console.error(`[Persistence] Error resetting stats for ${player.name.get()}:`, e);

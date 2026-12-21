@@ -302,13 +302,22 @@ class GameAdmin extends hz.Component<typeof GameAdmin> {
   }
 
   private globalReset(player: hz.Player) {
-    console.warn(`[GameAdmin] Global reset by ${player.name.get()}. Online players only.`);
+    console.warn(`[GameAdmin] Global reset by ${player.name.get()}.`);
     try {
+      const epoch = PersistenceManager.bumpWorldStatsEpoch(this.world);
+      const serverId = this.world.getServerPlayer().id;
       const players = this.world.getPlayers();
-      players.forEach(p => PersistenceManager.resetAllStats(this.world, p));
-      this.showStatus(`Wiped ${players.length} online players`);
+      let wiped = 0;
+      players.forEach(p => {
+        if (p.id === serverId) return;
+        PersistenceManager.resetAllStats(this.world, p);
+        PersistenceManager.stampStatsEpoch(this.world, p, epoch);
+        wiped++;
+      });
+      this.sendLocalBroadcastEvent(Events.globalStatsReset, {});
+      this.showStatus(`Wiped ${wiped} online players. Offline players wipe on next join.`);
     } catch (e) {
-      this.showStatus("Error wiping online players");
+      this.showStatus("Error wiping players");
     }
   }
 

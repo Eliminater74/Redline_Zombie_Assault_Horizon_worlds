@@ -32,7 +32,7 @@ Work top to bottom. Check a box when that stage is committed.
 - [x] **M3.** XP and level-up popup timers are shared across players.
 - [x] **M4.** Spawn debug `A:L:P:Q` is on every player’s HUD.
 - [x] **M5.** Joke list is broadcast to every client.
-- [ ] **M6.** Global reset only wipes online players and skips ammo.
+- [x] **M6.** Global reset only wipes online players and skips ammo.
 - [ ] **M7.** `PersistenceDoctor` dumps any visitor’s keys.
 - [ ] **M8.** Kill/headshot saves can overwrite with a lower value.
 - [ ] **M9.** Hold-reset banner uses `getLocalPlayer()`, not the admin on the pad.
@@ -62,7 +62,7 @@ Work top to bottom. Check a box when that stage is committed.
 - [ ] Use cached player positions in targeting
 - [ ] Align WeaponManager comments with the 5s watchdog
 - [ ] Targeted joke-list updates
-- [ ] Include ammo in full reset
+- [x] Include ammo in full reset
 - [ ] Freeze-recovery fallback spawn
 - [ ] Hide stats while the joke menu is open
 
