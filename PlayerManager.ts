@@ -999,7 +999,15 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     if (this.aliveSpawnPoints.length > 0) {
       const rand = Math.floor(Math.random() * this.aliveSpawnPoints.length);
       this.aliveSpawnPoints[rand].as(hz.SpawnPointGizmo)?.teleportPlayer(player);
+      return;
     }
+    // No alive spawn assigned. Still fire a native teleport so recovery is not a no-op.
+    const fallback = this.props.lobbySpawn ?? this.props.deadSpawn;
+    if (fallback) {
+      fallback.as(hz.SpawnPointGizmo)?.teleportPlayer(player);
+      return;
+    }
+    console.warn(`[PlayerManager] Freeze recovery skipped for ${player.name.get()}: no spawn point assigned.`);
   }
 
   /** Admin panel button. Fills the person who pressed it to 100% while they are alive. */

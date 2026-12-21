@@ -63,7 +63,7 @@ Work top to bottom. Check a box when that stage is committed.
 - [x] Align WeaponManager comments with the 5s watchdog
 - [x] Targeted joke-list updates
 - [x] Include ammo in full reset
-- [ ] Freeze-recovery fallback spawn
+- [x] Freeze-recovery fallback spawn
 - [x] Hide stats while the joke menu is open
 
 ## Scripting-only features
