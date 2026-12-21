@@ -660,7 +660,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     const action = data.action;
     let list = this.readJokeList();
     if (action === 'refresh') {
-      this.sendNetworkBroadcastEvent(Events.jokeListState, { names: list });
+      this.sendJokeList(list);
       return;
     }
 
@@ -686,7 +686,20 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
         showCallout(this.world, admin, shownName + " IS NOT ON THE JOKE LIST", 2, 'warn');
       }
     }
-    this.sendNetworkBroadcastEvent(Events.jokeListState, { names: list });
+    this.sendJokeList(list);
+  }
+
+  /** Send the joke list only to the HUD and to mods who currently have the menu open. */
+  private sendJokeList(list: string[]): void {
+    if (this.props.HUD) {
+      this.sendNetworkEvent(this.props.HUD, Events.jokeListState, { names: list });
+    }
+    const players = this.world.getPlayers();
+    this.jokeMenuOpenIds.forEach(id => {
+      const player = players.find(p => p.id === id);
+      if (!player) return;
+      this.sendNetworkEvent(player, Events.jokeListState, { names: list });
+    });
   }
 
   /**

@@ -189,7 +189,7 @@ export class HUD extends ui.UIComponent<typeof HUD> {
     this.connectNetworkBroadcastEvent(Events.playerJoined, this.onPlayerJoined.bind(this));
     this.connectNetworkBroadcastEvent(Events.updateZombieCount, this.onUpdateZombieCount.bind(this));
     this.connectNetworkBroadcastEvent(Events.updatePlayerList, this.onUpdatePlayerList.bind(this));
-    this.connectNetworkBroadcastEvent(Events.jokeListState, this.onJokeListState.bind(this));
+    this.connectNetworkEvent(this.entity, Events.jokeListState, this.onJokeListState.bind(this));
     this.connectNetworkBroadcastEvent(Events.syncState, this.onSyncState.bind(this));
     
     // Local Broadcasts (From other scripts on same client/server)
@@ -421,6 +421,16 @@ export class HUD extends ui.UIComponent<typeof HUD> {
       }
     );
     this.registerPlayerSubscription(player, sub7);
+
+    // 9. Joke list, sent only to this player when they are a mod with the menu open.
+    const sub8 = this.connectNetworkEvent(
+      player,
+      Events.jokeListState,
+      (data: { names: string[] }) => {
+        this.onJokeListState(data);
+      }
+    );
+    this.registerPlayerSubscription(player, sub8);
   }
 
   /** Shows SPEED m:ss over the HUD clock while a boost is active. */
@@ -912,7 +922,7 @@ export class HUD extends ui.UIComponent<typeof HUD> {
     this.jokeMenu.online.set(rows, [player]);
   }
 
-  /** Server broadcast with the saved joke list. Redraws every open menu. */
+  /** Saved joke list from the server. Redraws every open menu on this HUD. */
   private onJokeListState(data: { names: string[] }): void {
     this.jokeSavedNames = Array.isArray(data.names) ? data.names.slice() : [];
     if (!this.jokeMenu || this.jokeMenuOpenIds.length === 0) return;

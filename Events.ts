@@ -15,7 +15,7 @@ export const Events = {
   jokeMenuOpen: new hz.LocalEvent<{ player: hz.Player, open: boolean }>('jokeMenuOpen'),
   // Server-only. HUD asks to add/remove/refresh a name. PlayerManager checks the open-menu flag.
   jokeListEdit: new hz.LocalEvent<{ action: string, name: string, player: hz.Player }>('jokeListEdit'),
-  // Server broadcasts the saved joke list back to the HUD menus.
+  // Server sends the saved joke list to the HUD and to mods with the menu open.
   jokeListState: new hz.NetworkEvent<{ names: string[] }>('jokeListState'),
   zombieHitAnim: new hz.NetworkEvent<{ zombie: hz.Entity }>('zombieHitAnim'),
   attackSFX: new hz.NetworkEvent<{ pos: hz.Vec3 }>('attackSFX'),

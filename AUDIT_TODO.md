@@ -31,7 +31,7 @@ Work top to bottom. Check a box when that stage is committed.
 - [x] **M2.** Proximity sensor loops survive player exit.
 - [x] **M3.** XP and level-up popup timers are shared across players.
 - [x] **M4.** Spawn debug `A:L:P:Q` is on every player’s HUD.
-- [ ] **M5.** Joke list is broadcast to every client.
+- [x] **M5.** Joke list is broadcast to every client.
 - [ ] **M6.** Global reset only wipes online players and skips ammo.
 - [ ] **M7.** `PersistenceDoctor` dumps any visitor’s keys.
 - [ ] **M8.** Kill/headshot saves can overwrite with a lower value.
