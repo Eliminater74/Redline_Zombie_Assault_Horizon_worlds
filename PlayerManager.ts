@@ -245,17 +245,17 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     }
 
     this.connectNetworkBroadcastEvent(Events.requestStart, this.onRequestStart.bind(this));
-    this.connectNetworkBroadcastEvent(Events.requestGameReset, this.onRequestGameReset.bind(this));
+    this.connectLocalBroadcastEvent(Events.requestGameReset, this.onRequestGameReset.bind(this));
     this.connectNetworkBroadcastEvent(Events.startGame, this.onStartGame.bind(this));
     
     this.connectLocalBroadcastEvent(Events.hitPlayer, this.hitPlayer.bind(this));
     this.connectLocalBroadcastEvent(Events.attackSFX, this.attackSFX.bind(this));
     this.connectLocalBroadcastEvent(Events.newWave, this.newWave.bind(this));
     this.connectNetworkBroadcastEvent(Events.waveComplete, this.onWaveCleared.bind(this));
-    this.connectNetworkBroadcastEvent(Events.clearSavedWaves, this.onClearSavedWaves.bind(this));
+    this.connectLocalBroadcastEvent(Events.clearSavedWaves, this.onClearSavedWaves.bind(this));
     this.connectLocalBroadcastEvent(Events.healPlayer, this.healPlayer.bind(this));
     this.connectNetworkBroadcastEvent(Events.requestHeal, this.onRequestHeal.bind(this));
-    this.connectNetworkBroadcastEvent(Events.adminHeal, this.onAdminHeal.bind(this));
+    this.connectLocalBroadcastEvent(Events.adminHeal, this.onAdminHeal.bind(this));
     
     this.connectNetworkBroadcastEvent(Events.syncState, this.onSyncState.bind(this));
 

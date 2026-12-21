@@ -58,7 +58,7 @@ class ThemeMusicManager extends hz.Component<typeof ThemeMusicManager> {
     // Listen for game events
     this.connectNetworkBroadcastEvent(Events.startGame, this.onStartGame.bind(this));
     this.connectNetworkBroadcastEvent(Events.endGame, this.onEndGame.bind(this));
-    this.connectNetworkBroadcastEvent(Events.requestForceEnd, this.onEndGame.bind(this));
+    this.connectNetworkBroadcastEvent(Events.gameEnding, this.onEndGame.bind(this));
   }
 
   private buildSongList() {

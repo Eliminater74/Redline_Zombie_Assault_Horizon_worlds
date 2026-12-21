@@ -7,6 +7,7 @@ import { SpawnManager } from 'SpawnManager';
 import { PersistenceManager } from 'PersistenceManager';
 import { spawnLocations } from 'ZombieSpawnPoint';
 import { alivePlayers } from 'GameState';
+import { AccessControl } from 'AccessControl';
 
 // ============================================================================
 // WAVE MANAGER
@@ -244,8 +245,8 @@ class WaveManager extends hz.Component<typeof WaveManager> {
     this.connectNetworkBroadcastEvent(Events.requestStatus, this.onRequestStatus.bind(this));
     
     // NEW: Wave Control Events (from GameAdmin)
-    this.connectNetworkBroadcastEvent(Events.requestWaveReset, this.onWaveReset.bind(this));
-    this.connectNetworkBroadcastEvent(Events.requestWaveSkip, this.onWaveSkip.bind(this));
+    this.connectLocalBroadcastEvent(Events.requestWaveReset, this.onWaveReset.bind(this));
+    this.connectLocalBroadcastEvent(Events.requestWaveSkip, this.onWaveSkip.bind(this));
     this.connectNetworkBroadcastEvent(Events.despawnSpeed, this.onDespawnSpeed.bind(this));
     this.connectNetworkBroadcastEvent(Events.despawnAmmo, this.onDespawnAmmo.bind(this));
   }
@@ -1071,8 +1072,9 @@ class WaveManager extends hz.Component<typeof WaveManager> {
    * Resets the current wave (e.g. if bugged).
    * Kills all zombies and restarts the wave logic.
    */
-  private onWaveReset(): void {
+  private onWaveReset(data: { player: hz.Player }): void {
     if (!this.isServer()) return;
+    if (!AccessControl.hasAdminAccess(this.world, data.player)) return;
 
     console.log("[WaveManager] Resetting Wave " + wave);
 
@@ -1104,8 +1106,9 @@ class WaveManager extends hz.Component<typeof WaveManager> {
    * Skips to the next wave, or jumps to data.targetWave when it is above 0.
    * Kills all zombies and starts the new wave.
    */
-  private onWaveSkip(data: { targetWave?: number }): void {
+  private onWaveSkip(data: { player: hz.Player, targetWave?: number }): void {
     if (!this.isServer()) return;
+    if (!AccessControl.hasAdminAccess(this.world, data.player)) return;
 
     const target = data && typeof data.targetWave === 'number' ? Math.floor(data.targetWave) : 0;
     console.log("[WaveManager] Skip from Wave " + wave + (target > 0 ? " to Wave " + target : " to next wave"));

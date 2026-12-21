@@ -113,7 +113,7 @@ class AFKWatchdog extends hz.Component<typeof AFKWatchdog> {
                  console.log(`[AFKWatchdog] Kicking ${p.name.get()}`);
                  this.recoveryAttempted.delete(p.id);
                  // Tell PlayerManager to kill them via Event
-                 this.sendNetworkBroadcastEvent(Events.killPlayer, {
+                 this.sendLocalBroadcastEvent(Events.killPlayer, {
                      player: p,
                      reason: "AFK LIMIT"
                  });

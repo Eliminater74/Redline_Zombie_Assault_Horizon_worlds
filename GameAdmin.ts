@@ -56,6 +56,15 @@ class GameAdmin extends hz.Component<typeof GameAdmin> {
   private readonly holdDuration = 10;
   private holdTimer: number | null = null;
   private statusClearTimer: number | null = null;
+  private holdPlayer: hz.Player | null = null;
+
+  private isServer(): boolean {
+    try {
+      return this.entity.owner.get().id === this.world.getServerPlayer().id;
+    } catch {
+      return false;
+    }
+  }
 
   start() {}
 
@@ -80,7 +89,8 @@ class GameAdmin extends hz.Component<typeof GameAdmin> {
     this.setupHoldTrigger(this.props.extraResetTrigger);
 
     this.setupProtectedTrigger(this.props.endGameTrigger, "ENDING GAME...", (p) => {
-      this.sendNetworkBroadcastEvent(Events.requestForceEnd, { playerName: p.name.get() });
+      if (!this.isServer()) return;
+      this.sendLocalBroadcastEvent(Events.requestForceEnd, { player: p, playerName: p.name.get() });
     });
 
     if (this.props.playerQuitTrigger) {
@@ -89,19 +99,23 @@ class GameAdmin extends hz.Component<typeof GameAdmin> {
         hz.CodeBlockEvents.OnPlayerEnterTrigger,
         (player: hz.Player) => {
           this.showStatus(`Goodbye ${player.name.get()}!`);
-          this.sendNetworkBroadcastEvent(Events.killPlayer, { player, reason: "Quit Game" });
+          if (!this.isServer()) return;
+          this.sendLocalBroadcastEvent(Events.killPlayer, { player, reason: "Quit Game" });
         }
       );
     }
 
-    this.setupProtectedTrigger(this.props.resetWaveTrigger, "RESTARTING WAVE...", () => {
-      this.sendNetworkBroadcastEvent(Events.requestWaveReset, {});
+    this.setupProtectedTrigger(this.props.resetWaveTrigger, "RESTARTING WAVE...", (p) => {
+      if (!this.isServer()) return;
+      this.sendLocalBroadcastEvent(Events.requestWaveReset, { player: p });
     });
-    this.setupProtectedTrigger(this.props.skipWaveTrigger, "SKIPPING WAVE...", () => {
-      this.sendNetworkBroadcastEvent(Events.requestWaveSkip, { targetWave: 0 });
+    this.setupProtectedTrigger(this.props.skipWaveTrigger, "SKIPPING WAVE...", (p) => {
+      if (!this.isServer()) return;
+      this.sendLocalBroadcastEvent(Events.requestWaveSkip, { player: p, targetWave: 0 });
     });
-    this.setupProtectedTrigger(this.props.skipToWaveTrigger, "JUMPING TO WAVE...", () => {
-      this.sendNetworkBroadcastEvent(Events.requestWaveSkip, { targetWave: this.props.skipToWaveNumber });
+    this.setupProtectedTrigger(this.props.skipToWaveTrigger, "JUMPING TO WAVE...", (p) => {
+      if (!this.isServer()) return;
+      this.sendLocalBroadcastEvent(Events.requestWaveSkip, { player: p, targetWave: this.props.skipToWaveNumber });
     });
 
     this.setupProtectedTrigger(this.props.resetSavedWaveTrigger, "WIPING SAVED WAVE...", (p) => this.resetSavedWave(p));
@@ -161,6 +175,7 @@ class GameAdmin extends hz.Component<typeof GameAdmin> {
       }
       this.isHolding = true;
       this.holdTime = 0;
+      this.holdPlayer = player;
       this.startHoldLoop();
     });
 
@@ -191,19 +206,24 @@ class GameAdmin extends hz.Component<typeof GameAdmin> {
     }
     this.isHolding = false;
     this.holdTime = 0;
+    this.holdPlayer = null;
     this.showStatus("");
   }
 
   private triggerGameReset() {
+    const admin = this.holdPlayer;
     this.stopHoldLoop();
     this.showStatus("GAME RESETTING...");
-    const localPlayer = this.world.getLocalPlayer();
-    const playerName = localPlayer?.name.get() ?? "Admin";
-    this.sendNetworkBroadcastEvent(Events.requestGameReset, { playerName });
+    if (!this.isServer() || !admin) return;
+    if (!this.checkAccess(admin)) return;
+    let playerName = "Admin";
+    try { playerName = admin.name.get(); } catch {}
+    this.sendLocalBroadcastEvent(Events.requestGameReset, { player: admin, playerName });
   }
 
   private resetSavedWave(player: hz.Player) {
-    this.sendNetworkBroadcastEvent(Events.clearSavedWaves, { player });
+    if (!this.isServer()) return;
+    this.sendLocalBroadcastEvent(Events.clearSavedWaves, { player });
     this.showStatus(`Saved wave wiped for ${player.name.get()}`);
     console.log(`[GameAdmin] Saved wave wipe requested for ${player.name.get()}`);
   }
@@ -263,7 +283,8 @@ class GameAdmin extends hz.Component<typeof GameAdmin> {
 
   private boostHealth(player: hz.Player) {
     try {
-      this.sendNetworkBroadcastEvent(Events.adminHeal, { player });
+      if (!this.isServer()) return;
+      this.sendLocalBroadcastEvent(Events.adminHeal, { player });
       this.showStatus(`Full health for ${player.name.get()}`);
     } catch (e) {
       this.showStatus("Error filling health");
@@ -272,7 +293,8 @@ class GameAdmin extends hz.Component<typeof GameAdmin> {
 
   private boostSpeed(player: hz.Player) {
     try {
-      this.sendNetworkBroadcastEvent(Events.adminSpeedArm, { player });
+      if (!this.isServer()) return;
+      this.sendLocalBroadcastEvent(Events.adminSpeedArm, { player });
       this.showStatus(`Speed in 10s for ${player.name.get()}`);
     } catch (e) {
       this.showStatus("Error boosting speed");

@@ -84,4 +84,30 @@ export const AccessControl = {
            MODS.some(u => u.toLowerCase() === name) ||
            EDITORS.some(u => u.toLowerCase() === name);
   },
+
+  /** Resolve a live world player by id. Packet wrappers can be stale or forged. */
+  resolvePlayer(world: hz.World, player: hz.Player | undefined | null): hz.Player | null {
+    if (!player) return null;
+    try {
+      if (!player.isValidReference.get()) return null;
+    } catch {
+      return null;
+    }
+    try {
+      return world.getPlayers().find(p => p.id === player.id) ?? null;
+    } catch {
+      return null;
+    }
+  },
+
+  /** Server-side admin pad check. Uses the live player, not a packet wrapper. */
+  hasAdminAccess(world: hz.World, player: hz.Player | undefined | null, entity?: hz.Entity): boolean {
+    const resolved = this.resolvePlayer(world, player);
+    if (!resolved) return false;
+    try {
+      return this.hasAccess(resolved, entity);
+    } catch {
+      return false;
+    }
+  },
 };

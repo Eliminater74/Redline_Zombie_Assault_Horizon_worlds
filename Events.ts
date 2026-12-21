@@ -39,7 +39,8 @@ export const Events = {
   startGame: new hz.NetworkEvent<{}>('startGame'),
 
   endGame: new hz.NetworkEvent<{}>('endGame'),
-  clearSavedWaves: new hz.NetworkEvent<{ player: hz.Player }>('clearSavedWaves'),
+  // Server-only. GameAdmin fires this after the pad access check.
+  clearSavedWaves: new hz.LocalEvent<{ player: hz.Player }>('clearSavedWaves'),
   newWave: new hz.LocalEvent<{ wave: number, bossName: string }>('newWave'),
   waveComplete: new hz.NetworkEvent<{ wave: number, duration: number }>('waveComplete'),
 
@@ -68,13 +69,13 @@ export const Events = {
   // Joke target reward: the player's gun adds 100 reserve and fills the magazine (reserve kept).
   refillGun: new hz.NetworkEvent<{}>('refillGun'),
   // The player who used the admin health button. Server fills them to 100%.
-  adminHeal: new hz.NetworkEvent<{ player: hz.Player }>('adminHeal'),
+  adminHeal: new hz.LocalEvent<{ player: hz.Player }>('adminHeal'),
   ammoPickedUp: new hz.LocalEvent<{ player: hz.Player }>('ammoPickedUp'),
   speedPickedUp: new hz.LocalEvent<{ player: hz.Player }>('speedPickedUp'),
   // Client or server. The server starts the 2 minute timer.
   requestSpeedBoost: new hz.NetworkEvent<{ player: hz.Player }>('requestSpeedBoost'),
   // Admin button. The server counts down on that player's headset, then starts the boost.
-  adminSpeedArm: new hz.NetworkEvent<{ player: hz.Player }>('adminSpeedArm'),
+  adminSpeedArm: new hz.LocalEvent<{ player: hz.Player }>('adminSpeedArm'),
   // Sent to the player who picked it up. Their client applies the move speed.
   // seconds is the full boost length when boosted is true, so the HUD can count down.
   applySpeedBoost: new hz.NetworkEvent<{ boosted: boolean, seconds?: number }>('applySpeedBoost'),
@@ -89,7 +90,8 @@ export const Events = {
   healPlayer: new hz.LocalEvent<{ amount: number, player: hz.Player }>('healPlayer'),
   // Any client that owns a health pickup asks the server to heal the player. Health is server-side.
   requestHeal: new hz.NetworkEvent<{ player: hz.Player, amount: number }>('requestHeal'),
-  killPlayer: new hz.NetworkEvent<{ player: hz.Player, reason?: string }>('killPlayer'), // Command to kill a player
+  // Server-only. Quit pad and AFK watchdog. Clients cannot broadcast a kill.
+  killPlayer: new hz.LocalEvent<{ player: hz.Player, reason?: string }>('killPlayer'),
   playerDied: new hz.NetworkEvent<{ name: string }>('playerDied'),
   playerJoined: new hz.NetworkEvent<{ name: string }>('playerJoined'),
 
@@ -120,7 +122,7 @@ export const Events = {
 
   
   // --- END GAME EVENTS ---
-  requestForceEnd: new hz.NetworkEvent<{ playerName: string }>('requestForceEnd'),
+  requestForceEnd: new hz.LocalEvent<{ player: hz.Player, playerName: string }>('requestForceEnd'),
   gameEnding: new hz.NetworkEvent<{ seconds: number, triggeredBy: string }>('gameEnding'),
 
   // --- WELCOME EVENT ---
@@ -174,10 +176,10 @@ export const Events = {
   }>('levelSync'),
 
   // --- GAME ADMIN EVENTS ---
-  requestGameReset: new hz.NetworkEvent<{ playerName: string }>('requestGameReset'),
-  requestWaveReset: new hz.NetworkEvent<{}>('requestWaveReset'),
+  requestGameReset: new hz.LocalEvent<{ player: hz.Player, playerName: string }>('requestGameReset'),
+  requestWaveReset: new hz.LocalEvent<{ player: hz.Player }>('requestWaveReset'),
   // targetWave 0 = next wave. targetWave N > 0 = jump to wave N.
-  requestWaveSkip: new hz.NetworkEvent<{ targetWave: number }>('requestWaveSkip'),
+  requestWaveSkip: new hz.LocalEvent<{ player: hz.Player, targetWave: number }>('requestWaveSkip'),
 
   // --- FREEZE RECOVERY ---
   // Server broadcasts this when a player has been position-and-rotation-stationary
