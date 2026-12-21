@@ -213,6 +213,19 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     if (headshots !== undefined) PersistenceManager.saveHeadshots(this.world, player, headshots);
     const ammo = this.playerAmmo.get(player.id);
     if (ammo !== undefined) PersistenceManager.saveAmmo(this.world, player, ammo);
+    this.dirtyStatIds.delete(player.id);
+  }
+
+  private markStatsDirty(player: hz.Player): void {
+    this.dirtyStatIds.add(player.id);
+  }
+
+  private onFlushPlayerStats(data: { player: hz.Player }): void {
+    if (!this.isServer() || !data.player) return;
+    try {
+      if (!data.player.isValidReference.get()) return;
+    } catch { return; }
+    this.writeStoredStats(data.player);
   }
 
   private startPlayerSnapshotPolling(): void {
@@ -281,6 +294,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     
     // NEW: Listen for Headshots
     this.connectLocalBroadcastEvent(Events.playerHeadshot, this.onPlayerHeadshot.bind(this));
+    this.connectLocalBroadcastEvent(Events.flushPlayerStats, this.onFlushPlayerStats.bind(this));
 
     // NEW: Listen for ammo pickups for the MostAmmo leaderboard
     this.connectLocalBroadcastEvent(Events.ammoPickedUp, this.onAmmoPickedUp.bind(this));
@@ -450,9 +464,13 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
           player: data.killer 
       });
 
-      // 3. Update "MostKills" Leaderboard AND Persistent Storage
-      // 3. Update Persistence & Leaderboards via Manager
-      PersistenceManager.saveKills(this.world, data.killer, newKills);
+      // 3. Keep the kill board live. Persistence is batched.
+      this.sendLocalBroadcastEvent(Events.updateLeaderboard, {
+          player: data.killer,
+          stat: 'kills',
+          value: newKills,
+      });
+      this.markStatsDirty(data.killer);
       
       // Update HUD Stats
       this.sendPlayerStats(data.killer);
@@ -485,7 +503,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
       const current = this.playerAmmo.get(pid) ?? 0;
       const newCount = current + 1;
       this.playerAmmo.set(pid, newCount);
-      PersistenceManager.saveAmmo(this.world, data.player, newCount);
+      this.markStatsDirty(data.player);
       this.sendLocalBroadcastEvent(Events.updateLeaderboard, {
           player: data.player,
           stat: 'ammo',
@@ -813,9 +831,12 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
       const current = this.playerHeadshots.get(pid) ?? 0;
       const newCount = current + 1;
       this.playerHeadshots.set(pid, newCount);
-
-      // Update Persistence & Leaderboards via Manager
-      PersistenceManager.saveHeadshots(this.world, data.player, newCount);
+      this.sendLocalBroadcastEvent(Events.updateLeaderboard, {
+          player: data.player,
+          stat: 'headshots',
+          value: newCount,
+      });
+      this.markStatsDirty(data.player);
       
       // Update HUD Stats
       this.sendPlayerStats(data.player);
@@ -1090,10 +1111,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
         if (playedThisMatch.has(player.id)) {
             PersistenceManager.saveWave(this.world, player, this.currentWave);
         }
-        const kills = this.playerKills.get(player.id) ?? 0;
-        PersistenceManager.saveKills(this.world, player, kills);
-        const ammo = this.playerAmmo.get(player.id) ?? 0;
-        PersistenceManager.saveAmmo(this.world, player, ammo);
+        this.writeStoredStats(player);
         
         // Update local highest wave if NEW record
         const currentHigh = this.playerHighestWave.get(player.id) ?? 0;
@@ -1319,11 +1337,14 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
         if (this.playing && playedThisMatch.has(player.id)) {
             PersistenceManager.saveWave(this.world, player, this.currentWave);
         }
+        this.writeStoredStats(player);
     } catch(e) { console.error("Failed to save on exit", e); }
 
     this.playerHealth.delete(player.id);
     this.playerKills.delete(player.id); // Clean up
+    this.playerHeadshots.delete(player.id);
     this.playerAmmo.delete(player.id);
+    this.dirtyStatIds.delete(player.id);
     setAlivePlayers(alivePlayers.filter(p => p.id !== player.id));
     alivePlayerIds.delete(player.id);
     this.initialPlayers = this.initialPlayers.filter(p => p.id !== player.id);

@@ -176,6 +176,7 @@ class LevelManager extends hz.Component<typeof LevelManager> {
         newLevel,
         totalXP: newXP
       });
+      this.sendLocalBroadcastEvent(Events.flushPlayerStats, { player });
     }
   }
 

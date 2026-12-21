@@ -20,6 +20,8 @@ export const Events = {
   zombieHitAnim: new hz.NetworkEvent<{ zombie: hz.Entity }>('zombieHitAnim'),
   attackSFX: new hz.NetworkEvent<{ pos: hz.Vec3 }>('attackSFX'),
   playerHeadshot: new hz.LocalEvent<{ player: hz.Player }>("playerHeadshot"), // Server-side notification
+  // Server-only. Level-up asks PlayerManager to write kills, headshots, and ammo now.
+  flushPlayerStats: new hz.LocalEvent<{ player: hz.Player }>('flushPlayerStats'),
   playerCombo: new hz.NetworkEvent<{ multiplier: number, count: number }>('playerCombo'), // Targeted to specific player
   
   // OPTIMIZATION: Targeted Network Event
