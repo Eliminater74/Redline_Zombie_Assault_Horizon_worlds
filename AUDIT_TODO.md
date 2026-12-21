@@ -72,7 +72,7 @@ Work top to bottom. Check a box when that stage is committed.
 - [x] Admin live overlay
 - [x] Saved best kill streak
 - [x] Lifetime waves survived
-- [ ] Wave intro card
+- [x] Wave intro card
 - [ ] Headshots-only bonus round
 - [x] Tougher zombie mix on later waves
 - [ ] Spectator HUD for downed players

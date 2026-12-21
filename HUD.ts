@@ -60,7 +60,12 @@ export class HUD extends ui.UIComponent<typeof HUD> {
   bossHealthWidth = new ui.Binding<string>('100%');
   bossHealthLabel = new ui.Binding<string>('100%');
   bossHealthColor = new ui.Binding<string>('#55ff55');
-  waveBorder = new ui.Binding<string>('#00e5ff'); 
+  waveBorder = new ui.Binding<string>('#00e5ff');
+  introVisible = new ui.Binding<boolean>(false);
+  introTitle = new ui.Binding<string>('');
+  introSub = new ui.Binding<string>('');
+  introTrait = new ui.Binding<string>('');
+  introBorder = new ui.Binding<string>('#00e5ff');
 
   // Game End Notification
   gameEndVisible = new ui.Binding<boolean>(false);
@@ -584,7 +589,10 @@ export class HUD extends ui.UIComponent<typeof HUD> {
   // WAVE UPDATE (With "Pop" Animation!)
   // ---------------------------------------------------------
   onSyncState(data: { wave: number, isPlaying: boolean }) {
-    if (!data.isPlaying) return;
+    if (!data.isPlaying) {
+      this.introVisible.set(false);
+      return;
+    }
     this.viewWave({ wave: data.wave, bossName: bossNameForWave(data.wave) });
   }
 
@@ -593,6 +601,7 @@ export class HUD extends ui.UIComponent<typeof HUD> {
     if (data.wave !== this.lastWaveSeen) {
       this.lastWaveSeen = data.wave;
       this.waveStartedAt = Date.now();
+      this.showWaveIntro(data.wave, data.bossName);
     }
     this.wave.set(data.wave);
     const boss = data.bossName;
@@ -605,6 +614,19 @@ export class HUD extends ui.UIComponent<typeof HUD> {
     this.waveScale.set(1.5);
     this.runLater(300, () => {
       this.waveScale.set(1.0);
+    });
+  }
+
+  /** Big card at the start of a wave. Boss waves also show the name and trait. */
+  private showWaveIntro(wave: number, bossName: string): void {
+    const boss = bossName ?? '';
+    this.introTitle.set(boss ? 'BOSS WAVE ' + wave : 'WAVE ' + wave);
+    this.introSub.set(boss);
+    this.introTrait.set(boss ? getBossTrait(boss).label : '');
+    this.introBorder.set(boss ? '#ff4444' : '#00e5ff');
+    this.introVisible.set(true);
+    this.runLater(3200, () => {
+      this.introVisible.set(false);
     });
   }
 
@@ -661,6 +683,7 @@ export class HUD extends ui.UIComponent<typeof HUD> {
       this.gameEndInterval = null;
     }
 
+    this.introVisible.set(false);
     this.gameEndVisible.set(true);
     this.gameEndTriggeredBy.set(data.triggeredBy);
     this.gameEndTimer.set(data.seconds);
@@ -891,6 +914,7 @@ export class HUD extends ui.UIComponent<typeof HUD> {
         this.ammoView(phone),
         this.killFeed.createKillCounterView(phone),
         this.waveView(),
+        this.waveIntroCard(),
         this.proximitySensor.createView(), // DELEGATED VIEW
         this.killFeed.createDeathNotificationView(),
         this.joinNotificationOverlay(),
@@ -1671,6 +1695,61 @@ export class HUD extends ui.UIComponent<typeof HUD> {
   // =========================================================
   // JOIN NOTIFICATION UI
   // =========================================================
+  waveIntroCard() {
+    return ui.View({
+      children: [
+        ui.View({
+          style: {
+            minWidth: 420,
+            paddingTop: 18,
+            paddingBottom: 18,
+            paddingLeft: 28,
+            paddingRight: 28,
+            backgroundColor: 'rgba(0, 12, 24, 0.88)',
+            borderRadius: 16,
+            borderWidth: 3,
+            borderColor: this.introBorder,
+            justifyContent: 'center',
+            alignItems: 'center',
+          },
+          children: [
+            ui.Text({
+              text: this.introTitle,
+              style: {
+                fontSize: 36, color: '#ffffff', fontFamily: 'Roboto-Mono',
+                textAlign: 'center', fontWeight: 'bold', letterSpacing: 2,
+              }
+            }),
+            ui.Text({
+              text: this.introSub,
+              style: {
+                fontSize: 22, color: '#ff6666', fontFamily: 'Roboto-Mono',
+                textAlign: 'center', fontWeight: 'bold', marginTop: 6,
+                display: this.introSub.derive(name => name ? 'flex' : 'none'),
+              }
+            }),
+            ui.Text({
+              text: this.introTrait,
+              style: {
+                fontSize: 16, color: '#ffb0a0', fontFamily: 'Roboto-Mono',
+                textAlign: 'center', fontWeight: 'bold', marginTop: 4, letterSpacing: 1,
+                display: this.introTrait.derive(t => t ? 'flex' : 'none'),
+              }
+            }),
+          ]
+        })
+      ],
+      style: {
+        position: 'absolute',
+        width: '100%',
+        height: '100%',
+        justifyContent: 'center',
+        alignItems: 'center',
+        display: this.introVisible.derive(v => v ? 'flex' : 'none'),
+      }
+    });
+  }
+
   joinNotificationOverlay() {
     return ui.View({
       style: {
