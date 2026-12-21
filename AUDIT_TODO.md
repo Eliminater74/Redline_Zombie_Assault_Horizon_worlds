@@ -61,7 +61,7 @@ Work top to bottom. Check a box when that stage is committed.
 - [x] Clear zombie visibility pulse timers
 - [x] Use cached player positions in targeting
 - [x] Align WeaponManager comments with the 5s watchdog
-- [ ] Targeted joke-list updates
+- [x] Targeted joke-list updates
 - [x] Include ammo in full reset
 - [ ] Freeze-recovery fallback spawn
 - [x] Hide stats while the joke menu is open
