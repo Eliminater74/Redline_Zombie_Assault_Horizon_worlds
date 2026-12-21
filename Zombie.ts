@@ -504,7 +504,7 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
       const checkRange = this.currentNavThrottle <= 1 || now - this.lastRangeCheck > 200;
       if (this.currentTarget && checkRange) {
             this.lastRangeCheck = now;
-          const ctPos = this.currentTarget.position.get();
+          const ctPos = this.cachedPlayerPos(this.currentTarget);
           const ctDx = ctPos.x - myPos.x, ctDy = ctPos.y - myPos.y, ctDz = ctPos.z - myPos.z;
           const distSq = ctDx * ctDx + ctDy * ctDy + ctDz * ctDz;
 
@@ -605,6 +605,11 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
       }
   }
 
+  /** Snapshot position when the cache has one. Falls back to a live read. */
+  private cachedPlayerPos(player: hz.Player): hz.Vec3 {
+      return playerPositionCache.get(player.id) ?? player.position.get();
+  }
+
   // PERF: myPos passed from updateBrain() to avoid re-reading entity.position.get() every brain tick.
   private updateTargetSelection(now: number, myPos: hz.Vec3, potentialTargets: hz.Player[]): void {
 
@@ -622,7 +627,7 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
             // Remember last known position so zombie pursues even after target disappears.
             try {
                 if (!this.investigatePos) {
-                    this.investigatePos = this.currentTarget.position.get();
+                    this.investigatePos = this.cachedPlayerPos(this.currentTarget);
                     this.investigateTimeout = Date.now() + 8000;
                 }
             } catch {}
@@ -650,7 +655,7 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
         try {
             // HORIZON BUG WORKAROUND: Vec3.distanceSquared() unsupported in HW runtime.
             // Using manual dot product instead. Do not revert.
-            pPos = player.position.get();
+            pPos = this.cachedPlayerPos(player);
             const tdx = pPos.x - myPos.x, tdy = pPos.y - myPos.y, tdz = pPos.z - myPos.z;
             distSq = tdx * tdx + tdy * tdy + tdz * tdz;
         } catch (e) { continue; }
@@ -716,7 +721,7 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
         // Only switch if the new target is clearly better.
         // HORIZON BUG WORKAROUND: Vec3.distanceSquared() unsupported in HW runtime.
         // Using manual dot product instead. Do not revert.
-        const stCtPos = this.currentTarget.position.get();
+        const stCtPos = this.cachedPlayerPos(this.currentTarget);
         const stDx = stCtPos.x - myPos.x, stDy = stCtPos.y - myPos.y, stDz = stCtPos.z - myPos.z;
         const currentDistSq = stDx * stDx + stDy * stDy + stDz * stDz;
         const currentHp = playerHealthMap.get(this.currentTarget.id) ?? 10;
@@ -1307,7 +1312,7 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
         if (Date.now() < this.attackReadyAt) return;
         if (target && this.alive && target.isValidReference.get()) {
              // HORIZON BUG WORKAROUND: Vec3.distanceSquared() unsupported in HW runtime.
-             const tgtPos = target.position.get();
+             const tgtPos = this.cachedPlayerPos(target);
              const entPos = this.entity.position.get();
              const adx = tgtPos.x - entPos.x, ady = tgtPos.y - entPos.y, adz = tgtPos.z - entPos.z;
              const dist = adx * adx + ady * ady + adz * adz;
