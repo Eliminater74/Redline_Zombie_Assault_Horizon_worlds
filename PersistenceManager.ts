@@ -83,6 +83,18 @@ export class PersistenceManager {
     }
   }
 
+  /** Saves the best kill streak. A lower value is ignored. */
+  static saveBestStreak(world: hz.World, player: hz.Player, streak: number) {
+    if (!player || !player.isValidReference.get()) return;
+    try {
+      const stored = world.persistentStorage.getPlayerVariable<number>(player, GameConfig.STREAK_KEY) ?? 0;
+      if (streak < stored) return;
+      world.persistentStorage.setPlayerVariable(player, GameConfig.STREAK_KEY, streak);
+    } catch (e) {
+      console.error(`[Persistence] Error saving streak for ${player.name.get()}:`, e);
+    }
+  }
+
   /**
    * Saves/Updates Headshots.
    */
@@ -188,6 +200,7 @@ export class PersistenceManager {
       // 1. Persistent Storage
       world.persistentStorage.setPlayerVariable(player, GameConfig.WAVE_KEY, 0);
       world.persistentStorage.setPlayerVariable(player, GameConfig.KILLS_KEY, 0);
+      world.persistentStorage.setPlayerVariable(player, GameConfig.STREAK_KEY, 0);
       world.persistentStorage.setPlayerVariable(player, GameConfig.HEADSHOTS_KEY, 0);
       world.persistentStorage.setPlayerVariable(player, GameConfig.XP_KEY, 0);
       world.persistentStorage.setPlayerVariable(player, GameConfig.LEVEL_KEY, 0);

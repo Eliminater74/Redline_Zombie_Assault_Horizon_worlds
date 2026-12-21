@@ -61,6 +61,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
   // LAST STAND: players who already used their one second wind this game.
   private secondWindUsed = new Set<number>();
   private playerKills = new Map<number, number>(); // Track kills by ID
+  private playerBestStreak = new Map<number, number>();
   private playerHeadshots = new Map<number, number>(); // Track headshots by ID
   private playerAmmo = new Map<number, number>(); // Track lifetime ammo pickups by ID
   private playerVisits = new Map<number, number>(); // Track visits by ID
@@ -213,6 +214,8 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
   private writeStoredStats(player: hz.Player): void {
     const kills = this.playerKills.get(player.id);
     if (kills !== undefined) PersistenceManager.saveKills(this.world, player, kills);
+    const streak = this.playerBestStreak.get(player.id);
+    if (streak !== undefined) PersistenceManager.saveBestStreak(this.world, player, streak);
     const headshots = this.playerHeadshots.get(player.id);
     if (headshots !== undefined) PersistenceManager.saveHeadshots(this.world, player, headshots);
     const ammo = this.playerAmmo.get(player.id);
@@ -238,6 +241,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     this.world.getPlayers().forEach(player => {
       if (player.id === serverId) return;
       this.playerKills.set(player.id, 0);
+      this.playerBestStreak.set(player.id, 0);
       this.playerHeadshots.set(player.id, 0);
       this.playerAmmo.set(player.id, 0);
       this.playerHighestWave.set(player.id, 0);
@@ -387,6 +391,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
       const headshots = this.playerHeadshots.get(player.id) ?? 0;
       const highestWave = this.playerHighestWave.get(player.id) ?? 0;
       const ammo = this.playerAmmo.get(player.id) ?? 0;
+      const bestStreak = this.playerBestStreak.get(player.id) ?? 0;
 
       // SYNC: Ensure Leaderboard reflects Persistence (Fixes blank boards after reset)
       // We use 'false' to only update if our local record is higher than the board's record
@@ -407,6 +412,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
           kills,
           headshots,
           ammo,
+          bestStreak,
       });
   }
 
@@ -452,6 +458,11 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
       // Update tracking
       this.playerLastKillTime.set(pid, now);
       this.playerComboCount.set(pid, combo);
+      const best = this.playerBestStreak.get(pid) ?? 0;
+      if (combo > best) {
+          this.playerBestStreak.set(pid, combo);
+          this.markStatsDirty(data.killer);
+      }
   
       // Calculate Multiplier (2x, 3x, 4x)
       let multiplier = 1;
@@ -1344,6 +1355,13 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
                 }, 1000)); 
             }
         } catch(e) { console.warn("Failed to load kills", e); }
+
+        try {
+            const savedStreak = this.world.persistentStorage.getPlayerVariable<number>(player, GameConfig.STREAK_KEY);
+            if (savedStreak !== undefined && savedStreak !== null) {
+                this.playerBestStreak.set(player.id, savedStreak);
+            }
+        } catch(e) { console.warn("Failed to load streak", e); }
         
         try {
             // Use the full group:variable key format
@@ -1407,6 +1425,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
 
     this.playerHealth.delete(player.id);
     this.playerKills.delete(player.id); // Clean up
+    this.playerBestStreak.delete(player.id);
     this.playerHeadshots.delete(player.id);
     this.playerAmmo.delete(player.id);
     this.dirtyStatIds.delete(player.id);

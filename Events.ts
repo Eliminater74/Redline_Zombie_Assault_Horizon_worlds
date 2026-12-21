@@ -123,6 +123,7 @@ export const Events = {
     kills: number,
     headshots: number,
     ammo: number,
+    bestStreak: number,
   }>('viewPlayerStats'),
   
 

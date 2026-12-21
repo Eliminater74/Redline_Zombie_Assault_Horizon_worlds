@@ -22,6 +22,7 @@ export class GameConfig {
   // Base Keys
   private static readonly BASE_WAVE_KEY = "PlayerData:wave";
   private static readonly BASE_KILLS_KEY = "PlayerData:kills";
+  private static readonly BASE_STREAK_KEY = "PlayerData:bestStreak";
   private static readonly BASE_HEADSHOTS_KEY = "PlayerData:headshots";
   private static readonly BASE_XP_KEY = "PlayerData:levelxp";
   private static readonly BASE_LEVEL_KEY = "PlayerData:plevel";
@@ -45,6 +46,10 @@ export class GameConfig {
 
   static get KILLS_KEY(): string { 
     return this.withVersion(this.BASE_KILLS_KEY); 
+  }
+
+  static get STREAK_KEY(): string {
+    return this.withVersion(this.BASE_STREAK_KEY);
   }
 
   static get HEADSHOTS_KEY(): string {

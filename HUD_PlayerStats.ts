@@ -16,6 +16,7 @@ export class HUD_PlayerStats {
   statsKills = new ui.Binding<number>(0);
   statsHeadshots = new ui.Binding<number>(0);
   statsAmmo = new ui.Binding<number>(0);
+  statsStreak = new ui.Binding<number>(0);
   statsAccuracy = new ui.Binding<string>('-');
   statsVisible = new ui.Binding<boolean>(true);
 
@@ -159,12 +160,13 @@ export class HUD_PlayerStats {
   /**
    * Updates the stats bindings with new data.
    */
-  onUpdatePlayerStats(data: { visits: number, highestWave: number, kills: number, headshots: number, ammo: number }, player: hz.Player) {
+  onUpdatePlayerStats(data: { visits: number, highestWave: number, kills: number, headshots: number, ammo: number, bestStreak: number }, player: hz.Player) {
       this.statsVisits.set(data.visits, [player]);
       this.statsWave.set(data.highestWave, [player]);
       this.statsKills.set(data.kills, [player]);
       this.statsHeadshots.set(data.headshots, [player]);
       this.statsAmmo.set(data.ammo ?? 0, [player]);
+      this.statsStreak.set(data.bestStreak ?? 0, [player]);
   }
 
   /**
@@ -240,6 +242,8 @@ export class HUD_PlayerStats {
 
                // Kills
                this.statRow('Kills', this.statsKills, '#FF4444'),
+
+               this.statRow('Best Streak', this.statsStreak, '#FFD27A'),
 
                // Headshots
                this.statRow('Headshots', this.statsHeadshots, '#FFA500'),

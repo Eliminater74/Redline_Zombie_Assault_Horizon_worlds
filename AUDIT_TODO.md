@@ -70,7 +70,7 @@ Work top to bottom. Check a box when that stage is committed.
 
 - [x] Server hit validation layer
 - [x] Admin live overlay
-- [ ] Saved best kill streak
+- [x] Saved best kill streak
 - [ ] Lifetime waves survived
 - [ ] Wave intro card
 - [ ] Headshots-only bonus round
