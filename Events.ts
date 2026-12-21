@@ -30,7 +30,9 @@ export const Events = {
   initFloatingDamage: new hz.NetworkEvent<{ amount: number, isHeadshot: boolean }>('initFloatingDamage'),
 
   // --- ZOMBIE AI EVENTS ---
-  gunshot: new hz.NetworkEvent<{ pos: hz.Vec3, seq?: number }>('gunshot'), // Sound awareness for zombies (Network so client->server works)
+  gunshot: new hz.NetworkEvent<{ pos: hz.Vec3, seq?: number, shooter?: hz.Player }>('gunshot'), // Sound awareness for zombies (Network so client->server works)
+  // Server-only. A shot, knife hit, or taken damage counts as AFK activity.
+  playerActivity: new hz.LocalEvent<{ player: hz.Player }>('playerActivity'),
   zombieMoan: new hz.LocalEvent<{ pos: hz.Vec3 }>('zombieMoan'), // Random zombie ambient sounds
 
   // --- GAME LOOP EVENTS ---

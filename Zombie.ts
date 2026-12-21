@@ -1034,6 +1034,7 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
     if (!allowHitRate(shooter.id, data.source, data.weaponId)) return;
 
     this.lastProcessedDamageSeq = data.seq;
+    this.sendLocalBroadcastEvent(Events.playerActivity, { player: shooter });
 
     // Switch target to attacker if they're a valid player
     this.setTarget(shooter);

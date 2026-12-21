@@ -2,6 +2,8 @@ import * as hz from 'horizon/core';
 import { Events } from 'Events';
 import { GameConfig } from 'GameConfig';
 import { alivePlayers, ignoredPlayerIds } from 'GameState';
+import { showCallout } from 'Callouts';
+import { AccessControl } from 'AccessControl';
 
 /**
  * AFKWatchdog
@@ -18,7 +20,11 @@ class AFKWatchdog extends hz.Component<typeof AFKWatchdog> {
 
   private playerLastPos = new Map<number, hz.Vec3>();
   private playerLastRot = new Map<number, hz.Quaternion>();
+  private playerLastHead = new Map<number, hz.Vec3>();
+  private playerLastLeft = new Map<number, hz.Vec3>();
+  private playerLastRight = new Map<number, hz.Vec3>();
   private playerIdleTime = new Map<number, number>();
+  private warnedIds = new Set<number>();
   // Track which players have already had a freeze recovery attempt this idle window
   // so we don't spam the event every second after recoverySeconds.
   private recoveryAttempted = new Set<number>();
@@ -29,7 +35,29 @@ class AFKWatchdog extends hz.Component<typeof AFKWatchdog> {
     // Or we explicitly check isServer().
     if (this.props.adminOnly && !this.isServer()) return;
 
+    this.connectNetworkBroadcastEvent(Events.gunshot, this.onGunshot.bind(this));
+    this.connectLocalBroadcastEvent(Events.playerActivity, this.onPlayerActivity.bind(this));
     this.startWatchdog();
+  }
+
+  private onGunshot(data: { pos: hz.Vec3, seq?: number, shooter?: hz.Player }): void {
+    if (!this.isServer() || !data.shooter) return;
+    const shooter = AccessControl.resolvePlayer(this.world, data.shooter);
+    if (!shooter) return;
+    this.markActive(shooter.id);
+  }
+
+  private onPlayerActivity(data: { player: hz.Player }): void {
+    if (!this.isServer() || !data.player) return;
+    const player = AccessControl.resolvePlayer(this.world, data.player) ?? data.player;
+    this.markActive(player.id);
+  }
+
+  private markActive(id: number): void {
+    this.playerIdleTime.set(id, 0);
+    this.recoveryAttempted.delete(id);
+    ignoredPlayerIds.delete(id);
+    this.warnedIds.delete(id);
   }
 
   // HORIZON BUG WORKAROUND: Timer/Interval race conditions after destroy — cancel all timers in cleanup().
@@ -82,10 +110,18 @@ class AFKWatchdog extends hz.Component<typeof AFKWatchdog> {
              if (rotDiff > 0.01) isActive = true;
         }
 
+        if (!isActive) {
+             isActive = this.partMoved(p.id, this.playerLastHead, () => p.head.position.get())
+               || this.partMoved(p.id, this.playerLastLeft, () => p.leftHand.position.get())
+               || this.partMoved(p.id, this.playerLastRight, () => p.rightHand.position.get());
+        } else {
+             this.storePart(p.id, this.playerLastHead, () => p.head.position.get());
+             this.storePart(p.id, this.playerLastLeft, () => p.leftHand.position.get());
+             this.storePart(p.id, this.playerLastRight, () => p.rightHand.position.get());
+        }
+
         if (isActive) {
-             this.playerIdleTime.set(p.id, 0);
-             this.recoveryAttempted.delete(p.id); // Reset recovery flag on any movement
-             ignoredPlayerIds.delete(p.id); // Valid target again
+             this.markActive(p.id);
         } else if (lastPos) {
              // Increment idle time
              const idleSec = (this.playerIdleTime.get(p.id) ?? 0) + 1;
@@ -94,12 +130,17 @@ class AFKWatchdog extends hz.Component<typeof AFKWatchdog> {
              // STAGE 1: SOFT AFK — zombies ignore them
              if (idleSec >= softLimit) {
                  ignoredPlayerIds.add(p.id);
+                 if (!this.warnedIds.has(p.id)) {
+                     this.warnedIds.add(p.id);
+                     try { showCallout(this.world, p, "MOVE OR ZOMBIES WILL IGNORE YOU", 3, 'warn'); } catch {}
+                 }
              }
 
              // STAGE 2: FREEZE RECOVERY ATTEMPT
-             // Player has been perfectly stationary (no position OR head/hand rotation)
-             // for recoverySeconds. This is longer than a normal stumble but shorter than
-             // a true AFK. Broadcast freezeRecovery so PlayerManager can fire a native
+             // Player has been perfectly stationary (no body, head, or hand motion,
+             // and no shots or damage) for recoverySeconds. This is longer than a
+             // normal stumble but shorter than a true AFK. Broadcast freezeRecovery
+             // so PlayerManager can fire a native
              // SpawnPointGizmo.teleportPlayer() which reaches the Horizon engine layer
              // directly and may unstick a frozen client without removing them from the game.
              if (idleSec >= recoveryLimit && !this.recoveryAttempted.has(p.id)) {
@@ -125,6 +166,20 @@ class AFKWatchdog extends hz.Component<typeof AFKWatchdog> {
         this.playerLastPos.set(p.id, currentPos);
         this.playerLastRot.set(p.id, currentRot);
     });
+  }
+
+  private storePart(id: number, store: Map<number, hz.Vec3>, read: () => hz.Vec3): void {
+    try { store.set(id, read()); } catch {}
+  }
+
+  private partMoved(id: number, store: Map<number, hz.Vec3>, read: () => hz.Vec3): boolean {
+    let current: hz.Vec3;
+    try { current = read(); } catch { return false; }
+    const last = store.get(id);
+    store.set(id, current);
+    if (!last) return false;
+    const dx = current.x - last.x, dy = current.y - last.y, dz = current.z - last.z;
+    return (dx * dx + dy * dy + dz * dz) >= 0.04;
   }
 }
 

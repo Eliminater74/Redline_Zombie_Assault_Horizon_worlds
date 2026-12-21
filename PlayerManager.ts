@@ -266,7 +266,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     this.connectNetworkBroadcastEvent(Events.zombieDeath, this.onZombieDeath.bind(this));
     
     // NEW: Listen for AFK Watchdog kill commands
-    this.connectNetworkBroadcastEvent(Events.killPlayer, this.onKillPlayerCommand.bind(this));
+    this.connectLocalBroadcastEvent(Events.killPlayer, this.onKillPlayerCommand.bind(this));
 
     // FREEZE RECOVERY: AFKWatchdog fires this after recoverySeconds of zero movement/rotation.
     // We fire a native SpawnPointGizmo.teleportPlayer() which bypasses the client scripting
@@ -277,7 +277,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     this.connectCodeBlockEvent(this.entity, hz.CodeBlockEvents.OnPlayerEnterWorld, this.playerEnter.bind(this));
     this.connectCodeBlockEvent(this.entity, hz.CodeBlockEvents.OnPlayerExitWorld, this.playerExit.bind(this));
 
-    this.connectNetworkBroadcastEvent(Events.requestForceEnd, this.onRequestForceEnd.bind(this));
+    this.connectLocalBroadcastEvent(Events.requestForceEnd, this.onRequestForceEnd.bind(this));
     
     // NEW: Listen for Headshots
     this.connectLocalBroadcastEvent(Events.playerHeadshot, this.onPlayerHeadshot.bind(this));
@@ -286,7 +286,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     this.connectLocalBroadcastEvent(Events.ammoPickedUp, this.onAmmoPickedUp.bind(this));
     this.connectLocalBroadcastEvent(Events.speedPickedUp, this.onSpeedPickedUp.bind(this));
     this.connectNetworkBroadcastEvent(Events.requestSpeedBoost, this.onSpeedPickedUp.bind(this));
-    this.connectNetworkBroadcastEvent(Events.adminSpeedArm, this.onAdminSpeedArm.bind(this));
+    this.connectLocalBroadcastEvent(Events.adminSpeedArm, this.onAdminSpeedArm.bind(this));
     this.connectNetworkBroadcastEvent(Events.hitJokeTarget, this.onJokeTargetHit.bind(this));
     this.connectLocalBroadcastEvent(Events.jokeMenuOpen, this.onJokeMenuOpen.bind(this));
     this.connectLocalBroadcastEvent(Events.jokeListEdit, this.onJokeListEdit.bind(this));
@@ -526,6 +526,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     if (!shooterLive || !targetLive) return;
     if (shooterLive.id === targetLive.id) return;
     if (!alivePlayerIds.has(shooterLive.id)) return;
+    this.sendLocalBroadcastEvent(Events.playerActivity, { player: shooterLive });
 
     let targetName = '';
     try { targetName = targetLive.name.get().trim(); } catch { return; }
@@ -979,6 +980,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     const newHP = Math.max(0, hp - dmg);
     this.setPlayerHealth(data.player, newHP);
     if (this.props.HUD) this.sendNetworkEvent(this.props.HUD, Events.viewHealth, { health: newHP, player: data.player });
+    this.sendLocalBroadcastEvent(Events.playerActivity, { player: data.player });
     // Play hit sound at player position
     playZombieHit(data.player.position.get());
     if (newHP <= 0) {

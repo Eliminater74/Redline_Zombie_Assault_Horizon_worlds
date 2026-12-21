@@ -392,6 +392,7 @@ export class GunController extends hz.Component<typeof GunController> {
         // HORIZON BUG WORKAROUND: Network broadcasts can arrive out of order.
         // Tag combat-adjacent events with a monotonic sequence number so receivers can ignore stale packets.
         seq: ++this.shotSeq,
+        shooter: this.owner,
     });
 
     this.playHandHaptic(this.weapon.shootDelayS * 500, hz.HapticStrength.Strong, hz.HapticSharpness.Coarse);
