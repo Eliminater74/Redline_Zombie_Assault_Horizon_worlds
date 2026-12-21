@@ -84,5 +84,5 @@ Work top to bottom. Check a box when that stage is committed.
 - [ ] Wave recap
 - [ ] Clearer co-op second-wind rules
 - [ ] Moderation actions on the joke menu
-- [ ] Mod-only debug toggle
+- [x] Mod-only debug toggle
 - [x] Next-wave preload during the clear gap

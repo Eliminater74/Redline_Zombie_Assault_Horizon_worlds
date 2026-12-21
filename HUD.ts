@@ -76,6 +76,8 @@ export class HUD extends ui.UIComponent<typeof HUD> {
   zombieTextColor = new ui.Binding<string>('#ff6b6b');
   adminDebugText = new ui.Binding<string>('');
   adminDebugVisible = new ui.Binding<boolean>(false);
+  /** Mods who turned the spawn overlay on from the joke menu. Default is off. */
+  private adminDebugOnIds = new Set<number>();
   private adminCounts = { active: 0, loading: 0, pending: 0, toSpawn: 0 };
   // HEADSHOT INDICATOR - Shows "HEADSHOT! 3x" when landing a headshot
   headshotVisible = new ui.Binding<boolean>(false);
@@ -481,6 +483,7 @@ export class HUD extends ui.UIComponent<typeof HUD> {
     // 2. Disconnect all events
     this.jokeGestureWasActive.delete(player.id);
     this.lastJokeGestureToggle.delete(player.id);
+    this.adminDebugOnIds.delete(player.id);
     const jokeIdx = this.jokeMenuOpenIds.indexOf(player.id);
     if (jokeIdx !== -1) this.jokeMenuClose(player);
     const subs = this.playerSubs.get(player.id);
@@ -717,15 +720,34 @@ export class HUD extends ui.UIComponent<typeof HUD> {
   }
 
   private pushAdminOverlay(player: hz.Player): void {
-    let show = false;
-    try { show = AccessControl.isModOrHigher(player); } catch { show = false; }
+    let allowed = false;
+    try { allowed = AccessControl.isModOrHigher(player); } catch { allowed = false; }
+    const show = allowed && this.adminDebugOnIds.has(player.id);
     this.adminDebugVisible.set(show, [player]);
-    if (!show) return;
+    if (!show) {
+      this.adminDebugText.set('', [player]);
+      return;
+    }
     const c = this.adminCounts;
     this.adminDebugText.set(
       `W${this.currentWave} A:${c.active} L:${c.loading} P:${c.pending} Q:${c.toSpawn}`,
       [player]
     );
+  }
+
+  /** Joke menu DEBUG button. Only mods can turn the spawn overlay on or off. */
+  jokeMenuToggleDebug(player: hz.Player): void {
+    let allowed = false;
+    try { allowed = AccessControl.isModOrHigher(player); } catch { allowed = false; }
+    if (!allowed) return;
+    if (this.adminDebugOnIds.has(player.id)) this.adminDebugOnIds.delete(player.id);
+    else this.adminDebugOnIds.add(player.id);
+    this.pushAdminOverlay(player);
+    if (this.jokeMenu) {
+      const on = this.adminDebugOnIds.has(player.id);
+      this.jokeMenu.debugLabel.set(on ? 'DEBUG ON' : 'DEBUG OFF', [player]);
+      this.jokeMenu.status.set(on ? 'Spawn counts on' : 'Spawn counts off', [player]);
+    }
   }
 
   private refreshAdminOverlay(): void {
@@ -946,6 +968,7 @@ export class HUD extends ui.UIComponent<typeof HUD> {
     this.playerStats.statsVisible.set(false, [player]);
     this.jokeMenu.visible.set(true, [player]);
     this.jokeMenu.status.set('', [player]);
+    this.jokeMenu.debugLabel.set(this.adminDebugOnIds.has(player.id) ? 'DEBUG ON' : 'DEBUG OFF', [player]);
     this.jokeMenu.saved.set([], [player]);
     this.jokeMenu.online.set([], [player]);
     this.refreshJokeOnline(player);

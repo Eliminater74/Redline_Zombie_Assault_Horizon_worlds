@@ -17,6 +17,7 @@ export class HUD_JokeMenu {
   online = new ui.Binding<JokeMenuRow[]>([]);
   saved = new ui.Binding<string[]>([]);
   status = new ui.Binding<string>('');
+  debugLabel = new ui.Binding<string>('DEBUG OFF');
 
   constructor(private parent: any) {}
 
@@ -58,6 +59,11 @@ export class HUD_JokeMenu {
             ui.Text({
               text: 'JOKE LIST TOOL',
               style: { color: '#ffe9a0', fontSize: 16, fontWeight: 'bold', flexGrow: 1 },
+            }),
+            ui.Pressable({
+              onClick: (c: hz.Player) => this.parent.jokeMenuToggleDebug(c),
+              style: this.buttonStyle('rgba(103,232,255,0.18)'),
+              children: [ui.Text({ text: this.debugLabel, style: { color: '#67e8ff', fontSize: 11, fontWeight: 'bold' } })],
             }),
             ui.Pressable({
               onClick: (c: hz.Player) => this.parent.jokeMenuClose(c),
