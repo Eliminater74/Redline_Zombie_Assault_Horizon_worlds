@@ -29,7 +29,10 @@ export class HUD extends ui.UIComponent<typeof HUD> {
 
   static propsDefinition = {
     heart: { type: hz.PropTypes.Asset },
-    bullet: { type: hz.PropTypes.Asset }, 
+    bullet: { type: hz.PropTypes.Asset },
+    // Optional. Plays a heartbeat for a player while a zombie is within 20 m.
+    // Leave unassigned to keep the proximity sensor visual only.
+    heartbeatSFX: { type: hz.PropTypes.Entity },
   };
 
   // ---------------------------------------------------------

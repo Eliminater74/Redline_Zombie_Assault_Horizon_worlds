@@ -79,7 +79,7 @@ Work top to bottom. Check a box when that stage is committed.
 - [ ] Ready-up start
 - [ ] Low-ammo / last-zombie audio
 - [ ] Music intensity from remaining zombie count
-- [ ] Proximity heartbeat
+- [x] Proximity heartbeat
 - [ ] Self-serve stats reset pad
 - [x] Wave recap
 - [x] Clearer co-op second-wind rules

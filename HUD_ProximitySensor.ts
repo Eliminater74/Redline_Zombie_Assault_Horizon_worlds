@@ -20,6 +20,9 @@ type ProximityState = {
   isTrackingPlayer: boolean;
   
   currentHealth: number;
+  player: hz.Player;
+  nextHeartbeatAt: number;
+  heartbeatOn: boolean;
 };
 
 /**
@@ -53,8 +56,12 @@ export class HUD_ProximitySensor {
   constructor(private parent: { 
       world: hz.World, 
       async: any, 
-      getLocalPlayer: () => hz.Player | null 
+      getLocalPlayer: () => hz.Player | null,
+      props?: { heartbeatSFX?: hz.Entity },
   }) {}
+
+  /** Shared pulse loop. One AudioGizmo cannot keep a separate clip per player. */
+  private heartbeatInterval: number | null = null;
 
   private getState(player: hz.Player): ProximityState {
     if (!this.playerStates.has(player.id)) {
@@ -71,9 +78,14 @@ export class HUD_ProximitySensor {
         nearestPlayerPos: null,
         isTrackingPlayer: false,
         currentHealth: 10,
+        player,
+        nextHeartbeatAt: 0,
+        heartbeatOn: false,
       });
     }
-    return this.playerStates.get(player.id)!;
+    const state = this.playerStates.get(player.id)!;
+    state.player = player;
+    return state;
   }
 
   createView() {
@@ -161,14 +173,17 @@ export class HUD_ProximitySensor {
         if (state.sensorInterval) this.parent.async.clearInterval(state.sensorInterval);
         if (state.playerCheckInterval) this.parent.async.clearInterval(state.playerCheckInterval);
         if (state.proximityTimeoutId) this.parent.async.clearTimeout(state.proximityTimeoutId);
+        this.stopHeartbeat(state);
     });
     this.playerStates.clear();
+    this.stopHeartbeatLoop();
   }
 
   onHealthChanged(newHealth: number, player: hz.Player) {
       const state = this.getState(player);
       state.currentHealth = newHealth;
       this.updateVisibility(player, state);
+      this.syncHeartbeat(player, state);
   }
 
   onZombieProximity(data: { dist: number, pos: { x: number, y: number, z: number }, id?: string, targetId?: string }, player: hz.Player) {
@@ -196,6 +211,7 @@ export class HUD_ProximitySensor {
     state.lastThreatPos = new hz.Vec3(data.pos.x, data.pos.y, data.pos.z);
     
     this.updateVisibility(player, state);
+    this.syncHeartbeat(player, state);
     this.startSensorLoop(player, state); 
     
     if (state.proximityTimeoutId !== null) {
@@ -211,6 +227,7 @@ export class HUD_ProximitySensor {
         state.lastThreatPos = null;
         state.currentThreatId = "";
         this.updateVisibility(player, state);
+        this.syncHeartbeat(player, state);
         this.checkPlayerProximity(player, state);
       }
     }, 1000); 
@@ -276,7 +293,9 @@ export class HUD_ProximitySensor {
       this.parent.async.clearTimeout(state.proximityTimeoutId);
       state.proximityTimeoutId = null;
     }
+    this.stopHeartbeat(state);
     this.playerStates.delete(player.id);
+    this.stopHeartbeatLoopIfIdle();
   }
 
   private checkPlayerProximity(player: hz.Player, state: ProximityState) {
@@ -459,5 +478,117 @@ export class HUD_ProximitySensor {
       this.sensorLeft.set(getOpacity(lft), [player]);
 
     } catch (e) { }
+  }
+
+  private heartbeatAudio(): hz.AudioGizmo | null {
+    try {
+      return this.parent.props?.heartbeatSFX?.as(hz.AudioGizmo) ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  private zombieThreatActive(state: ProximityState): boolean {
+    return state.threats.size > 0 && state.currentHealth > 0;
+  }
+
+  /** Start or stop this player's heartbeat based on nearby zombies. */
+  private syncHeartbeat(player: hz.Player, state: ProximityState): void {
+    if (!this.heartbeatAudio()) return;
+    if (this.zombieThreatActive(state)) {
+      state.heartbeatOn = true;
+      if (state.nextHeartbeatAt <= 0) state.nextHeartbeatAt = Date.now();
+      this.ensureHeartbeatLoop();
+    } else {
+      this.stopHeartbeat(state);
+      this.stopHeartbeatLoopIfIdle();
+    }
+  }
+
+  private stopHeartbeat(state: ProximityState): void {
+    if (!state.heartbeatOn) {
+      state.nextHeartbeatAt = 0;
+      return;
+    }
+    state.heartbeatOn = false;
+    state.nextHeartbeatAt = 0;
+    const audio = this.heartbeatAudio();
+    if (!audio) return;
+    try {
+      if (state.player && state.player.isValidReference.get()) {
+        audio.stop({ fade: 0.1, players: [state.player] });
+      }
+    } catch { }
+  }
+
+  private ensureHeartbeatLoop(): void {
+    if (this.heartbeatInterval !== null) return;
+    this.heartbeatInterval = this.parent.async.setInterval(() => {
+      this.tickHeartbeat();
+    }, 100);
+  }
+
+  private stopHeartbeatLoop(): void {
+    if (this.heartbeatInterval === null) return;
+    this.parent.async.clearInterval(this.heartbeatInterval);
+    this.heartbeatInterval = null;
+  }
+
+  private stopHeartbeatLoopIfIdle(): void {
+    let anyOn = false;
+    this.playerStates.forEach(state => {
+      if (state.heartbeatOn) anyOn = true;
+    });
+    if (!anyOn) this.stopHeartbeatLoop();
+  }
+
+  /**
+   * Pulse faster and louder as the closest zombie gets nearer.
+   * Players due on the same tick share one play so the gizmo does not cut itself off.
+   */
+  private tickHeartbeat(): void {
+    const audio = this.heartbeatAudio();
+    if (!audio) {
+      this.stopHeartbeatLoop();
+      return;
+    }
+    const now = Date.now();
+    const due: hz.Player[] = [];
+    this.playerStates.forEach(state => {
+      if (!state.heartbeatOn) return;
+      if (!this.zombieThreatActive(state)) {
+        this.stopHeartbeat(state);
+        return;
+      }
+      if (now < state.nextHeartbeatAt) return;
+      const player = state.player;
+      try {
+        if (!player || !player.isValidReference.get()) {
+          this.stopHeartbeat(state);
+          return;
+        }
+      } catch {
+        this.stopHeartbeat(state);
+        return;
+      }
+      const dist = Math.max(0, Math.min(20, state.lastProximityDist));
+      const close = 1 - (dist / 20);
+      const interval = 1100 - (close * 780);
+      const volume = 0.28 + (close * 0.52);
+      try {
+        audio.volume.set(volume, { fade: 0, players: [player] });
+      } catch { }
+      due.push(player);
+      state.nextHeartbeatAt = now + interval;
+    });
+    if (due.length === 0) {
+      this.stopHeartbeatLoopIfIdle();
+      return;
+    }
+    try {
+      // HORIZON BUG WORKAROUND: Audio double-play — always stop before play on AudioGizmo.
+      audio.stop({ fade: 0, players: due });
+      audio.play({ fade: 0, players: due });
+    } catch { }
   }
 }
