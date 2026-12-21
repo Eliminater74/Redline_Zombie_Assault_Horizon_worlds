@@ -452,6 +452,7 @@ export class HUD extends ui.UIComponent<typeof HUD> {
     
     // 1. Stop Proximity Check
     this.proximitySensor.stopPlayerProximityCheck(player);
+    this.playerStats?.clearPlayerTimers(player);
 
     // 2. Disconnect all events
     this.jokeGestureWasActive.delete(player.id);

@@ -36,10 +36,11 @@ export class HUD_PlayerStats {
   levelUpScale = new ui.Binding<number>(1);
 
   // BUG FIX: Store timer handles so dispose() can cancel them if the HUD is torn down mid-animation.
-  private xpScaleTimer: number | null = null;
-  private xpHideTimer: number | null = null;
-  private levelUpScaleTimer: number | null = null;
-  private levelUpHideTimer: number | null = null;
+  // One handle per player. A shared timer let the next player's popup cancel the previous one.
+  private xpScaleTimers = new Map<number, number>();
+  private xpHideTimers = new Map<number, number>();
+  private levelUpScaleTimers = new Map<number, number>();
+  private levelUpHideTimers = new Map<number, number>();
 
   constructor(private parent: any) {}
 
@@ -95,17 +96,17 @@ export class HUD_PlayerStats {
     this.xpPopupVisible.set(true, [player]);
     this.xpPopupScale.set(1.3, [player]);
 
-    if (this.xpScaleTimer !== null) this.parent.async.clearTimeout(this.xpScaleTimer);
-    this.xpScaleTimer = this.parent.async.setTimeout(() => {
-      this.xpScaleTimer = null;
+    this.clearTimer(this.xpScaleTimers, player.id);
+    this.xpScaleTimers.set(player.id, this.parent.async.setTimeout(() => {
+      this.xpScaleTimers.delete(player.id);
       this.xpPopupScale.set(1.0, [player]);
-    }, 100);
+    }, 100));
 
-    if (this.xpHideTimer !== null) this.parent.async.clearTimeout(this.xpHideTimer);
-    this.xpHideTimer = this.parent.async.setTimeout(() => {
-      this.xpHideTimer = null;
+    this.clearTimer(this.xpHideTimers, player.id);
+    this.xpHideTimers.set(player.id, this.parent.async.setTimeout(() => {
+      this.xpHideTimers.delete(player.id);
       this.xpPopupVisible.set(false, [player]);
-    }, 1500);
+    }, 1500));
   }
 
   private showLevelUpPopup(newLevel: number, player: hz.Player) {
