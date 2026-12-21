@@ -19,9 +19,6 @@ export class GameConfig {
   // INCREMENT THIS MANUALLY OR VIA ADMIN PANEL TO WIPE ALL DATA
   public static readonly DATA_VERSION = 1;
 
-  /** Handshake, spawn, and speed-drop chatter. Leave false in a published world. */
-  public static readonly DEBUG_LOGS = false; 
-
   // Base Keys
   private static readonly BASE_WAVE_KEY = "PlayerData:wave";
   private static readonly BASE_KILLS_KEY = "PlayerData:kills";

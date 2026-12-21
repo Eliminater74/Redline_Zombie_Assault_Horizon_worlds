@@ -931,7 +931,6 @@ class WaveManager extends hz.Component<typeof WaveManager> {
       };
       sc.unload().then(() => {
         finish();
-        if (GameConfig.DEBUG_LOGS) console.log("[WaveManager] Speed ball removed for everyone");
       }).catch(e => {
         console.warn("[WaveManager] Speed ball unload failed", e);
         this.deleteSpeedRoot(drop.root);
@@ -945,9 +944,7 @@ class WaveManager extends hz.Component<typeof WaveManager> {
   /** One delete of the spawn root. Children, including the collider, go with it. */
   private deleteSpeedRoot(root: hz.Entity | null): void {
     if (!root) return;
-    this.world.deleteAsset(root, true).then(() => {
-      if (GameConfig.DEBUG_LOGS) console.log("[WaveManager] Speed ball removed for everyone");
-    }).catch(e => {
+    this.world.deleteAsset(root, true).catch(e => {
       console.warn("[WaveManager] Speed ball unload failed", e);
     });
   }
@@ -1088,7 +1085,6 @@ class WaveManager extends hz.Component<typeof WaveManager> {
     const dx = landed.x - pos.x;
     const dy = landed.y - pos.y;
     const dz = landed.z - pos.z;
-    if (GameConfig.DEBUG_LOGS) console.log(`[WaveManager] Speed drop wanted ${pos.x.toFixed(1)}, ${pos.y.toFixed(1)}, ${pos.z.toFixed(1)} landed ${landed.x.toFixed(1)}, ${landed.y.toFixed(1)}, ${landed.z.toFixed(1)}`);
     if ((dx * dx + dy * dy + dz * dz) > 16) {
       console.warn("[WaveManager] Speed drop did not land on the requested spot. The asset root may be offset from the ball.");
     }

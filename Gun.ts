@@ -4,7 +4,6 @@ import LocalCamera from 'horizon/camera';
 import { WeaponConfig, DefaultWeapon, WeaponData } from 'WeaponConfig';
 import { showCallout } from 'Callouts';
 import { getZombieAimPoints, isZombieRegistered } from 'ZombieUpdateManager';
-import { GameConfig } from 'GameConfig';
 
 // ----------------------------
 // INTERNAL TYPES
@@ -102,11 +101,8 @@ export class GunController extends hz.Component<typeof GunController> {
 
     // Safety: Don't initialize if owner is server (Wait for Event)
     if (this.owner.id === this.world.getServerPlayer().id) {
-       if (GameConfig.DEBUG_LOGS) console.log('[Gun] Owned by server / Waiting for Assignment. Starting Handshake...');
-       
        // 1. Listen for the response
        this.connectNetworkEvent(this.entity, Events.initializeWeapon, (data: { player: hz.Player }) => {
-           if (GameConfig.DEBUG_LOGS) console.log(`[Gun] Handshake Complete! Owned by ${data.player.name.get()}`);
            this.owner = data.player; // Force update owner
            this.initializeForPlayer();
        });
@@ -120,7 +116,6 @@ export class GunController extends hz.Component<typeof GunController> {
                }
                return;
            }
-           console.log('[Gun] Requesting ownership...');
            this.sendNetworkEvent(this.world.getServerPlayer(), Events.requestWeaponInit, { requestor: this.world.getLocalPlayer() });
        }, 1000);
        
@@ -137,7 +132,6 @@ export class GunController extends hz.Component<typeof GunController> {
   private checkOwnershipAndInit(data: { requestor: hz.Player }) {
       // If WE (the server script) know the owner is the requestor, tell them!
       if (this.owner && this.owner.id === data.requestor.id) {
-          console.log(`[Gun] Confirming ownership to ${data.requestor.name.get()}`);
           this.sendNetworkEvent(data.requestor, Events.initializeWeapon, { player: this.owner });
       }
   }
@@ -155,7 +149,6 @@ export class GunController extends hz.Component<typeof GunController> {
       try {
         this.owner.locomotionSpeed.set(data.boosted ? 8 : 4.5);
         this.owner.sprintMultiplier.set(data.boosted ? 1.8 : 1);
-        console.log(`[Gun] Speed ${data.boosted ? "on" : "off"} for ${this.owner.name.get()}`);
       } catch (e) {
         console.warn("[Gun] Speed boost failed", e);
       }
@@ -589,7 +582,6 @@ export class GunController extends hz.Component<typeof GunController> {
     this.totalAmmo += 1000;
     this.ammo = this.weapon.magSize;
     this.sendHUD();
-    console.log(`[Gun] Admin ammo +1000 for ${this.owner.name.get()}`);
   }
 
   /** Joke target reward: +100 reserve and a full magazine. Never reduces the reserve. */
