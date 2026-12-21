@@ -41,7 +41,7 @@ export class HUD_JokeMenu {
         position: 'absolute',
         right: 24,
         top: 120,
-        width: 360,
+        width: 420,
         display: this.visible.derive(v => v ? 'flex' : 'none'),
         opacity: this.visible.derive(v => v ? 1 : 0),
         flexDirection: 'column',
@@ -115,23 +115,46 @@ export class HUD_JokeMenu {
   }
 
   private onlineRow(row: JokeMenuRow): ui.UINode {
-    const children: ui.UINode[] = [
+    const top: ui.UINode[] = [
       ui.Text({ text: row.name, style: { color: '#fff', fontSize: 13, flexGrow: 1 } }),
     ];
     if (row.onList) {
-      children.push(ui.Text({ text: 'ON', style: { color: '#7dffa6', fontSize: 11, marginLeft: 4 } }));
+      top.push(ui.Text({ text: 'ON', style: { color: '#7dffa6', fontSize: 11, marginLeft: 4 } }));
     }
-    children.push(ui.Pressable({
+    top.push(ui.Pressable({
       onClick: (c: hz.Player) => this.parent.jokeMenuRequest(c, 'add', row.name),
       style: this.buttonStyle('rgba(125,255,166,0.25)'),
       children: [ui.Text({ text: 'ADD', style: { color: '#7dffa6', fontSize: 12, fontWeight: 'bold' } })],
     }));
-    children.push(ui.Pressable({
+    top.push(ui.Pressable({
       onClick: (c: hz.Player) => this.parent.jokeMenuRequest(c, 'remove', row.name),
       style: this.buttonStyle('rgba(255,107,107,0.25)'),
       children: [ui.Text({ text: 'REMOVE', style: { color: '#ff6b6b', fontSize: 12, fontWeight: 'bold' } })],
     }));
-    return ui.View({ style: this.rowStyle(), children });
+    return ui.View({
+      style: {
+        flexDirection: 'column', padding: 6, marginBottom: 4,
+        backgroundColor: 'rgba(255,255,255,0.06)', borderRadius: 6,
+      },
+      children: [
+        ui.View({ style: { flexDirection: 'row', alignItems: 'center' }, children: top }),
+        ui.View({
+          style: { flexDirection: 'row', alignItems: 'center', marginTop: 4 },
+          children: [
+            ui.Pressable({
+              onClick: (c: hz.Player) => this.parent.jokeMenuRequest(c, 'lobby', row.name),
+              style: this.buttonStyle('rgba(103,232,255,0.18)'),
+              children: [ui.Text({ text: 'LOBBY', style: { color: '#67e8ff', fontSize: 11, fontWeight: 'bold' } })],
+            }),
+            ui.Pressable({
+              onClick: (c: hz.Player) => this.parent.jokeMenuRequest(c, 'down', row.name),
+              style: this.buttonStyle('rgba(255,176,32,0.2)'),
+              children: [ui.Text({ text: 'DOWN', style: { color: '#ffb020', fontSize: 11, fontWeight: 'bold' } })],
+            }),
+          ],
+        }),
+      ],
+    });
   }
 
   private savedRow(name: string): ui.UINode {

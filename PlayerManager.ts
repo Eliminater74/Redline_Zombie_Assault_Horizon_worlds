@@ -728,8 +728,77 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
       } else {
         showCallout(this.world, admin, shownName + " IS NOT ON THE JOKE LIST", 2, 'warn');
       }
+    } else if (action === 'lobby' || action === 'down') {
+      this.moderateJokeTarget(admin, action, shownName);
+      return;
     }
     this.sendJokeList(list);
+  }
+
+  /** Find an online player by the name shown on the joke menu. */
+  private findPlayerByName(name: string): hz.Player | null {
+    const key = name.trim().toLowerCase();
+    if (!key) return null;
+    let serverId = -1;
+    try { serverId = this.world.getServerPlayer().id; } catch {}
+    try {
+      const players = this.world.getPlayers();
+      for (let i = 0; i < players.length; i++) {
+        const p = players[i];
+        try {
+          if (!p || p.id === serverId) continue;
+          if (p.name.get().trim().toLowerCase() === key) return p;
+        } catch {}
+      }
+    } catch {}
+    return null;
+  }
+
+  /**
+   * Joke menu LOBBY / DOWN. Mods can act on regular players.
+   * The admin can act on mods. Nobody can act on themselves or the admin.
+   */
+  private moderateJokeTarget(admin: hz.Player, action: string, shownName: string): void {
+    const target = this.findPlayerByName(shownName);
+    if (!target) {
+      showCallout(this.world, admin, shownName + " IS NOT IN THE WORLD", 2, 'warn');
+      return;
+    }
+    if (target.id === admin.id) {
+      showCallout(this.world, admin, "YOU CANNOT MODERATE YOURSELF", 2, 'warn');
+      return;
+    }
+    let targetIsAdmin = false;
+    let targetIsMod = false;
+    try { targetIsAdmin = AccessControl.isAdmin(target); } catch {}
+    try { targetIsMod = AccessControl.isModOrHigher(target); } catch {}
+    if (targetIsAdmin) {
+      showCallout(this.world, admin, "YOU CANNOT MODERATE THE ADMIN", 2, 'warn');
+      return;
+    }
+    let actorIsAdmin = false;
+    try { actorIsAdmin = AccessControl.isAdmin(admin); } catch {}
+    if (targetIsMod && !actorIsAdmin) {
+      showCallout(this.world, admin, "ONLY THE ADMIN CAN MODERATE A MOD", 2, 'warn');
+      return;
+    }
+
+    if (action === 'lobby') {
+      if (this.playing && alivePlayerIds.has(target.id)) this.onPlayerQuit(target);
+      else {
+        try { this.props.lobbySpawn?.as(hz.SpawnPointGizmo)?.teleportPlayer(target); } catch {}
+      }
+      showCallout(this.world, admin, "SENT " + shownName + " TO LOBBY", 2, 'info');
+      showCallout(this.world, target, "A MOD SENT YOU TO LOBBY", 3, 'warn');
+      return;
+    }
+
+    if (!this.playing || !alivePlayerIds.has(target.id)) {
+      showCallout(this.world, admin, shownName + " IS NOT IN THE MATCH", 2, 'warn');
+      return;
+    }
+    this.killPlayer(target, true);
+    showCallout(this.world, admin, "DOWNED " + shownName, 2, 'info');
   }
 
   /** Send the joke list only to the HUD and to mods who currently have the menu open. */

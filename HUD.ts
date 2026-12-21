@@ -996,7 +996,11 @@ export class HUD extends ui.UIComponent<typeof HUD> {
     try { allowed = AccessControl.isModOrHigher(player); } catch { allowed = false; }
     if (!allowed) return;
     if (this.jokeMenu) {
-      this.jokeMenu.status.set(action === 'add' ? 'Adding ' + name + '...' : 'Removing ' + name + '...', [player]);
+      let status = 'Removing ' + name + '...';
+      if (action === 'add') status = 'Adding ' + name + '...';
+      else if (action === 'lobby') status = 'Sending ' + name + ' to lobby...';
+      else if (action === 'down') status = 'Downing ' + name + '...';
+      this.jokeMenu.status.set(status, [player]);
     }
     try { this.sendLocalBroadcastEvent(Events.jokeListEdit, { action, name, player }); } catch {}
   }
