@@ -423,6 +423,8 @@ Scripts live in the Meta Horizon Worlds local script editor and are synced via t
 npx tsc --noEmit
 ```
 
+Local `tsc` fails on the Horizon files in `types/` with TS1038 (`declare` in an ambient context). Those errors are in the editor stubs, not in the game scripts. Keep TypeScript 4.7.4. The Horizon desktop editor compile is the real gate. A clean local check is a `tsc` run whose remaining errors are only under `types/`.
+
 ### Bumping the Version
 
 A shell script handles all version string updates automatically:

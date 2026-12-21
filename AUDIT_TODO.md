@@ -49,7 +49,7 @@ Work top to bottom. Check a box when that stage is committed.
 - [x] **L2.** `TODO.md` still lists skip-to-wave, timers, streaks, accuracy, and DOUBLE XP as open.
 - [x] **L3.** Production console logs and unused props/constants.
 - [x] **L4.** `preloadForNextWave()` exists and is never called.
-- [ ] **L5.** Local `tsc` fails on Horizon type stubs. Keep TypeScript 4.7.4. Treat the editor build as the real gate.
+- [x] **L5.** Local `tsc` fails on Horizon type stubs. Keep TypeScript 4.7.4. Treat the editor build as the real gate.
 
 ## Tweaks
 
