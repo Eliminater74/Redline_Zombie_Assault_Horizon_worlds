@@ -37,8 +37,8 @@ Work top to bottom. Check a box when that stage is committed.
 - [x] **M8.** Kill/headshot saves can overwrite with a lower value.
 - [x] **M9.** Hold-reset banner uses `getLocalPlayer()`, not the admin on the pad.
 - [x] **M10.** Ammo ground cap unused; speed controllers may leak.
-- [ ] **M11.** Stuck-zombie suicide is hard-disabled.
-- [ ] **M12.** Joke menu ids are not cleared on leave.
+- [x] **M11.** Stuck-zombie suicide is hard-disabled.
+- [x] **M12.** Joke menu ids are not cleared on leave.
 - [ ] **M13.** Phone joke menu overlaps the stats panel.
 - [ ] **M14.** Admin portal opens only when exactly one authorized player is nearby.
 - [ ] **M15.** README still describes floating damage and an AFK warning the scripts no longer do.

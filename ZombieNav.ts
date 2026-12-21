@@ -57,11 +57,13 @@ export class ZombieNavigator {
   private directChaseUntil = 0;
 
   public get isHopelesslyStuck(): boolean {
-      return false;
+      return this.hopeless;
   }
   
   // FAILSAFE FLAG
   private forceStuck = false;
+  /** Set only after unstuck and teleport still leave the zombie in the same spot. */
+  private hopeless = false;
   
   // SCRATCHPAD (GC Optimization)
   private scratchVec1 = new hz.Vec3(0, 0, 0);
@@ -102,6 +104,7 @@ export class ZombieNavigator {
     this.lastStuckCheckTime = Date.now() + 1500;
     this.stuckAttempts = 0; // Reset Failsafe
     this.forceStuck = false; // Reset Loop Failsafe
+    this.hopeless = false;
     this.longTermStuckPos = null;
     this.longTermStuckTime = 0;
     this.longTermStuckHits = 0;
@@ -459,7 +462,10 @@ export class ZombieNavigator {
                    this.longTermStuckHits++;
                    this.performUnstuck(now, target);
 
-                   if (this.longTermStuckHits >= this.longTermStuckHitLimit) {
+                   if (this.longTermStuckHits >= this.longTermStuckHitLimit + 2) {
+                       console.log("[ZombieNav] LONG TERM STUCK after teleport. Recycling.");
+                       this.hopeless = true;
+                   } else if (this.longTermStuckHits >= this.longTermStuckHitLimit) {
                        console.log("[ZombieNav] LONG TERM STUCK (Persistent). TELEPORTING.");
                        this.teleportToNearestNavPoint(now, target);
                    }
