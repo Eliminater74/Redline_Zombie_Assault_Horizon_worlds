@@ -33,11 +33,11 @@ Horizon Worlds has Noesis UI built into the editor. Migrating from `horizon/ui` 
 
 ### Ideas
 
-- [ ] **Session Timer** — "Time in session: 00:34:12". Could go next to clock.
-- [ ] **Wave Timer** — Show how long current wave has been running (waveStartTime already tracked in WaveManager).
-- [ ] **Kill Streak Indicator** — "🔥 5 KILLS IN A ROW!" flash overlay, similar to headshot indicator.
+- [x] **Session Timer** — HUD shows `UP` with elapsed session time.
+- [x] **Wave Timer** — HUD shows `WAVE` with elapsed wave time.
+- [x] **Kill Streak Indicator** — Popup at 3 kills, then every 5 after that. Combo overlay is separate.
 - [ ] **Low Ammo Voice/Sound** — Trigger audio cue when mag hits 0, not just visual.
-- [ ] **XP Gain Popup** — Float "+10 XP" / "+25 XP HEADSHOT" above kill counter when xpGain event fires.
+- [x] **XP Gain Popup** — Stats panel shows `+N XP` when `xpGain` fires.
 
 ---
 
@@ -45,9 +45,10 @@ Horizon Worlds has Noesis UI built into the editor. Migrating from `horizon/ui` 
 
 - [ ] **Wave Difficulty Preview** — Before wave starts, flash "WAVE 5 — FAST ZOMBIES" or similar based on speed/health scaling.
 - [x] **Boss Wave** — Every 5th wave spawns one high-HP named zombie (e.g. "THE BUTCHER") with the lich model.
-- [ ] **Kill Bonus Rounds** — Random wave modifier: "DOUBLE XP ROUND", "HEADSHOTS ONLY FOR BONUS", etc.
+- [x] **DOUBLE XP ROUND** — every 4th wave that is not a boss wave.
+- [ ] **Headshots-only bonus round** — not shipped. DOUBLE XP is the only bonus round so far.
 - [ ] **Zombie Variants by Wave** — Force lich/skeleton types on higher waves instead of random mix.
-- [ ] **On-Death Loot Scaling** — Higher waves = higher ammo drop chance (currently flat 41.6%).
+- [x] **On-Death Loot Scaling** — Ammo drop chance grows with the wave, from 41.6% up to 65%.
 
 ---
 
@@ -61,8 +62,8 @@ Horizon Worlds has Noesis UI built into the editor. Migrating from `horizon/ui` 
 
 ## 📊 STATS / PERSISTENCE
 
-- [ ] **Lifetime Stats Reset Option** — Admin-only button to wipe a player's persistence (for testing).
-- [ ] **Accuracy Tracking** — Track shots fired vs hits landed, show as a stat.
+- [x] **Lifetime Stats Reset Option** — Admin pads wipe saved wave, kills, headshots, or every online player's stats.
+- [x] **Accuracy Tracking** — Stats panel shows this game's hit percentage.
 - [ ] **Best Kill Streak** — Track and save longest kill streak per player.
 - [ ] **Total Waves Survived** — Cumulative across all sessions (different from Best Wave).
 
@@ -71,7 +72,7 @@ Horizon Worlds has Noesis UI built into the editor. Migrating from `horizon/ui` 
 ## 🔊 AUDIO
 
 - [ ] **Dynamic Music Intensity** — Speed up or layer music track as zombie count drops toward 0.
-- [ ] **Wave Clear Fanfare** — Play a victory sting when last zombie dies.
+- [x] **Wave Clear Fanfare** — Optional `waveClearSFX` plays when the last zombie dies.
 - [ ] **Proximity Audio Cue** — Play low heartbeat/tense music when proximity sensor is active.
 
 ---
@@ -79,8 +80,8 @@ Horizon Worlds has Noesis UI built into the editor. Migrating from `horizon/ui` 
 ## 🛠️ ADMIN / DEBUG
 
 - [ ] **Admin HUD Panel** — Small overlay for admins showing wave gen, active/pending/remaining in real-time (currently only on Reset Station display).
-- [ ] **Skip to Wave N** — Admin trigger that jumps directly to a specific wave number.
-- [ ] **Debug Toggle** — Hotkey or trigger to show/hide the `A:0 L:0 P:0 Q:0` debug line for non-admin players.
+- [x] **Skip to Wave N** — `skipToWaveTrigger` jumps to `skipToWaveNumber`.
+- [x] **Debug Toggle** — The `A:L:P:Q` spawn counts are no longer on the player HUD.
 
 ---
 

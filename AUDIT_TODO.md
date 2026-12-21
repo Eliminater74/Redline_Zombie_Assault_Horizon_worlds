@@ -46,7 +46,7 @@ Work top to bottom. Check a box when that stage is committed.
 ## Low
 
 - [x] **L1.** Retired admin stubs and dormant HUD/damage scripts remain in the repo.
-- [ ] **L2.** `TODO.md` still lists skip-to-wave, timers, streaks, accuracy, and DOUBLE XP as open.
+- [x] **L2.** `TODO.md` still lists skip-to-wave, timers, streaks, accuracy, and DOUBLE XP as open.
 - [ ] **L3.** Production console logs and unused props/constants.
 - [ ] **L4.** `preloadForNextWave()` exists and is never called.
 - [ ] **L5.** Local `tsc` fails on Horizon type stubs. Keep TypeScript 4.7.4. Treat the editor build as the real gate.
