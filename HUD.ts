@@ -12,6 +12,7 @@ import { showCallout } from 'Callouts';
 import { getBossTrait } from 'BossTraits';
 import { HUD_JokeMenu, JokeMenuRow } from 'HUD_JokeMenu';
 import { AccessControl } from 'AccessControl';
+import { bossNameForWave } from 'WaveManager';
 
 /**
  * HUD COMPONENT (Optimized v2.1)
@@ -191,6 +192,7 @@ export class HUD extends ui.UIComponent<typeof HUD> {
     this.connectNetworkBroadcastEvent(Events.updateZombieCount, this.onUpdateZombieCount.bind(this));
     this.connectNetworkBroadcastEvent(Events.updatePlayerList, this.onUpdatePlayerList.bind(this));
     this.connectNetworkBroadcastEvent(Events.jokeListState, this.onJokeListState.bind(this));
+    this.connectNetworkBroadcastEvent(Events.syncState, this.onSyncState.bind(this));
     
     // Local Broadcasts (From other scripts on same client/server)
     this.connectLocalBroadcastEvent(Events.zombieProximity, this.onZombieProximity.bind(this));
@@ -547,6 +549,11 @@ export class HUD extends ui.UIComponent<typeof HUD> {
   // ---------------------------------------------------------
   // WAVE UPDATE (With "Pop" Animation!)
   // ---------------------------------------------------------
+  onSyncState(data: { wave: number, isPlaying: boolean }) {
+    if (!data.isPlaying) return;
+    this.viewWave({ wave: data.wave, bossName: bossNameForWave(data.wave) });
+  }
+
   viewWave(data: { wave: number, bossName: string }) {
     this.currentWave = data.wave; // Synced with server
     if (data.wave !== this.lastWaveSeen) {

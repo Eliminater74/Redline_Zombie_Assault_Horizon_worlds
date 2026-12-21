@@ -21,6 +21,20 @@ import { AccessControl } from 'AccessControl';
  */
 export let wave: number = 1;
 
+/** Name shown on the HUD for every 5th wave. Empty on a normal wave. */
+export function bossNameForWave(waveNum: number): string {
+  if (waveNum <= 0 || waveNum % 5 !== 0) return '';
+  const names = [
+    'THE BUTCHER',
+    'THE GRAVEKING',
+    'THE HOLLOW SAINT',
+    'THE RED WARDEN',
+    'THE BONE CHOIR',
+  ];
+  const index = Math.floor(waveNum / 5) - 1;
+  return names[((index % names.length) + names.length) % names.length];
+}
+
 // ============================================================================
 // DIFFICULTY SCALING CONSTANTS
 // ============================================================================
@@ -211,18 +225,8 @@ class WaveManager extends hz.Component<typeof WaveManager> {
     return this.world.getServerPlayer().id === this.entity.owner.get().id;
   }
 
-  /** Name shown on the HUD for every 5th wave. Empty on a normal wave. */
   private bossNameFor(waveNum: number): string {
-    if (waveNum <= 0 || waveNum % 5 !== 0) return '';
-    const names = [
-      'THE BUTCHER',
-      'THE GRAVEKING',
-      'THE HOLLOW SAINT',
-      'THE RED WARDEN',
-      'THE BONE CHOIR',
-    ];
-    const index = Math.floor(waveNum / 5) - 1;
-    return names[((index % names.length) + names.length) % names.length];
+    return bossNameForWave(waveNum);
   }
 
   private sendWaveToHud(): void {

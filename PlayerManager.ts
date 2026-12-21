@@ -18,6 +18,7 @@ import { PersistenceManager } from 'PersistenceManager';
 import { getBossTrait } from 'BossTraits';
 import { showCallout, showCalloutEveryone, CalloutKind } from 'Callouts';
 import { AccessControl } from 'AccessControl';
+import { bossNameForWave } from 'WaveManager';
 
 
 class PlayerManager extends hz.Component<typeof PlayerManager> {
@@ -1244,6 +1245,12 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
                 wave: this.currentWave, 
                 isPlaying: true 
             });
+            if (this.props.HUD) {
+                this.sendNetworkEvent(this.props.HUD, Events.viewWave, {
+                    wave: this.currentWave,
+                    bossName: bossNameForWave(this.currentWave),
+                });
+            }
         }
     }
     
