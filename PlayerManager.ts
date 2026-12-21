@@ -113,6 +113,8 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
   private jokeHp = 0;
   /** Last shot seq seen per shooter, to drop duplicate or stale hit packets. */
   private lastJokeHitSeq = new Map<number, number>();
+  /** Mods who currently have the joke list menu open. Edits are ignored unless the id is in this set. */
+  private jokeMenuOpenIds = new Set<number>();
 
   private isServer(): boolean {
     return this.entity.owner.get().id === this.world.getServerPlayer().id;
@@ -285,7 +287,8 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     this.connectNetworkBroadcastEvent(Events.requestSpeedBoost, this.onSpeedPickedUp.bind(this));
     this.connectNetworkBroadcastEvent(Events.adminSpeedArm, this.onAdminSpeedArm.bind(this));
     this.connectNetworkBroadcastEvent(Events.hitJokeTarget, this.onJokeTargetHit.bind(this));
-    this.connectNetworkBroadcastEvent(Events.jokeListEdit, this.onJokeListEdit.bind(this));
+    this.connectLocalBroadcastEvent(Events.jokeMenuOpen, this.onJokeMenuOpen.bind(this));
+    this.connectLocalBroadcastEvent(Events.jokeListEdit, this.onJokeListEdit.bind(this));
     
     // NEW: Listen for zombie moans (ambient sounds)
     this.connectLocalBroadcastEvent(Events.zombieMoan, this.onZombieMoan.bind(this));
@@ -608,12 +611,28 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
    * HUD joke menu request (admins and mods only).
    * action: 'refresh' sends the saved list, 'add' and 'remove' change it.
    */
+  private onJokeMenuOpen(data: { player: hz.Player, open: boolean }): void {
+    if (!this.isServer()) return;
+    const admin = AccessControl.resolvePlayer(this.world, data.player);
+    if (!admin) return;
+    let allowed = false;
+    try { allowed = AccessControl.isModOrHigher(admin); } catch { allowed = false; }
+    if (!allowed) {
+      this.jokeMenuOpenIds.delete(admin.id);
+      return;
+    }
+    if (data.open) this.jokeMenuOpenIds.add(admin.id);
+    else this.jokeMenuOpenIds.delete(admin.id);
+  }
+
   private onJokeListEdit(data: { action: string, name: string, player: hz.Player }): void {
     if (!this.isServer()) return;
-    const admin = data.player;
+    const admin = AccessControl.resolvePlayer(this.world, data.player);
+    if (!admin) return;
     let allowed = false;
-    try { allowed = !!admin && admin.isValidReference.get() && AccessControl.isModOrHigher(admin); } catch { allowed = false; }
+    try { allowed = AccessControl.isModOrHigher(admin); } catch { allowed = false; }
     if (!allowed) return;
+    if (!this.jokeMenuOpenIds.has(admin.id)) return;
 
     const action = data.action;
     let list = this.readJokeList();
@@ -1287,6 +1306,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     setAlivePlayers(alivePlayers.filter(p => p.id !== player.id));
     alivePlayerIds.delete(player.id);
     this.initialPlayers = this.initialPlayers.filter(p => p.id !== player.id);
+    this.jokeMenuOpenIds.delete(player.id);
     this.clearPlayerState(player);
     this.checkForEnd();
   }

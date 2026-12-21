@@ -454,6 +454,8 @@ export class HUD extends ui.UIComponent<typeof HUD> {
     // 2. Disconnect all events
     this.jokeGestureWasActive.delete(player.id);
     this.lastJokeGestureToggle.delete(player.id);
+    const jokeIdx = this.jokeMenuOpenIds.indexOf(player.id);
+    if (jokeIdx !== -1) this.jokeMenuClose(player);
     const subs = this.playerSubs.get(player.id);
     if (subs) {
         subs.forEach(s => s.disconnect());
@@ -862,8 +864,8 @@ export class HUD extends ui.UIComponent<typeof HUD> {
     this.jokeMenu.saved.set([], [player]);
     this.jokeMenu.online.set([], [player]);
     this.refreshJokeOnline(player);
-    // Ask the server for the saved list.
-    try { this.sendNetworkBroadcastEvent(Events.jokeListEdit, { action: 'refresh', name: '', player }); } catch {}
+    try { this.sendLocalBroadcastEvent(Events.jokeMenuOpen, { player, open: true }); } catch {}
+    try { this.sendLocalBroadcastEvent(Events.jokeListEdit, { action: 'refresh', name: '', player }); } catch {}
   }
 
   /** Called by the menu CLOSE button. */
@@ -875,6 +877,7 @@ export class HUD extends ui.UIComponent<typeof HUD> {
     this.jokeMenu.online.set([], [player]);
     this.jokeMenu.saved.set([], [player]);
     this.jokeMenu.status.set('', [player]);
+    try { this.sendLocalBroadcastEvent(Events.jokeMenuOpen, { player, open: false }); } catch {}
   }
 
   /** Called by the menu ADD / REMOVE buttons. */
@@ -885,7 +888,7 @@ export class HUD extends ui.UIComponent<typeof HUD> {
     if (this.jokeMenu) {
       this.jokeMenu.status.set(action === 'add' ? 'Adding ' + name + '...' : 'Removing ' + name + '...', [player]);
     }
-    try { this.sendNetworkBroadcastEvent(Events.jokeListEdit, { action, name, player }); } catch {}
+    try { this.sendLocalBroadcastEvent(Events.jokeListEdit, { action, name, player }); } catch {}
   }
 
   private refreshJokeOnline(player: hz.Player): void {
