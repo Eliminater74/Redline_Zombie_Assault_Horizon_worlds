@@ -412,6 +412,20 @@ class WaveManager extends hz.Component<typeof WaveManager> {
     this.releaseAmmoController(drop);
   }
 
+  /** During a wave, keep the ground pile at the cap. Wave end still uses the smaller carryover. */
+  private trimAmmoOnGround(): void {
+    while (this.ammoDrops.length > MAX_AMMO_ON_GROUND) {
+      const oldAmmo = this.ammoDrops.shift();
+      if (!oldAmmo) break;
+      oldAmmo.entities.forEach(e => {
+        try {
+          if (e.isValidReference.get()) this.world.deleteAsset(e, true);
+        } catch {}
+      });
+      this.releaseAmmoController(oldAmmo);
+    }
+  }
+
   /** Unload and dispose an ammo spawn controller so old boxes do not leak. */
   private releaseAmmoController(drop: { controller: hz.SpawnController | null }): void {
     const sc = drop.controller;
@@ -664,6 +678,7 @@ class WaveManager extends hz.Component<typeof WaveManager> {
       // Track the controller with the box so it can be unloaded and freed when the box is gone.
       const drop = { controller: sc as hz.SpawnController | null, entities: [] as hz.Entity[], ready: false, x: pos.x, y: pos.y, z: pos.z };
       this.ammoDrops.push(drop);
+      this.trimAmmoOnGround();
       sc.spawn()
         .then(() => {
           let entities: hz.Entity[] = [];
@@ -906,12 +921,19 @@ class WaveManager extends hz.Component<typeof WaveManager> {
   }
 
   private removeSpeedDrop(drop: { controller: hz.SpawnController | null, root: hz.Entity | null, x: number, y: number, z: number }): void {
-    if (drop.controller) {
-      drop.controller.unload().then(() => {
+    const sc = drop.controller;
+    drop.controller = null;
+    if (sc) {
+      const finish = () => {
+        try { sc.dispose(); } catch {}
+      };
+      sc.unload().then(() => {
+        finish();
         console.log("[WaveManager] Speed ball removed for everyone");
       }).catch(e => {
         console.warn("[WaveManager] Speed ball unload failed", e);
         this.deleteSpeedRoot(drop.root);
+        finish();
       });
       return;
     }

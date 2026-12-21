@@ -36,7 +36,7 @@ Work top to bottom. Check a box when that stage is committed.
 - [x] **M7.** `PersistenceDoctor` dumps any visitor’s keys.
 - [x] **M8.** Kill/headshot saves can overwrite with a lower value.
 - [x] **M9.** Hold-reset banner uses `getLocalPlayer()`, not the admin on the pad.
-- [ ] **M10.** Ammo ground cap unused; speed controllers may leak.
+- [x] **M10.** Ammo ground cap unused; speed controllers may leak.
 - [ ] **M11.** Stuck-zombie suicide is hard-disabled.
 - [ ] **M12.** Joke menu ids are not cleared on leave.
 - [ ] **M13.** Phone joke menu overlaps the stats panel.
