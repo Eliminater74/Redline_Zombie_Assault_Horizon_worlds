@@ -85,6 +85,12 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
   private playing: boolean = false;
   private currentWave = 1; 
   private forceEndTimer: number | null = null;
+  /** Players who stepped on the start pad. Match starts when everyone is ready, or when the timer ends. */
+  private readyIds = new Set<number>();
+  private readyTimeout: number | null = null;
+  private readyTick: number | null = null;
+  private readyEndsAt = 0;
+  private readonly readyTimeoutMs = 20000;
   
   // PERSISTENCE KEYS (Managed by GameConfig)
   private get KILLS_KEY() { return GameConfig.KILLS_KEY; } 
@@ -290,8 +296,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
         this.props.startButton,
         hz.CodeBlockEvents.OnPlayerEnterTrigger,
         (player: hz.Player) => {
-             // Any player hitting start triggers game for everyone on platform
-             this.sendNetworkBroadcastEvent(Events.requestStart, {});
+             this.onStartPad(player);
         }
       );
     }
@@ -993,9 +998,99 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
   }
 
   onRequestStart() {
-      if (!this.isServer()) return;
-      if (this.playing) return;
-      this.sendNetworkBroadcastEvent(Events.startGame, {});
+      // Start now goes through the pad ready-up. A bare requestStart has no player
+      // and must not skip that check.
+      return;
+  }
+
+  /** Players currently in the world, excluding the server player. */
+  private lobbyPlayers(): hz.Player[] {
+    const serverId = this.world.getServerPlayer().id;
+    return this.world.getPlayers().filter(p => p.id !== serverId);
+  }
+
+  private readyCount(): { ready: number, total: number } {
+    const players = this.lobbyPlayers();
+    let ready = 0;
+    for (let i = 0; i < players.length; i++) {
+      if (this.readyIds.has(players[i].id)) ready++;
+    }
+    return { ready, total: players.length };
+  }
+
+  private refreshReadyText(): void {
+    if (this.playing || this.readyIds.size === 0) {
+      if (!this.playing) this.updateText('Start Game');
+      return;
+    }
+    const counts = this.readyCount();
+    const left = Math.max(0, Math.ceil((this.readyEndsAt - Date.now()) / 1000));
+    this.updateText('READY ' + counts.ready + '/' + counts.total + '  ' + left + 's');
+  }
+
+  private clearReadyUp(): void {
+    this.readyIds.clear();
+    this.readyEndsAt = 0;
+    if (this.readyTimeout !== null) {
+      this.async.clearTimeout(this.readyTimeout);
+      this.readyTimeout = null;
+    }
+    if (this.readyTick !== null) {
+      this.async.clearInterval(this.readyTick);
+      this.readyTick = null;
+    }
+  }
+
+  private beginMatchFromReady(): void {
+    if (this.playing) return;
+    this.clearReadyUp();
+    this.sendNetworkBroadcastEvent(Events.startGame, {});
+  }
+
+  private tryStartIfAllReady(): void {
+    const counts = this.readyCount();
+    if (counts.total > 0 && counts.ready >= counts.total) {
+      this.beginMatchFromReady();
+    }
+  }
+
+  /**
+   * Start pad ready-up. One player stepping on the pad no longer starts the match
+   * for everyone. The match starts when every player is ready, or after 20 seconds
+   * so one AFK player cannot block the lobby.
+   */
+  private onStartPad(player: hz.Player): void {
+    if (!this.isServer() || this.playing) return;
+    if (!player || player.id === this.world.getServerPlayer().id) return;
+    try { if (!player.isValidReference.get()) return; } catch { return; }
+
+    const already = this.readyIds.has(player.id);
+    this.readyIds.add(player.id);
+
+    if (this.readyTimeout === null) {
+      this.readyEndsAt = Date.now() + this.readyTimeoutMs;
+      this.readyTimeout = this.async.setTimeout(() => {
+        this.readyTimeout = null;
+        if (this.playing || this.readyIds.size === 0) return;
+        this.beginMatchFromReady();
+      }, this.readyTimeoutMs);
+      this.readyTick = this.async.setInterval(() => {
+        this.refreshReadyText();
+      }, 1000);
+    }
+
+    const counts = this.readyCount();
+    this.refreshReadyText();
+    if (!already) {
+      let name = 'A PLAYER';
+      try { name = player.name.get(); } catch { }
+      const line = name.toUpperCase() + ' READY  ' + counts.ready + '/' + counts.total;
+      const players = this.lobbyPlayers();
+      for (let i = 0; i < players.length; i++) {
+        this.popup(players[i], line, 2, 'info');
+      }
+    }
+    this.tryStartIfAllReady();
   }
 
   onRequestGameReset(data: { playerName: string }) {
@@ -1025,6 +1120,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
 
     this.currentWave = 1;
     this.playing = true;
+    this.clearReadyUp();
     this.jokeHp.clear();
     this.lastJokeHitSeq.clear();
     
@@ -1311,6 +1407,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
         this.forceEndTimer = null;
     }
 
+    this.clearReadyUp();
     this.updateText('Start Game');
 
     // Teleport all players to lobby
@@ -1601,12 +1698,22 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
         this.pendingTimers.push(this.async.setTimeout(() => {
             this.sendPlayerStats(player);
         }, 1500)); // 1.5s delay to allow visits to load from WelcomeSign event
+
+        if (!this.playing && this.readyIds.size > 0) this.refreshReadyText();
     }
   }
 
   playerExit(player: hz.Player) {
     if (!this.isServer()) return;
     removePlayerSnapshot(player.id);
+    this.readyIds.delete(player.id);
+    if (!this.playing && this.readyIds.size === 0) {
+      this.clearReadyUp();
+      this.updateText('Start Game');
+    } else if (!this.playing && this.readyIds.size > 0) {
+      this.refreshReadyText();
+      this.tryStartIfAllReady();
+    }
     this.clearSpeedArm(player.id);
     this.clearSpeedTimer(player.id);
 
