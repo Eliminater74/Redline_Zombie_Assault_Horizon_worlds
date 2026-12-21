@@ -111,6 +111,6 @@ export class GameConfig {
 
   static isModerator(playerName: string): boolean {
       if (!playerName) return false;
-      return this.MODERATOR_LIST.some(mod => mod.toLowerCase() === playerName.toLowerCase());
+      return this.MODERATOR_LIST.some(mod => mod.trim().length > 0 && mod.toLowerCase() === playerName.toLowerCase());
   }
 }

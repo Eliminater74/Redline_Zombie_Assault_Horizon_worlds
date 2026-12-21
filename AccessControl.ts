@@ -17,9 +17,12 @@ export const ADMINS: string[] = [
   "Eliminater74",
 ];
 
-/** Creators and moderators */
+/** Creators and moderators. Keep this in sync with GameConfig.MODERATOR_LIST. */
 export const MODS: string[] = [
-  "",
+  "EliminatorPK",
+  "bummertownbum",
+  "SouthernRebelTX",
+  "Crowe.775",
 ];
 
 /** World editors (can edit but limited powers) */
@@ -28,9 +31,7 @@ export const EDITORS: string[] = [
 ];
 
 /** Testers (limited access for testing) */
-export const TESTERS: string[] = [
-  "",
-];
+export const TESTERS: string[] = [];
 
 // --- ACCESS CHECK FUNCTIONS ---
 
@@ -49,11 +50,12 @@ export const AccessControl = {
 
     // 2. Check all access lists (case-insensitive)
     const lowerName = name.toLowerCase();
-    
-    if (ADMINS.some(u => u.toLowerCase() === lowerName)) return true;
-    if (MODS.some(u => u.toLowerCase() === lowerName)) return true;
-    if (EDITORS.some(u => u.toLowerCase() === lowerName)) return true;
-    if (TESTERS.some(u => u.toLowerCase() === lowerName)) return true;
+    const listed = (list: string[]) => list.some(u => u.trim().length > 0 && u.toLowerCase() === lowerName);
+
+    if (listed(ADMINS)) return true;
+    if (listed(MODS)) return true;
+    if (listed(EDITORS)) return true;
+    if (listed(TESTERS)) return true;
 
     return false;
   },
@@ -63,7 +65,7 @@ export const AccessControl = {
    */
   isAdmin(player: hz.Player): boolean {
     const name = player.name.get().toLowerCase();
-    return ADMINS.some(u => u.toLowerCase() === name);
+    return ADMINS.some(u => u.trim().length > 0 && u.toLowerCase() === name);
   },
 
   /**
@@ -71,8 +73,8 @@ export const AccessControl = {
    */
   isModOrHigher(player: hz.Player): boolean {
     const name = player.name.get().toLowerCase();
-    return ADMINS.some(u => u.toLowerCase() === name) ||
-           MODS.some(u => u.toLowerCase() === name);
+    const listed = (list: string[]) => list.some(u => u.trim().length > 0 && u.toLowerCase() === name);
+    return listed(ADMINS) || listed(MODS);
   },
 
   /**
@@ -80,9 +82,8 @@ export const AccessControl = {
    */
   isEditorOrHigher(player: hz.Player): boolean {
     const name = player.name.get().toLowerCase();
-    return ADMINS.some(u => u.toLowerCase() === name) ||
-           MODS.some(u => u.toLowerCase() === name) ||
-           EDITORS.some(u => u.toLowerCase() === name);
+    const listed = (list: string[]) => list.some(u => u.trim().length > 0 && u.toLowerCase() === name);
+    return listed(ADMINS) || listed(MODS) || listed(EDITORS);
   },
 
   /** Resolve a live world player by id. Packet wrappers can be stale or forged. */

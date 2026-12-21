@@ -19,7 +19,7 @@ Work top to bottom. Check a box when that stage is committed.
 - [x] **H2. All joke targets share one `jokeHp` counter.** Store remaining hits per target.
 - [x] **H3. Game end disposes zombie controllers without unloading them.** Unload Active/Loading controllers first, matching `forceKillAll`.
 - [x] **H4. `WaveManager.endGame()` does not cancel wave timers.** Cancel win, transition, and count timers the same way `cleanup()` does.
-- [ ] **H5. Admin / mod / editor / AFK lists disagree.** One source of truth. Split powers. Put real mod names in `MODS` if they should edit the joke list.
+- [x] **H5. Admin / mod / editor / AFK lists disagree.** One source of truth. Split powers. Put real mod names in `MODS` if they should edit the joke list.
 - [ ] **H6. AFK watchdog can freeze-teleport and kill still players.** Count head/hand motion, shots, and damage as activity. Show a warning popup at stage 1.
 - [ ] **H7. Kill-stat batching was never wired.** Mark dirty ids and flush on the 8s timer, level-up, and exit. Always `writeStoredStats` on exit.
 - [ ] **H8. Late joiners never get a wave HUD sync.** HUD does not listen to `syncState`. Send `viewWave` on join.
