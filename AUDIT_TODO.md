@@ -81,7 +81,7 @@ Work top to bottom. Check a box when that stage is committed.
 - [ ] Music intensity from remaining zombie count
 - [ ] Proximity heartbeat
 - [ ] Self-serve stats reset pad
-- [ ] Wave recap
+- [x] Wave recap
 - [x] Clearer co-op second-wind rules
 - [x] Moderation actions on the joke menu
 - [x] Mod-only debug toggle

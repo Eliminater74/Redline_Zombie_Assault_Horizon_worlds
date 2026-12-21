@@ -64,6 +64,15 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
   private playerBestStreak = new Map<number, number>();
   private playerWavesSurvived = new Map<number, number>();
   private playerHeadshots = new Map<number, number>(); // Track headshots by ID
+  /** Kills and headshots in the current wave, for the clear recap. */
+  private waveKills = new Map<number, number>();
+  private waveHeadshots = new Map<number, number>();
+  /** Snapshot taken if the next wave starts before the clear recap is shown. */
+  private recapKills = new Map<number, number>();
+  private recapHeadshots = new Map<number, number>();
+  private recapReady = false;
+  /** Wave number the snapshot belongs to. Skip/reset must not feed a later recap. */
+  private recapWave = 0;
   private playerAmmo = new Map<number, number>(); // Track lifetime ammo pickups by ID
   private playerVisits = new Map<number, number>(); // Track visits by ID
   private playerHighestWave = new Map<number, number>(); // Track highest wave by ID
@@ -448,6 +457,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
       const currentKills = this.playerKills.get(pid) ?? 0;
       const newKills = currentKills + 1;
       this.playerKills.set(pid, newKills);
+      this.waveKills.set(pid, (this.waveKills.get(pid) ?? 0) + 1);
       
       // --- COMBO LOGIC (Restored from TEMP) ---
       const now = Date.now();
@@ -970,6 +980,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
       const current = this.playerHeadshots.get(pid) ?? 0;
       const newCount = current + 1;
       this.playerHeadshots.set(pid, newCount);
+      this.waveHeadshots.set(pid, (this.waveHeadshots.get(pid) ?? 0) + 1);
       this.sendLocalBroadcastEvent(Events.updateLeaderboard, {
           player: data.player,
           stat: 'headshots',
@@ -1028,6 +1039,12 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
         playerHealthMap.clear();
         playedThisMatch.clear();
         this.secondWindUsed.clear();
+        this.waveKills.clear();
+        this.waveHeadshots.clear();
+        this.recapKills.clear();
+        this.recapHeadshots.clear();
+        this.recapReady = false;
+        this.recapWave = 0;
         alivePlayers.forEach(p => {
             alivePlayerIds.add(p.id);
             playedThisMatch.add(p.id);
@@ -1310,6 +1327,16 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     this.currentWave = data.wave;
     this.previousWaveDeathSeq = this.processedZombieDeathSeq;
     this.processedZombieDeathSeq = new Map<string, number>();
+    // Next wave can start before the network wave-clear recap is handled.
+    // Snapshot first so the recap still has this wave's kills and headshots.
+    if (this.isServer() && data.wave > 1) {
+      this.recapKills = new Map(this.waveKills);
+      this.recapHeadshots = new Map(this.waveHeadshots);
+      this.recapWave = data.wave - 1;
+      this.recapReady = true;
+    }
+    this.waveKills.clear();
+    this.waveHeadshots.clear();
 
     if (!this.isServer()) return;
     const serverPlayerId = this.world.getServerPlayer().id;
@@ -1358,10 +1385,21 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     console.log(`[PlayerManager] Saved wave wiped for ${player.name.get()}`);
   }
 
+  private formatWaveTime(seconds: number): string {
+    const total = Math.max(0, Math.round(seconds));
+    const m = Math.floor(total / 60);
+    const s = total % 60;
+    return m + ':' + (s < 10 ? '0' + s : '' + s);
+  }
+
   /** A cleared wave gives living players a small heal. Full health stays full. */
   private onWaveCleared(data: { wave: number, duration: number }): void {
     if (!this.isServer() || !this.playing) return;
     const serverId = this.world.getServerPlayer().id;
+    const timeText = this.formatWaveTime(data.duration);
+    const useSnap = this.recapReady && this.recapWave === data.wave;
+    const killMap = useSnap ? this.recapKills : this.waveKills;
+    const hsMap = useSnap ? this.recapHeadshots : this.waveHeadshots;
     for (let i = 0; i < alivePlayers.length; i++) {
       const player = alivePlayers[i];
       if (player.id === serverId) continue;
@@ -1375,14 +1413,30 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
       if (hp === undefined || hp <= 0) continue;
       const next = Math.min(20, hp + 6);
       const gained = next - hp;
+      const kills = killMap.get(player.id) ?? 0;
+      const hs = hsMap.get(player.id) ?? 0;
+      let recap = "WAVE " + data.wave + " CLEAR  " + timeText + "  KILLS " + kills + "  HS " + hs;
       if (gained > 0) {
         this.setPlayerHealth(player, next);
         if (this.props.HUD) this.sendNetworkEvent(this.props.HUD, Events.viewHealth, { health: next, player });
-        this.popup(player, "WAVE " + data.wave + " CLEAR  +" + (gained * 5) + "%", 2, 'wave');
-      } else {
-        this.popup(player, "WAVE " + data.wave + " CLEAR", 2, 'wave');
+        recap += "  +" + (gained * 5) + "%";
       }
+      this.popup(player, recap, 4, 'wave');
     }
+    // Downed players still get the recap, without the heal.
+    const players = this.world.getPlayers();
+    for (let i = 0; i < players.length; i++) {
+      const player = players[i];
+      if (player.id === serverId) continue;
+      if (!playedThisMatch.has(player.id) || alivePlayerIds.has(player.id)) continue;
+      const kills = killMap.get(player.id) ?? 0;
+      const hs = hsMap.get(player.id) ?? 0;
+      this.popup(player, "WAVE " + data.wave + " CLEAR  " + timeText + "  KILLS " + kills + "  HS " + hs, 4, 'wave');
+    }
+    this.recapKills.clear();
+    this.recapHeadshots.clear();
+    this.recapReady = false;
+    this.recapWave = 0;
   }
 
   private popup(player: hz.Player, text: string, seconds: number, kind: CalloutKind): void {
