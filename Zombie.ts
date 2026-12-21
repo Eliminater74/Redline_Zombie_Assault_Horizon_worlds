@@ -7,6 +7,7 @@ import { Events } from 'Events';
 import { ZombieNavigator } from 'ZombieNav';
 import { registerZombie, unregisterZombie, IUpdatable } from 'ZombieUpdateManager';
 import { getBossTrait } from 'BossTraits';
+import { allowHitRate, hitPosNearZombie, resolveShooter, serverDamage, shooterInRange } from 'CombatAuth';
 
 // Shared across all Zombie instances — tracks zombie count per target player for cooperative targeting in multiplayer.
 const targetPressure = new Map<number, number>();
@@ -1017,29 +1018,40 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
    * Called when this zombie takes damage.
    * Handles headshot detection, damage multipliers, and death triggering.
    */
-  hitZombie(data: { damage: number, instigator?: hz.Player, hitPos?: hz.Vec3, seq?: number }): void {
+  hitZombie(data: { damage: number, instigator?: hz.Player, hitPos?: hz.Vec3, seq?: number, source?: 'gun' | 'knife', weaponId?: number }): void {
     if (!this.isServer()) return;
     if (!this.alive || this.isDead) return;
     if (Date.now() < this.reviveGraceUntil) return;
-    if (data.seq !== undefined && data.seq <= this.lastProcessedDamageSeq) return;
-    if (data.seq !== undefined) this.lastProcessedDamageSeq = data.seq;
+    if (data.seq === undefined) return;
+    if (data.seq <= this.lastProcessedDamageSeq) return;
+
+    const shooter = resolveShooter(this.world, data.instigator);
+    if (!shooter) return;
+
+    let zombiePos: hz.Vec3;
+    try { zombiePos = this.entity.position.get(); } catch { return; }
+    if (!shooterInRange(shooter, zombiePos)) return;
+    if (!allowHitRate(shooter.id, data.source, data.weaponId)) return;
+
+    this.lastProcessedDamageSeq = data.seq;
 
     // Switch target to attacker if they're a valid player
-    if (data.instigator && alivePlayerIds.has(data.instigator!.id)) {
-        this.setTarget(data.instigator);
-        this.aggroTargetId = data.instigator.id;
-        this.aggroExpireTime = Date.now() + 7000;
-    }
+    this.setTarget(shooter);
+    this.aggroTargetId = shooter.id;
+    this.aggroExpireTime = Date.now() + 7000;
 
-    let finalDamage = data.damage;
+    // Client damage is ignored. The server looks up gun or knife damage.
+    let finalDamage = serverDamage(data.source, data.weaponId);
 
-    // HEADSHOT DETECTION: Check if the hit is above the model's real head line.
-    if (data.hitPos) {
+    // HEADSHOT DETECTION: only when the reported point sits on this zombie.
+    // A far or missing hitPos still deals body damage, never a headshot.
+    const headshotOk = hitPosNearZombie(data.hitPos, zombiePos, this.isBossZombie);
+    if (headshotOk && data.hitPos) {
         const measured = this.getHeadLineY();
         // Fallback only: if the engine has no bounds yet, use the old root height.
         const headLine = measured !== null
             ? measured
-            : this.entity.position.get().y + (this.isBossZombie ? 3.2 : 1.6);
+            : zombiePos.y + (this.isBossZombie ? 3.2 : 1.6);
         if (data.hitPos.y > headLine) {
              // Boss headshots stay at 2x. The wave bands would erase a giant in a few shots.
              let multiplier = 2;
@@ -1053,12 +1065,9 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
 
              finalDamage *= multiplier;
 
-             // Notify HUD for headshot indicator
-             if (data.instigator && this.isServer()) {
-                 try {
-                     this.sendLocalBroadcastEvent(Events.playerHeadshot, { player: data.instigator });
-                 } catch (e) { }
-             }
+             try {
+                 this.sendLocalBroadcastEvent(Events.playerHeadshot, { player: shooter });
+             } catch (e) { }
         }
     }
 
@@ -1070,7 +1079,7 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
     this.currentHealth = Math.max(0, this.currentHealth - finalDamage);
 
     if (this.currentHealth <= 0) {
-      this.death(data.instigator);
+      this.death(shooter);
       return;
     }
 
@@ -1352,7 +1361,7 @@ class ZombieCollision extends hz.Component<typeof ZombieCollision> {
   /**
    * Forwards damage events from this collider to the parent zombie.
    */
-  hitZombie(data: { damage: number, instigator?: hz.Player, hitPos?: hz.Vec3 }): void {
+  hitZombie(data: { damage: number, instigator?: hz.Player, hitPos?: hz.Vec3, seq?: number, source?: 'gun' | 'knife', weaponId?: number }): void {
     try {
       // FIX: Validate entity references before forwarding events
       if (!this.props.zombie) return;
@@ -1361,7 +1370,10 @@ class ZombieCollision extends hz.Component<typeof ZombieCollision> {
       this.sendNetworkEvent(this.props.zombie, Events.hitZombie, {
         damage: data.damage,
         instigator: data.instigator,
-        hitPos: data.hitPos
+        hitPos: data.hitPos,
+        seq: data.seq,
+        source: data.source,
+        weaponId: data.weaponId,
       });
     } catch (e) { /* Ignore invalid entity errors */ }
   }

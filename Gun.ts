@@ -563,6 +563,8 @@ export class GunController extends hz.Component<typeof GunController> {
           // HORIZON BUG WORKAROUND: Network broadcasts/events can arrive out of order.
           // Tag each hit so Zombie.ts can ignore duplicate or stale damage packets.
           seq: ++this.shotSeq,
+          source: 'gun',
+          weaponId: this.props.weaponId,
       });
     } else if (result.targetType === hz.RaycastTargetType.Player) {
       // Joke target: a player can be hit by a shot. The server checks the name

@@ -5,7 +5,8 @@ export const Events = {
   queueZombie: new hz.LocalEvent<{ zombie: hz.Entity, health?: number, speed?: number, wave?: number, isBoss: boolean, bossName: string }>('queueZombie'),
   reviveZombie: new hz.NetworkEvent<{ zombie: hz.Entity, health?: number, speed?: number, wave?: number, position?: hz.Vec3, isBoss: boolean, bossName: string }>('reviveZombie'),
   zombieDeath: new hz.NetworkEvent<{ zombie: hz.Entity, killer?: hz.Player, deathPos?: hz.Vec3, seq?: number, isBoss: boolean, bossName: string }>('zombieDeath'),
-  hitZombie: new hz.NetworkEvent<{ damage: number, instigator?: hz.Player, hitPos?: hz.Vec3, seq?: number }>('hitZombie'),
+  // Client still reports the hit. The server ignores damage and uses source/weaponId.
+  hitZombie: new hz.NetworkEvent<{ damage: number, instigator?: hz.Player, hitPos?: hz.Vec3, seq?: number, source?: 'gun' | 'knife', weaponId?: number }>('hitZombie'),
   // Joke target: a shotgun ray hit a player. Broadcast; the server checks the name.
   hitJokeTarget: new hz.NetworkEvent<{ shooter: hz.Player, target: hz.Player, seq: number }>('hitJokeTarget'),
   // Server tells the killer's HUD and scripts that the joke target went down.
