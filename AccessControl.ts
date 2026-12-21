@@ -21,8 +21,6 @@ export const ADMINS: string[] = [
 export const MODS: string[] = [
   "EliminatorPK",
   "bummertownbum",
-  "SouthernRebelTX",
-  "Crowe.775",
 ];
 
 /** World editors (can edit but limited powers) */
