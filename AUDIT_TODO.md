@@ -74,7 +74,7 @@ Work top to bottom. Check a box when that stage is committed.
 - [x] Lifetime waves survived
 - [ ] Wave intro card
 - [ ] Headshots-only bonus round
-- [ ] Tougher zombie mix on later waves
+- [x] Tougher zombie mix on later waves
 - [ ] Spectator HUD for downed players
 - [x] Ready-up start
 - [ ] Low-ammo / last-zombie audio
