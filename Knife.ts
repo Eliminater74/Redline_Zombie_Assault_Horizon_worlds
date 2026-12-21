@@ -13,6 +13,7 @@ class Knife extends hz.Component<typeof Knife> {
 
   owner!: hz.Player;
   canHit: boolean = true;
+  private hitSeq = 0;
   // BUG FIX: Store handle so cleanup() can cancel an in-flight cooldown when the knife is despawned.
   private hitCooldownTimer: number | null = null;
   private equipTimers: number[] = [];
@@ -113,7 +114,16 @@ class Knife extends hz.Component<typeof Knife> {
       if (!zombie || !isZombieRegistered(zombie.id)) return;
     } catch (e) { return; }
 
-    this.sendNetworkEvent(zombie, Events.hitZombie, {damage})
+    if (!this.owner) return;
+    let hitPos: hz.Vec3 | undefined;
+    try { hitPos = zombie.position.get(); } catch { hitPos = undefined; }
+    this.sendNetworkEvent(zombie, Events.hitZombie, {
+      damage,
+      instigator: this.owner,
+      hitPos,
+      seq: ++this.hitSeq,
+      source: 'knife',
+    })
     
     if(this.props.hitSFX) {
       const hitAudio = this.props.hitSFX.as(hz.AudioGizmo);
