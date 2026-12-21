@@ -48,7 +48,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     // Joke targets: these players can be shot by others during a game.
     // Type names separated by commas, for example: bummertownbum, TestGuy, Sam.
     // Upper/lower case and extra spaces are ignored. Leave it empty to turn it off.
-    jokeTargetNames: { type: hz.PropTypes.String, default: 'bummertownbum' },
+    jokeTargetNames: { type: hz.PropTypes.String, default: '' },
     // Hits needed to put the joke target down.
     jokeHitsToKill: { type: hz.PropTypes.Number, default: 5 },
   };

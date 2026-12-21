@@ -54,7 +54,7 @@ Work top to bottom. Check a box when that stage is committed.
 ## Tweaks
 
 - [x] AFK stage 1 popup
-- [ ] Default `jokeTargetNames` to empty
+- [x] Default `jokeTargetNames` to empty
 - [ ] Per-player session timer
 - [ ] Clear death-seq maps each wave
 - [ ] Cancel speed timers on cleanup/end
