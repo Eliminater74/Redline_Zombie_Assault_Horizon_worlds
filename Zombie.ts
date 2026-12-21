@@ -353,6 +353,8 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
       this.async.clearTimeout(this.visibilityPulseTimer);
       this.visibilityPulseTimer = null;
     }
+    this.visPulseTimers.forEach(t => this.async.clearTimeout(t));
+    this.visPulseTimers = [];
     this.setTarget(null);
     unregisterZombie(this);
   }

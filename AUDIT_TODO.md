@@ -58,7 +58,7 @@ Work top to bottom. Check a box when that stage is committed.
 - [x] Per-player session timer
 - [x] Clear death-seq maps each wave
 - [x] Cancel speed timers on cleanup/end
-- [ ] Clear zombie visibility pulse timers
+- [x] Clear zombie visibility pulse timers
 - [ ] Use cached player positions in targeting
 - [ ] Align WeaponManager comments with the 5s watchdog
 - [ ] Targeted joke-list updates
