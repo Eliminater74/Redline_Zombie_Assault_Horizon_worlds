@@ -30,7 +30,7 @@ Work top to bottom. Check a box when that stage is committed.
 - [x] **M1.** `VERSION` is still `26.1.58`. Teach `bump-version.sh` to update `VERSION` and `notes.ts`.
 - [x] **M2.** Proximity sensor loops survive player exit.
 - [x] **M3.** XP and level-up popup timers are shared across players.
-- [ ] **M4.** Spawn debug `A:L:P:Q` is on every player’s HUD.
+- [x] **M4.** Spawn debug `A:L:P:Q` is on every player’s HUD.
 - [ ] **M5.** Joke list is broadcast to every client.
 - [ ] **M6.** Global reset only wipes online players and skips ammo.
 - [ ] **M7.** `PersistenceDoctor` dumps any visitor’s keys.

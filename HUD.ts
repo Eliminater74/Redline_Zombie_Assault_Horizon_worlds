@@ -74,8 +74,6 @@ export class HUD extends ui.UIComponent<typeof HUD> {
   waveTotal = new ui.Binding<number>(0); // Total zombies for this wave
   zombieText = new ui.Binding<string>('Zombies: 0 / 0'); // Combined display text
   zombieTextColor = new ui.Binding<string>('#ff6b6b');
-  zombieDebugText = new ui.Binding<string>('A:0 L:0 P:0 Q:0');
-
   // HEADSHOT INDICATOR - Shows "HEADSHOT! 3x" when landing a headshot
   headshotVisible = new ui.Binding<boolean>(false);
   headshotMultiplier = new ui.Binding<string>('2x');
@@ -657,14 +655,10 @@ export class HUD extends ui.UIComponent<typeof HUD> {
     const waveSize = Math.max(1, data.waveTotal > 0 ? data.waveTotal : Math.max(totalLeft, data.total));
     const isWaveStartSpawn = active === 0 && totalLeft > 0 && totalLeft === waveSize;
     const loading = Math.max(0, data.loading);
-    const pending = Math.max(0, data.pending);
-    const toSpawn = Math.max(0, data.toSpawn);
 
     this.zombieCount.set(active);
     this.zombieTotal.set(totalLeft);
     this.waveTotal.set(waveSize);
-    this.zombieDebugText.set(`A:${active} L:${loading} P:${pending} Q:${toSpawn}`);
-    
     let line = `Zombies: ${active} / ${totalLeft}`;
     let lineColor = '#ff6b6b';
     if (loading > 0 && active === 0) {
@@ -1300,15 +1294,6 @@ export class HUD extends ui.UIComponent<typeof HUD> {
                      }
                  })
               ]
-          }),
-          ui.Text({
-            text: this.zombieDebugText,
-            style: {
-              fontSize: 11,
-              fontFamily: 'Roboto-Mono',
-              color: '#aaaaaa',
-              marginTop: 6,
-            }
           })
         ]
      });
