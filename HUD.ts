@@ -74,6 +74,9 @@ export class HUD extends ui.UIComponent<typeof HUD> {
   waveTotal = new ui.Binding<number>(0); // Total zombies for this wave
   zombieText = new ui.Binding<string>('Zombies: 0 / 0'); // Combined display text
   zombieTextColor = new ui.Binding<string>('#ff6b6b');
+  adminDebugText = new ui.Binding<string>('');
+  adminDebugVisible = new ui.Binding<boolean>(false);
+  private adminCounts = { active: 0, loading: 0, pending: 0, toSpawn: 0 };
   // HEADSHOT INDICATOR - Shows "HEADSHOT! 3x" when landing a headshot
   headshotVisible = new ui.Binding<boolean>(false);
   headshotMultiplier = new ui.Binding<string>('2x');
@@ -340,6 +343,7 @@ export class HUD extends ui.UIComponent<typeof HUD> {
     this.playerZones.set(player.id, this.loadTimeZone(player));
     this.sessionStartedAt.set(player.id, Date.now());
     this.pushClock(player, Date.now());
+    this.pushAdminOverlay(player);
 
     // Register all network event listeners for this specific player
     // These will be automatically cleaned up on exit via registerPlayerSubscription
@@ -577,6 +581,7 @@ export class HUD extends ui.UIComponent<typeof HUD> {
     this.bossName.set(boss);
     this.bossTrait.set(boss ? getBossTrait(boss).label : '');
     this.waveLabel.set(boss ? 'BOSS' : 'WAVE');
+    this.refreshAdminOverlay();
     this.waveBorder.set(boss ? '#ff4444' : '#00e5ff');
     if (!boss) this.bossBarVisible.set(false);
     this.waveScale.set(1.5);
@@ -689,9 +694,35 @@ export class HUD extends ui.UIComponent<typeof HUD> {
     }
     this.zombieText.set(line);
     this.zombieTextColor.set(lineColor);
+    this.adminCounts = {
+      active,
+      loading,
+      pending: Math.max(0, data.pending),
+      toSpawn: Math.max(0, data.toSpawn),
+    };
+    this.refreshAdminOverlay();
     
     // Progress bar shows zombies left vs wave total
     this.zombiePercent.set(Math.max(0, Math.min(1, totalLeft / waveSize)));
+  }
+
+  private pushAdminOverlay(player: hz.Player): void {
+    let show = false;
+    try { show = AccessControl.isModOrHigher(player); } catch { show = false; }
+    this.adminDebugVisible.set(show, [player]);
+    if (!show) return;
+    const c = this.adminCounts;
+    this.adminDebugText.set(
+      `W${this.currentWave} A:${c.active} L:${c.loading} P:${c.pending} Q:${c.toSpawn}`,
+      [player]
+    );
+  }
+
+  private refreshAdminOverlay(): void {
+    const players = this.world.getPlayers();
+    for (let i = 0; i < players.length; i++) {
+      this.pushAdminOverlay(players[i]);
+    }
   }
 
   // ---------------------------------------------------------
@@ -1295,6 +1326,16 @@ export class HUD extends ui.UIComponent<typeof HUD> {
           ui.Text({
             text: this.zombieText,
             style: { fontSize: 24, fontFamily: 'Roboto-Mono', color: this.zombieTextColor, fontWeight: 'bold' }
+          }),
+          ui.Text({
+            text: this.adminDebugText,
+            style: {
+              display: this.adminDebugVisible.derive(v => v ? 'flex' : 'none'),
+              fontSize: 12,
+              fontFamily: 'Roboto-Mono',
+              color: '#67e8ff',
+              marginTop: 4,
+            }
           }),
          ui.View({
              style: {
