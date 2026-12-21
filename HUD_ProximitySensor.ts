@@ -264,16 +264,25 @@ export class HUD_ProximitySensor {
     }, 500);
   }
   
-  stopPlayerProximityCheck(player: hz.Player) { // Added player arg
-    const state = this.getState(player);
+  stopPlayerProximityCheck(player: hz.Player) {
+    const state = this.playerStates.get(player.id);
+    if (!state) return;
     if (state.playerCheckInterval !== null) {
       this.parent.async.clearInterval(state.playerCheckInterval);
       state.playerCheckInterval = null;
     }
+    this.stopSensorLoop(state);
+    if (state.proximityTimeoutId !== null) {
+      this.parent.async.clearTimeout(state.proximityTimeoutId);
+      state.proximityTimeoutId = null;
+    }
+    this.playerStates.delete(player.id);
   }
 
   private checkPlayerProximity(player: hz.Player, state: ProximityState) {
     if (!player) return;
+    try { if (!player.isValidReference.get()) return; } catch { return; }
+    if (!this.playerStates.has(player.id)) return;
     
     const world = this.parent.world;
     const myPos = playerPositionCache.get(player.id) ?? player.position.get();
@@ -356,6 +365,7 @@ export class HUD_ProximitySensor {
 
   private updateSensorDirection(player: hz.Player, state: ProximityState) {
     try {
+      if (!this.playerStates.has(player.id)) return;
       const now = Date.now();
       const playerPos = playerPositionCache.get(player.id) ?? player.position.get();
 
