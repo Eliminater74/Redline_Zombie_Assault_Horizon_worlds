@@ -1,5 +1,6 @@
 import * as hz from "horizon/core";
 import { Component, Player, CodeBlockEvents } from "horizon/core";
+import { AccessControl } from "AccessControl";
 
 /**
  * PERSISTENCE DOCTOR
@@ -45,7 +46,17 @@ class PersistenceDoctor extends Component<typeof PersistenceDoctor> {
   }
 
   private runDiagnosis(player: Player) {
-    const playerName = player.name.get();
+    if (this.world.getServerPlayer().id !== this.entity.owner.get().id) return;
+    const live = AccessControl.resolvePlayer(this.world, player);
+    if (!live) return;
+    let allowed = false;
+    try { allowed = AccessControl.hasAccess(live, this.entity); } catch { allowed = false; }
+    if (!allowed) {
+      console.log("[PersistenceDoctor] Ignored diagnosis request from a visitor.");
+      return;
+    }
+    const playerName = live.name.get();
+    player = live;
     const storage = this.world.persistentStorage;
     
     console.log("=".repeat(60));
