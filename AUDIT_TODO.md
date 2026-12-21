@@ -55,7 +55,7 @@ Work top to bottom. Check a box when that stage is committed.
 
 - [x] AFK stage 1 popup
 - [x] Default `jokeTargetNames` to empty
-- [ ] Per-player session timer
+- [x] Per-player session timer
 - [ ] Clear death-seq maps each wave
 - [ ] Cancel speed timers on cleanup/end
 - [ ] Clear zombie visibility pulse timers

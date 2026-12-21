@@ -92,7 +92,7 @@ export class HUD extends ui.UIComponent<typeof HUD> {
   speedTimerText = new ui.Binding<string>('');
   private waveStartedAt = Date.now();
   private lastWaveSeen = 0;
-  private sessionStartedAt = Date.now();
+  private sessionStartedAt = new Map<number, number>();
 
 
   // PER-PLAYER STATE MAPS (Server Support)
@@ -226,7 +226,8 @@ export class HUD extends ui.UIComponent<typeof HUD> {
         this.pushClock(player, now);
         // Wave timer and session timer (throttled to this 1s tick).
         this.waveTimerText.set(this.formatElapsed(now - this.waveStartedAt), [player]);
-        this.sessionTimerText.set(this.formatElapsed(now - this.sessionStartedAt), [player]);
+        const sessionStart = this.sessionStartedAt.get(player.id) ?? now;
+        this.sessionTimerText.set(this.formatElapsed(now - sessionStart), [player]);
         this.pushSpeedTimer(player, now);
       }
       this.lastClockTick = now;
@@ -337,6 +338,7 @@ export class HUD extends ui.UIComponent<typeof HUD> {
     // Start proximity check loop for this player
     this.proximitySensor.startPlayerProximityCheck(player);
     this.playerZones.set(player.id, this.loadTimeZone(player));
+    this.sessionStartedAt.set(player.id, Date.now());
     this.pushClock(player, Date.now());
 
     // Register all network event listeners for this specific player
@@ -477,6 +479,7 @@ export class HUD extends ui.UIComponent<typeof HUD> {
     this.lastHealthMap.delete(player.id);
     this.maxMagMap.delete(player.id);
     this.playerZones.delete(player.id);
+    this.sessionStartedAt.delete(player.id);
     this.speedBoostEndsAt.delete(player.id);
     this.lastSpeedText.delete(player.id);
   }
