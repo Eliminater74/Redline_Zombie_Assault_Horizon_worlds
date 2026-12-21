@@ -17,7 +17,7 @@ Work top to bottom. Check a box when that stage is committed.
 
 - [x] **H1. Heals, speed, ammo fill, and joke hits are broadcast-trusted.** Collect pickups on the server and clamp amounts.
 - [x] **H2. All joke targets share one `jokeHp` counter.** Store remaining hits per target.
-- [ ] **H3. Game end disposes zombie controllers without unloading them.** Unload Active/Loading controllers first, matching `forceKillAll`.
+- [x] **H3. Game end disposes zombie controllers without unloading them.** Unload Active/Loading controllers first, matching `forceKillAll`.
 - [ ] **H4. `WaveManager.endGame()` does not cancel wave timers.** Cancel win, transition, and count timers the same way `cleanup()` does.
 - [ ] **H5. Admin / mod / editor / AFK lists disagree.** One source of truth. Split powers. Put real mod names in `MODS` if they should edit the joke list.
 - [ ] **H6. AFK watchdog can freeze-teleport and kill still players.** Count head/hand motion, shots, and damage as activity. Show a warning popup at stage 1.

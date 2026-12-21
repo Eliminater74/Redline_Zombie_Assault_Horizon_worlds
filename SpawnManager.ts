@@ -254,7 +254,15 @@ export class SpawnManager {
       this.clearSpawnRetry();
       this.clearPendingSpawnTimers();
       if (this.controllers) {
-           this.controllers.forEach(sc => sc.dispose());
+           this.controllers.forEach(sc => {
+             try {
+               const s = sc.currentState.get();
+               if (s === hz.SpawnState.Active || s === hz.SpawnState.Loading) {
+                 sc.unload();
+               }
+             } catch (e) { /* ignore stale controllers */ }
+             try { sc.dispose(); } catch (e) { /* ignore */ }
+           });
       }
       this.controllers = [];
       this.dyingZombies.clear();
