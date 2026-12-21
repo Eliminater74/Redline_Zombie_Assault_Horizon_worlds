@@ -160,6 +160,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     this.pendingTimers = [];
     this.speedArmTimers.forEach(timer => this.async.clearInterval(timer));
     this.speedArmTimers.clear();
+    this.clearAllSpeedTimers();
     clearPlayerSnapshots();
   }
 
@@ -802,6 +803,19 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
       this.speedArmTimers.delete(playerId);
   }
 
+  private clearSpeedTimer(playerId: number): void {
+      const timer = this.speedTimers.get(playerId);
+      if (timer !== undefined) this.async.clearTimeout(timer);
+      this.speedTimers.delete(playerId);
+      this.speedBoostEnds.delete(playerId);
+  }
+
+  private clearAllSpeedTimers(): void {
+      this.speedTimers.forEach(timer => this.async.clearTimeout(timer));
+      this.speedTimers.clear();
+      this.speedBoostEnds.clear();
+  }
+
   private startSpeedBoost(player: hz.Player, popup: string, durationMs: number = this.speedBoostSeconds * 1000, announce: boolean = true): void {
       try {
           if (!player.isValidReference.get()) return;
@@ -1155,6 +1169,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     this.sendNetworkBroadcastEvent(Events.endGame, {});
     this.playing = false;
     playedThisMatch.clear();
+    this.clearAllSpeedTimers();
 
     if (this.forceEndTimer) {
         this.async.clearInterval(this.forceEndTimer);
@@ -1372,6 +1387,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     if (!this.isServer()) return;
     removePlayerSnapshot(player.id);
     this.clearSpeedArm(player.id);
+    this.clearSpeedTimer(player.id);
 
     // SAVE PROGRESS: Wave Leaderboard & Persistence
     try {
