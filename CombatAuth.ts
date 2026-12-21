@@ -27,10 +27,18 @@ export function resolveShooter(world: hz.World, instigator: hz.Player | undefine
   return player;
 }
 
+/** Gun hits must name a weapon in the table. Knife hits do not use a weapon id. */
+export function isKnownHit(source: HitSource | undefined, weaponId: number | undefined): boolean {
+  if (source === 'knife') return true;
+  if (source !== 'gun') return false;
+  return weaponId !== undefined && WeaponConfig.has(weaponId);
+}
+
 export function serverDamage(source: HitSource | undefined, weaponId: number | undefined): number {
   if (source === 'knife') return KNIFE_DAMAGE;
-  const weapon = WeaponConfig.get(weaponId ?? -1) ?? DefaultWeapon;
-  return weapon.damage;
+  if (source !== 'gun' || weaponId === undefined) return 0;
+  const weapon = WeaponConfig.get(weaponId);
+  return weapon ? weapon.damage : 0;
 }
 
 export function allowHitRate(playerId: number, source: HitSource | undefined, weaponId: number | undefined): boolean {
@@ -57,13 +65,14 @@ export function hitPosNearZombie(hitPos: hz.Vec3 | undefined, zombiePos: hz.Vec3
   return (dx * dx + dy * dy + dz * dz) <= (maxDist * maxDist);
 }
 
-export function shooterInRange(shooter: hz.Player, zombiePos: hz.Vec3): boolean {
+export function shooterInRange(shooter: hz.Player, zombiePos: hz.Vec3, source?: HitSource): boolean {
   try {
     const pos = shooter.position.get();
     const dx = pos.x - zombiePos.x;
     const dy = pos.y - zombiePos.y;
     const dz = pos.z - zombiePos.z;
-    return (dx * dx + dy * dy + dz * dz) <= (90 * 90);
+    const maxDist = source === 'knife' ? 5 : 90;
+    return (dx * dx + dy * dy + dz * dz) <= (maxDist * maxDist);
   } catch {
     return false;
   }

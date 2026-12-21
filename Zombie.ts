@@ -7,7 +7,7 @@ import { Events } from 'Events';
 import { ZombieNavigator } from 'ZombieNav';
 import { registerZombie, unregisterZombie, IUpdatable } from 'ZombieUpdateManager';
 import { getBossTrait } from 'BossTraits';
-import { allowHitRate, hitPosNearZombie, resolveShooter, serverDamage, shooterInRange } from 'CombatAuth';
+import { allowHitRate, hitPosNearZombie, isKnownHit, resolveShooter, serverDamage, shooterInRange } from 'CombatAuth';
 
 // Shared across all Zombie instances — tracks zombie count per target player for cooperative targeting in multiplayer.
 const targetPressure = new Map<number, number>();
@@ -1035,8 +1035,11 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
 
     let zombiePos: hz.Vec3;
     try { zombiePos = this.entity.position.get(); } catch { return; }
-    if (!shooterInRange(shooter, zombiePos)) return;
+    if (!isKnownHit(data.source, data.weaponId)) return;
+    if (!shooterInRange(shooter, zombiePos, data.source)) return;
     if (!allowHitRate(shooter.id, data.source, data.weaponId)) return;
+    // A gun hit must land on this zombie. A knife hit can use the body position.
+    if (data.source === 'gun' && !hitPosNearZombie(data.hitPos, zombiePos, this.isBossZombie)) return;
 
     this.lastProcessedDamageSeq = data.seq;
     this.sendLocalBroadcastEvent(Events.playerActivity, { player: shooter });

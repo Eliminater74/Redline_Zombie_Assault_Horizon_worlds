@@ -68,7 +68,7 @@ Work top to bottom. Check a box when that stage is committed.
 
 ## Scripting-only features
 
-- [ ] Server hit validation layer
+- [x] Server hit validation layer
 - [ ] Admin live overlay
 - [ ] Saved best kill streak
 - [ ] Lifetime waves survived
