@@ -20,8 +20,8 @@ class Changelog extends hz.Component<typeof Changelog> {
     holdSeconds: { type: hz.PropTypes.Number, default: 8 },
   };
 
-  private readonly version = 'v26.1.67';
-  private readonly date = 'December 20, 2026';
+  private readonly version = 'v27.0.0';
+  private readonly date = 'December 21, 2026';
 
   /** One user-friendly note per line. */
   private readonly notes: string[] = [
@@ -34,6 +34,7 @@ class Changelog extends hz.Component<typeof Changelog> {
     "• Boss kill speed now counts down the full 3:00.",
     "• Try to put down BUMMERTOWN in a game: 500 XP, +100 ammo, and 2 minutes of speed.",
     "• Admins and mods: raise your left hand above your head to open the Joke List menu.",
+    "• Fixed: the Joke List menu now opens for every admin and mod, not just one.",
     "• Speed boost shows a countdown under the clock.",
     "• Low ammo warning when a wave is cleared.",
     "• Headshots now land true on every zombie model and on slopes.",

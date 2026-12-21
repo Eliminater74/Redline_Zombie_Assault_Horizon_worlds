@@ -130,8 +130,10 @@ export class HUD extends ui.UIComponent<typeof HUD> {
   // JOKE LIST ADMIN MENU: opened by raising the left hand above the head.
   private jokeMenu: HUD_JokeMenu | null = null;
   private jokeGestureInterval: number | null = null;
-  private jokeGestureWasActive = false;
-  private lastJokeGestureToggle = 0;
+  /** Last hand-up state per player id, for edge detection. */
+  private jokeGestureWasActive = new Map<number, boolean>();
+  /** Last hand-up toggle time per player id (1 s debounce). */
+  private lastJokeGestureToggle = new Map<number, number>();
   /** Player ids that have the joke menu open on their headset. */
   private jokeMenuOpenIds: number[] = [];
   /** Last saved joke names from the server (lowercase). */
@@ -158,7 +160,7 @@ export class HUD extends ui.UIComponent<typeof HUD> {
   // PRESTART
   // ---------------------------------------------------------
   preStart(): void {
-    console.log("[HUD] Script Loaded v26.1.67");
+    console.log("[HUD] Script Loaded v27.0.0");
     
     // Initialize Sub-Components if not already done
     if (!this.proximitySensor) this.proximitySensor = new HUD_ProximitySensor(this);
@@ -450,6 +452,8 @@ export class HUD extends ui.UIComponent<typeof HUD> {
     this.proximitySensor.stopPlayerProximityCheck(player);
 
     // 2. Disconnect all events
+    this.jokeGestureWasActive.delete(player.id);
+    this.lastJokeGestureToggle.delete(player.id);
     const subs = this.playerSubs.get(player.id);
     if (subs) {
         subs.forEach(s => s.disconnect());
@@ -819,23 +823,31 @@ export class HUD extends ui.UIComponent<typeof HUD> {
   // JOKE LIST ADMIN MENU (admins and mods only)
   // =========================================================
 
-  /** Polls the local player's left hand. Hand above the head toggles the menu. */
+  /**
+   * Polls every player's left hand (same check as ModToolkitGestureManager).
+   * Hand above the head toggles the menu for that player only.
+   * Runs on the server, so it must loop over all players, not getLocalPlayer().
+   */
   private checkJokeGesture(): void {
     if (!this.jokeMenu) return;
-    let local: hz.Player | null = null;
-    try { local = this.world.getLocalPlayer(); } catch { local = null; }
-    if (!local) return;
-    let allowed = false;
-    try { allowed = AccessControl.isModOrHigher(local); } catch { allowed = false; }
-    if (!allowed) return;
-    let active = false;
-    try { active = local.leftHand.position.get().y > local.head.position.get().y + 0.3; } catch { active = false; }
+    let players: hz.Player[] = [];
+    try { players = this.world.getPlayers(); } catch { return; }
     const now = Date.now();
-    if (active && !this.jokeGestureWasActive && now - this.lastJokeGestureToggle >= 1000) {
-      this.lastJokeGestureToggle = now;
-      this.toggleJokeMenu(local);
+    for (let i = 0; i < players.length; i++) {
+      const p = players[i];
+      let allowed = false;
+      try { allowed = AccessControl.isModOrHigher(p); } catch { allowed = false; }
+      if (!allowed) { this.jokeGestureWasActive.delete(p.id); continue; }
+      let active = false;
+      try { active = p.leftHand.position.get().y > p.head.position.get().y + 0.3; } catch { active = false; }
+      const wasActive = this.jokeGestureWasActive.get(p.id) ?? false;
+      const lastToggle = this.lastJokeGestureToggle.get(p.id) ?? 0;
+      if (active && !wasActive && now - lastToggle >= 1000) {
+        this.lastJokeGestureToggle.set(p.id, now);
+        this.toggleJokeMenu(p);
+      }
+      this.jokeGestureWasActive.set(p.id, active);
     }
-    this.jokeGestureWasActive = active;
   }
 
   private toggleJokeMenu(player: hz.Player): void {

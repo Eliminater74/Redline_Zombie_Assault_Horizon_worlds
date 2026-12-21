@@ -1,6 +1,15 @@
 # Redline: Zombie Assault — Changelog
 
-**Current world version:** v26.1.67 (December 20, 2026)
+**Current world version:** v27.0.0 (December 21, 2026)
+
+## [27.0.0] — 2026-12-21
+
+### Bug Fixes
+- **HUD joke list menu hand gesture never opened the panel.** `HUD.ts` `checkJokeGesture()` used `this.world.getLocalPlayer()`. The HUD script runs on the server, so that returned the server player, and the admin check failed. The check now loops over every player from `this.world.getPlayers()` (the same way `ModToolkitGestureManager` works), keeps one hand-up flag and 1 s debounce per player id, and opens or closes the menu for that player only.
+- Gesture state is cleared when a player leaves the world.
+
+---
+
 
 ## [26.1.67] — 2026-12-20
 
