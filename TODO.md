@@ -55,7 +55,7 @@ Horizon Worlds has Noesis UI built into the editor. Migrating from `horizon/ui` 
 ## 🔧 SPAWN SYSTEM
 
 - [x] **Loading Indicator** — While `L > 0` (bundles downloading), show "Preparing Wave..." text instead of "Spawning... 0/N" which looks broken.
-- [ ] **Per-Wave Preload** — After wave ends, immediately start loading next wave's controllers during the inter-wave gap (currently not done).
+- [x] **Per-Wave Preload** — When the last zombie dies, unloaded controllers start loading during the 1s clear window.
 - [ ] **Spawn FX** — Play particle/sound at spawn point when zombie appears, instead of just teleporting in.
 
 ---
