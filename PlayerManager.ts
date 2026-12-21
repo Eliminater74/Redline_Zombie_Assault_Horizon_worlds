@@ -614,12 +614,19 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     const banner = "★  " + shooterName + " PUT DOWN " + targetName + "  ★";
     showCalloutEveryone(this.world, banner, this.jokeBannerSeconds, 'joke');
     showCallout(this.world, shooter, banner, this.jokeBannerSeconds, 'joke');
-    showCallout(this.world, target, targetName + " GOT SHOT BY " + shooterName, this.jokeBannerSeconds, 'warn');
+    showCallout(this.world, target, "YOU WERE KILLED BY " + shooterName, this.jokeBannerSeconds, 'warn');
 
     // Put down: move the target to another alive spawn point (not the one they stand on).
     // Only for a living player in a running game. Real health and score stay untouched.
+    // The move notice waits so it does not replace the killer's name.
     if (this.teleportJokeTarget(target)) {
-      showCallout(this.world, target, "MOVED TO A NEW SPOT", 2, 'info');
+      this.pendingTimers.push(this.async.setTimeout(() => {
+        try {
+          if (target.isValidReference.get()) {
+            showCallout(this.world, target, "MOVED TO A NEW SPOT", 2, 'info');
+          }
+        } catch {}
+      }, this.jokeBannerSeconds * 1000));
     }
 
     // Reward the killer.
