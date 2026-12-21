@@ -871,6 +871,7 @@ export class HUD extends ui.UIComponent<typeof HUD> {
       return;
     }
     this.jokeMenuOpenIds.push(player.id);
+    this.playerStats.statsVisible.set(false, [player]);
     this.jokeMenu.visible.set(true, [player]);
     this.jokeMenu.status.set('', [player]);
     this.jokeMenu.saved.set([], [player]);
@@ -882,10 +883,11 @@ export class HUD extends ui.UIComponent<typeof HUD> {
 
   /** Called by the menu CLOSE button. */
   jokeMenuClose(player: hz.Player): void {
-    if (!this.jokeMenu) return;
     const idx = this.jokeMenuOpenIds.indexOf(player.id);
     if (idx !== -1) this.jokeMenuOpenIds.splice(idx, 1);
+    if (!this.jokeMenu) return;
     this.jokeMenu.visible.set(false, [player]);
+    this.playerStats.statsVisible.set(true, [player]);
     this.jokeMenu.online.set([], [player]);
     this.jokeMenu.saved.set([], [player]);
     this.jokeMenu.status.set('', [player]);
