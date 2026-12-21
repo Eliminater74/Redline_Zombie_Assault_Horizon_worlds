@@ -39,9 +39,9 @@ Work top to bottom. Check a box when that stage is committed.
 - [x] **M10.** Ammo ground cap unused; speed controllers may leak.
 - [x] **M11.** Stuck-zombie suicide is hard-disabled.
 - [x] **M12.** Joke menu ids are not cleared on leave.
-- [ ] **M13.** Phone joke menu overlaps the stats panel.
-- [ ] **M14.** Admin portal opens only when exactly one authorized player is nearby.
-- [ ] **M15.** README still describes floating damage and an AFK warning the scripts no longer do.
+- [x] **M13.** Phone joke menu overlaps the stats panel.
+- [x] **M14.** Admin portal opens only when exactly one authorized player is nearby.
+- [x] **M15.** README still describes floating damage and an AFK warning the scripts no longer do.
 
 ## Low
 
@@ -64,7 +64,7 @@ Work top to bottom. Check a box when that stage is committed.
 - [ ] Targeted joke-list updates
 - [x] Include ammo in full reset
 - [ ] Freeze-recovery fallback spawn
-- [ ] Hide stats while the joke menu is open
+- [x] Hide stats while the joke menu is open
 
 ## Scripting-only features
 

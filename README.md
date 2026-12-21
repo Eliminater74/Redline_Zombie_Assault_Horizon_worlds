@@ -347,7 +347,7 @@ See [CHANGELOG.md](CHANGELOG.md) for full version history.
 - Live kill feed, player stats panel, and wave counter
 - Proximity sensor with correct left/right threat direction
 - Local clock in the bottom-right corner (12-hour AM/PM, updates every second)
-- Floating damage numbers on every hit with headshot callout
+- Headshot callout on the HUD. Floating damage numbers are not spawned.
 - Ammo and health display with per-player targeting
 
 ### Level & XP System
@@ -360,7 +360,7 @@ See [CHANGELOG.md](CHANGELOG.md) for full version history.
 ### World Systems
 
 - **Five persistent leaderboards** — Highest Wave, Most Kills, Most Headshots, Experience Level, Most Ammo
-- **3-stage AFK watchdog** — soft warning at 20s → freeze recovery teleport at 35s → hard kick at 90s
+- **3-stage AFK watchdog** — popup warning at 20s, freeze recovery teleport at 35s, hard kick at 90s. Head, hand, shots, and damage count as activity.
 - **Freeze recovery** — server-side position and rotation staleness detection; recovery fires a native engine teleport that can unstick a frozen Horizon client without a rejoin
 - **Portal system** — random and fixed spawn point routing
 - Moving platforms, ambient horror audio, and themed music
@@ -383,7 +383,7 @@ See [CHANGELOG.md](CHANGELOG.md) for full version history.
 | `GameState.ts` | Central game state machine |
 | `GameConfig.ts` | Tunable constants (wave scaling, pool sizes, moderator list) |
 | `PlayerManager.ts` | Player join/leave, session tracking, freeze recovery handler |
-| `AFKWatchdog.ts` | 3-stage AFK detection: soft warn → freeze recovery → hard kick |
+| `AFKWatchdog.ts` | 3-stage AFK detection: popup warning → freeze recovery → hard kick |
 | `LevelManager.ts` | XP awards, level calculation, persistence |
 | `HUD.ts` | Main HUD layout and update loop |
 | `HUD_ProximitySensor.ts` | Directional threat indicator |
