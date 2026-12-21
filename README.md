@@ -390,7 +390,7 @@ See [CHANGELOG.md](CHANGELOG.md) for full version history.
 | `HUD_KillFeed.ts` | Scrolling kill feed |
 | `HUD_PlayerStats.ts` | Per-player stats panel |
 | `HUD_PlayerList.ts` | Live player list |
-| `HUD_Coriolis.ts` | Secondary HUD component |
+| `HUD_Coriolis.ts` | Retired. The Noesis HUD experiment is unused. |
 | `Gun.ts` / `Knife.ts` | Weapon logic and hit detection |
 | `WeaponManager.ts` / `WeaponConfig.ts` | Weapon inventory and configuration |
 | `AmmoBox.ts` / `HealthPickup.ts` | Pickup spawning and collection |
@@ -398,7 +398,7 @@ See [CHANGELOG.md](CHANGELOG.md) for full version history.
 | `LeaderboardManager.ts` / `VisitorLeaderboard.ts` | Score persistence and display |
 | `PersistenceManager.ts` / `PersistenceDoctor.ts` | Persistent storage layer and repair |
 | `LobbySpawnGuard.ts` | Safe lobby teleport with player validity checks |
-| `AccessControl.ts` / `AdminPanel.ts` | World moderation tools |
+| `AccessControl.ts` / `GameAdmin.ts` | World moderation tools. `AdminPanel`, `AdminPortal`, and `KillBooster` are retired stubs. |
 | `TransientEntityUpdateHub.ts` | Centralized transient entity tick management |
 | `Events.ts` | Shared event definitions (local + network) |
 | `Changelog.ts` | In-world changelog text gizmo |

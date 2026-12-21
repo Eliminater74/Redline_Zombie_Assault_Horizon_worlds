@@ -30,9 +30,6 @@ export const Events = {
   // Only the targeted player receives proximity alerts.
   zombieProximity: new hz.LocalEvent<{ dist: number, pos: hz.Vec3, id: string, targetId: string }>('zombieProximity'),
   
-  // --- VISUAL FX EVENTS ---
-  initFloatingDamage: new hz.NetworkEvent<{ amount: number, isHeadshot: boolean }>('initFloatingDamage'),
-
   // --- ZOMBIE AI EVENTS ---
   gunshot: new hz.NetworkEvent<{ pos: hz.Vec3, seq?: number, shooter?: hz.Player }>('gunshot'), // Sound awareness for zombies (Network so client->server works)
   // Server-only. A shot, knife hit, or taken damage counts as AFK activity.
