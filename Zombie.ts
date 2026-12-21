@@ -51,8 +51,6 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
      * Disable for flying/floating zombies (Lich) so they use pure NavMesh height +/- offset.
      */
     snapToNavMesh: { type: hz.PropTypes.Boolean, default: true },
-    /** Asset to spawn for floating damage numbers */
-    floatingDamageAsset: { type: hz.PropTypes.Asset },
   };
 
   // ============================================================================

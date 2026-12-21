@@ -3,6 +3,7 @@ import { Events } from 'Events';
 import { spawnLocations } from 'ZombieSpawnPoint';
 import { getBossTrait } from 'BossTraits';
 import { alivePlayers, playerPositionCache } from 'GameState';
+import { GameConfig } from 'GameConfig';
 
 /**
  * SPAWN MANAGER
@@ -166,7 +167,7 @@ export class SpawnManager {
       this.bossHealth = Math.round(this.bossHealth * trait.healthMultiplier);
       this.bossSpeed = this.bossSpeed * trait.speedMultiplier;
       this.controllers.push(sc);
-      console.log(`[SpawnManager] Wave ${this.currentWave} boss is ${this.bossName || pick.name}${trait.label ? ' (' + trait.label + ')' : ''}. ${choices.length} different model(s) assigned. Health ${this.bossHealth}.`);
+      if (GameConfig.DEBUG_LOGS) console.log(`[SpawnManager] Wave ${this.currentWave} boss is ${this.bossName || pick.name}${trait.label ? ' (' + trait.label + ')' : ''}. ${choices.length} different model(s) assigned. Health ${this.bossHealth}.`);
       if (choices.length < 2) {
           console.warn('[SpawnManager] Only one zombie prefab is assigned on Wave Manager, so every boss uses that model.');
       }
@@ -639,7 +640,7 @@ export class SpawnManager {
   public startWatchdog(): void {
       if (this.watchdogTimer) this.async.clearInterval(this.watchdogTimer);
       
-      console.log("[SpawnManager] Watchdog Started");
+      if (GameConfig.DEBUG_LOGS) console.log("[SpawnManager] Watchdog Started");
       this.watchdogTimer = this.async.setInterval(() => {
           const active = this.getActiveCount();
           const inFlight = this.getInFlightCount();

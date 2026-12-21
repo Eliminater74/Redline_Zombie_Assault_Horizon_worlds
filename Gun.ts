@@ -4,6 +4,7 @@ import LocalCamera from 'horizon/camera';
 import { WeaponConfig, DefaultWeapon, WeaponData } from 'WeaponConfig';
 import { showCallout } from 'Callouts';
 import { getZombieAimPoints, isZombieRegistered } from 'ZombieUpdateManager';
+import { GameConfig } from 'GameConfig';
 
 // ----------------------------
 // INTERNAL TYPES
@@ -101,11 +102,11 @@ export class GunController extends hz.Component<typeof GunController> {
 
     // Safety: Don't initialize if owner is server (Wait for Event)
     if (this.owner.id === this.world.getServerPlayer().id) {
-       console.log('[Gun] Owned by server / Waiting for Assignment. Starting Handshake...');
+       if (GameConfig.DEBUG_LOGS) console.log('[Gun] Owned by server / Waiting for Assignment. Starting Handshake...');
        
        // 1. Listen for the response
        this.connectNetworkEvent(this.entity, Events.initializeWeapon, (data: { player: hz.Player }) => {
-           console.log(`[Gun] Handshake Complete! Owned by ${data.player.name.get()}`);
+           if (GameConfig.DEBUG_LOGS) console.log(`[Gun] Handshake Complete! Owned by ${data.player.name.get()}`);
            this.owner = data.player; // Force update owner
            this.initializeForPlayer();
        });
