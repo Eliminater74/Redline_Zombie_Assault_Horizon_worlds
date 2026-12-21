@@ -84,7 +84,7 @@ replace_in_file() {
 # ---------------------------------------------------------------------------
 # 1. README.md — Current Version badge line
 # ---------------------------------------------------------------------------
-echo "[1/4] README.md"
+echo "[1/6] README.md"
 replace_in_file \
     "$SCRIPT_DIR/README.md" \
     "**Current Version:** v${CURRENT_VERSION}" \
@@ -99,7 +99,7 @@ replace_in_file \
 # ---------------------------------------------------------------------------
 # 2. HUD.ts — console.log version string
 # ---------------------------------------------------------------------------
-echo "[2/4] HUD.ts"
+echo "[2/6] HUD.ts"
 replace_in_file \
     "$SCRIPT_DIR/HUD.ts" \
     "Script Loaded v${CURRENT_VERSION}" \
@@ -108,7 +108,7 @@ replace_in_file \
 # ---------------------------------------------------------------------------
 # 3. Changelog.ts — in-world text gizmo header
 # ---------------------------------------------------------------------------
-echo "[3/4] Changelog.ts"
+echo "[3/6] Changelog.ts"
 # The sign script keeps the version and the date in two fields.
 replace_in_file \
     "$SCRIPT_DIR/Changelog.ts" \
@@ -125,7 +125,7 @@ echo "  NOTE  Update the changelog notes inside Changelog.ts manually."
 # ---------------------------------------------------------------------------
 # 4. CHANGELOG.md — prepend a new release entry
 # ---------------------------------------------------------------------------
-echo "[4/4] CHANGELOG.md"
+echo "[4/6] CHANGELOG.md"
 CHANGELOG="$SCRIPT_DIR/CHANGELOG.md"
 
 if [[ ! -f "$CHANGELOG" ]]; then
@@ -148,7 +148,32 @@ else
     tail -n +4 "$CHANGELOG"   >> "$TMPFILE"
     mv "$TMPFILE" "$CHANGELOG"
     echo "  OK    CHANGELOG.md — template entry added (fill in the details)"
+    replace_in_file \
+        "$CHANGELOG" \
+        "**Current world version:** v${CURRENT_VERSION}" \
+        "**Current world version:** v${NEW_VERSION}"
 fi
+
+# ---------------------------------------------------------------------------
+# 5. VERSION — plain version file used by the repo
+# ---------------------------------------------------------------------------
+echo "[5/6] VERSION"
+VERSION_FILE="$SCRIPT_DIR/VERSION"
+if [[ -f "$VERSION_FILE" ]]; then
+    printf "%s\n" "$NEW_VERSION" > "$VERSION_FILE"
+    echo "  OK    VERSION"
+else
+    echo "  SKIP  VERSION — file not found"
+fi
+
+# ---------------------------------------------------------------------------
+# 6. notes.ts — lobby notes sign build line
+# ---------------------------------------------------------------------------
+echo "[6/6] notes.ts"
+replace_in_file \
+    "$SCRIPT_DIR/notes.ts" \
+    "Build v${CURRENT_VERSION}" \
+    "Build v${NEW_VERSION}"
 
 # ---------------------------------------------------------------------------
 # Summary
@@ -157,5 +182,5 @@ echo ""
 echo "Done. Next steps:"
 echo "  1. Fill in release notes in CHANGELOG.md and Changelog.ts"
 echo "  2. Stage and commit:"
-echo "     git add README.md HUD.ts Changelog.ts CHANGELOG.md"
+echo "     git add README.md HUD.ts Changelog.ts CHANGELOG.md VERSION notes.ts"
 echo "     git commit -m \"Bump version to v${NEW_VERSION}\""
