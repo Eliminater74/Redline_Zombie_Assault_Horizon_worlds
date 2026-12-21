@@ -535,7 +535,7 @@ class WaveManager extends hz.Component<typeof WaveManager> {
                   this.sendNetworkBroadcastEvent(Events.playerDied, { name: "Wave reset due to zombie count" });
                   this.lastActiveCount = -1;
                   this.lastCountChangeTime = now;
-                  this.onWaveReset();
+                  this.resetCurrentWave();
                   return;
               }
           }
@@ -1091,7 +1091,13 @@ class WaveManager extends hz.Component<typeof WaveManager> {
    */
   private onWaveReset(data: { player: hz.Player }): void {
     if (!this.isServer()) return;
-    if (!AccessControl.hasAdminAccess(this.world, data.player)) return;
+    if (!data || !AccessControl.hasAdminAccess(this.world, data.player)) return;
+    this.resetCurrentWave();
+  }
+
+  /** Server-only wave restart. Admin pads and the stall watchdog both use this. */
+  private resetCurrentWave(): void {
+    if (!this.isServer()) return;
 
     console.log("[WaveManager] Resetting Wave " + wave);
 
