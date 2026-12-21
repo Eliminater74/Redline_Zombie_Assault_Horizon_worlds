@@ -71,7 +71,7 @@ Work top to bottom. Check a box when that stage is committed.
 - [x] Server hit validation layer
 - [x] Admin live overlay
 - [x] Saved best kill streak
-- [ ] Lifetime waves survived
+- [x] Lifetime waves survived
 - [ ] Wave intro card
 - [ ] Headshots-only bonus round
 - [ ] Tougher zombie mix on later waves
@@ -85,4 +85,4 @@ Work top to bottom. Check a box when that stage is committed.
 - [ ] Clearer co-op second-wind rules
 - [ ] Moderation actions on the joke menu
 - [ ] Mod-only debug toggle
-- [ ] Next-wave preload during the clear gap
+- [x] Next-wave preload during the clear gap

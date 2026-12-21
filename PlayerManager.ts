@@ -62,6 +62,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
   private secondWindUsed = new Set<number>();
   private playerKills = new Map<number, number>(); // Track kills by ID
   private playerBestStreak = new Map<number, number>();
+  private playerWavesSurvived = new Map<number, number>();
   private playerHeadshots = new Map<number, number>(); // Track headshots by ID
   private playerAmmo = new Map<number, number>(); // Track lifetime ammo pickups by ID
   private playerVisits = new Map<number, number>(); // Track visits by ID
@@ -216,6 +217,8 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     if (kills !== undefined) PersistenceManager.saveKills(this.world, player, kills);
     const streak = this.playerBestStreak.get(player.id);
     if (streak !== undefined) PersistenceManager.saveBestStreak(this.world, player, streak);
+    const waves = this.playerWavesSurvived.get(player.id);
+    if (waves !== undefined) PersistenceManager.saveWavesSurvived(this.world, player, waves);
     const headshots = this.playerHeadshots.get(player.id);
     if (headshots !== undefined) PersistenceManager.saveHeadshots(this.world, player, headshots);
     const ammo = this.playerAmmo.get(player.id);
@@ -242,6 +245,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
       if (player.id === serverId) return;
       this.playerKills.set(player.id, 0);
       this.playerBestStreak.set(player.id, 0);
+      this.playerWavesSurvived.set(player.id, 0);
       this.playerHeadshots.set(player.id, 0);
       this.playerAmmo.set(player.id, 0);
       this.playerHighestWave.set(player.id, 0);
@@ -392,6 +396,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
       const highestWave = this.playerHighestWave.get(player.id) ?? 0;
       const ammo = this.playerAmmo.get(player.id) ?? 0;
       const bestStreak = this.playerBestStreak.get(player.id) ?? 0;
+      const wavesSurvived = this.playerWavesSurvived.get(player.id) ?? 0;
 
       // SYNC: Ensure Leaderboard reflects Persistence (Fixes blank boards after reset)
       // We use 'false' to only update if our local record is higher than the board's record
@@ -413,6 +418,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
           headshots,
           ammo,
           bestStreak,
+          wavesSurvived,
       });
   }
 
@@ -1265,6 +1271,12 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     for (let i = 0; i < alivePlayers.length; i++) {
       const player = alivePlayers[i];
       if (player.id === serverId) continue;
+      if (playedThisMatch.has(player.id)) {
+        const survived = (this.playerWavesSurvived.get(player.id) ?? 0) + 1;
+        this.playerWavesSurvived.set(player.id, survived);
+        PersistenceManager.saveWavesSurvived(this.world, player, survived);
+        this.sendPlayerStats(player);
+      }
       const hp = this.getPlayerHealth(player);
       if (hp === undefined || hp <= 0) continue;
       const next = Math.min(20, hp + 6);
@@ -1362,6 +1374,13 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
                 this.playerBestStreak.set(player.id, savedStreak);
             }
         } catch(e) { console.warn("Failed to load streak", e); }
+
+        try {
+            const savedWaves = this.world.persistentStorage.getPlayerVariable<number>(player, GameConfig.WAVES_SURVIVED_KEY);
+            if (savedWaves !== undefined && savedWaves !== null) {
+                this.playerWavesSurvived.set(player.id, savedWaves);
+            }
+        } catch(e) { console.warn("Failed to load waves survived", e); }
         
         try {
             // Use the full group:variable key format
@@ -1426,6 +1445,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     this.playerHealth.delete(player.id);
     this.playerKills.delete(player.id); // Clean up
     this.playerBestStreak.delete(player.id);
+    this.playerWavesSurvived.delete(player.id);
     this.playerHeadshots.delete(player.id);
     this.playerAmmo.delete(player.id);
     this.dirtyStatIds.delete(player.id);

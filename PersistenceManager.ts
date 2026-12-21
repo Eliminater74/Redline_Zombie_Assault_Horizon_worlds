@@ -95,6 +95,18 @@ export class PersistenceManager {
     }
   }
 
+  /** Saves lifetime waves survived. A lower value is ignored. */
+  static saveWavesSurvived(world: hz.World, player: hz.Player, waves: number) {
+    if (!player || !player.isValidReference.get()) return;
+    try {
+      const stored = world.persistentStorage.getPlayerVariable<number>(player, GameConfig.WAVES_SURVIVED_KEY) ?? 0;
+      if (waves < stored) return;
+      world.persistentStorage.setPlayerVariable(player, GameConfig.WAVES_SURVIVED_KEY, waves);
+    } catch (e) {
+      console.error(`[Persistence] Error saving waves survived for ${player.name.get()}:`, e);
+    }
+  }
+
   /**
    * Saves/Updates Headshots.
    */
@@ -201,6 +213,7 @@ export class PersistenceManager {
       world.persistentStorage.setPlayerVariable(player, GameConfig.WAVE_KEY, 0);
       world.persistentStorage.setPlayerVariable(player, GameConfig.KILLS_KEY, 0);
       world.persistentStorage.setPlayerVariable(player, GameConfig.STREAK_KEY, 0);
+      world.persistentStorage.setPlayerVariable(player, GameConfig.WAVES_SURVIVED_KEY, 0);
       world.persistentStorage.setPlayerVariable(player, GameConfig.HEADSHOTS_KEY, 0);
       world.persistentStorage.setPlayerVariable(player, GameConfig.XP_KEY, 0);
       world.persistentStorage.setPlayerVariable(player, GameConfig.LEVEL_KEY, 0);

@@ -124,6 +124,7 @@ export const Events = {
     headshots: number,
     ammo: number,
     bestStreak: number,
+    wavesSurvived: number,
   }>('viewPlayerStats'),
   
 
