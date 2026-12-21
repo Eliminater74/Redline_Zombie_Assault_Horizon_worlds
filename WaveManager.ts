@@ -6,7 +6,7 @@ import { GameConfig } from 'GameConfig';
 import { SpawnManager } from 'SpawnManager';
 import { PersistenceManager } from 'PersistenceManager';
 import { spawnLocations } from 'ZombieSpawnPoint';
-import { alivePlayers } from 'GameState';
+import { alivePlayers, playedThisMatch } from 'GameState';
 import { AccessControl } from 'AccessControl';
 
 // ============================================================================
@@ -617,6 +617,7 @@ class WaveManager extends hz.Component<typeof WaveManager> {
     
     for (const player of players) {
       if (player.id === serverId) continue;
+      if (!playedThisMatch.has(player.id)) continue;
       
       // Delegate to PersistenceManager (Handles both Storage and Leaderboards)
       PersistenceManager.saveWave(this.world, player, waveReached);

@@ -11,7 +11,7 @@ Work top to bottom. Check a box when that stage is committed.
 - [x] **C2. Joke list edits trust `data.player`.** A client can put a mod’s player object in `jokeListEdit` and change the saved list. Authorize from a server-side menu flag, not the packet field.
 - [x] **C3. Gun/knife hits are client-authored.** The shooter sends `damage`, `instigator`, and `hitPos`. Ignore client damage, rate-limit shots, and compute headshots on the server.
 - [x] **C4. Knife kills send no killer.** `Knife.ts` sends `{ damage }` only. `WaveManager` treats that as a no-killer death, can spawn a replacement, and gives no kill/XP. Send `instigator`, `hitPos`, and `seq` like the gun.
-- [ ] **C5. Late joiners can save the live wave as Highest Wave.** Mid-match joiners are added to `initialPlayers`. Leave/end then writes `currentWave`. Save wave only for players who actually played.
+- [x] **C5. Late joiners can save the live wave as Highest Wave.** Mid-match joiners are added to `initialPlayers`. Leave/end then writes `currentWave`. Save wave only for players who actually played.
 
 ## High
 

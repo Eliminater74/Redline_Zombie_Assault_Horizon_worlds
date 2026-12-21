@@ -15,6 +15,8 @@ export let ignoredPlayerIds = new Set<number>(); // Players ignored by AI (Soft 
 export let playerHealthMap = new Map<number, number>(); // Player ID -> Health (0-10) for AI targeting
 export let playerLookupMap = new Map<number, hz.Player>(); // Player ID -> latest player wrapper
 export let playerPositionCache = new Map<number, hz.Vec3>(); // Player ID -> latest cached position
+/** Players who were spawned into the current match. Spectators and late joiners stay out until they spawn in. */
+export let playedThisMatch = new Set<number>();
 
 export function setAlivePlayers(players: hz.Player[]) {
     alivePlayers = players;

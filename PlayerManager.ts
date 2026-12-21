@@ -8,6 +8,7 @@ import {
   alivePlayerIds,
   playerHealthMap,
   ignoredPlayerIds,
+  playedThisMatch,
   setAlivePlayers,
   updatePlayerSnapshot,
   removePlayerSnapshot,
@@ -859,9 +860,11 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
         setAlivePlayers(this.world.getPlayers().filter(p => p.id !== serverPlayerId));
         alivePlayerIds.clear();
         playerHealthMap.clear();
+        playedThisMatch.clear();
         this.secondWindUsed.clear();
         alivePlayers.forEach(p => {
             alivePlayerIds.add(p.id);
+            playedThisMatch.add(p.id);
             this.setPlayerHealth(p, 20); // Full health at game start
             // console.log(`[PlayerManager] Added to alivePlayers: ${p.name.get()} (ID: ${p.id})`);
         });
@@ -895,6 +898,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
   }
 
   spawnPlayerAlive(player: hz.Player) {
+    playedThisMatch.add(player.id);
     if (this.aliveSpawnPoints.length > 0) {
         const rand = Math.floor(Math.random() * this.aliveSpawnPoints.length);
         this.aliveSpawnPoints[rand].as(hz.SpawnPointGizmo)?.teleportPlayer(player);
@@ -1071,7 +1075,9 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
         if (!player || !player.isValidReference.get()) return;
 
         // Upload Wave/Kill/Ammo through centralized persistence layer
-        PersistenceManager.saveWave(this.world, player, this.currentWave);
+        if (playedThisMatch.has(player.id)) {
+            PersistenceManager.saveWave(this.world, player, this.currentWave);
+        }
         const kills = this.playerKills.get(player.id) ?? 0;
         PersistenceManager.saveKills(this.world, player, kills);
         const ammo = this.playerAmmo.get(player.id) ?? 0;
@@ -1079,13 +1085,14 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
         
         // Update local highest wave if NEW record
         const currentHigh = this.playerHighestWave.get(player.id) ?? 0;
-        if (this.currentWave > currentHigh) {
+        if (playedThisMatch.has(player.id) && this.currentWave > currentHigh) {
             this.playerHighestWave.set(player.id, this.currentWave);
             this.sendPlayerStats(player);
         }
     });
     this.sendNetworkBroadcastEvent(Events.endGame, {});
     this.playing = false;
+    playedThisMatch.clear();
 
     if (this.forceEndTimer) {
         this.async.clearInterval(this.forceEndTimer);
@@ -1297,7 +1304,9 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
 
     // SAVE PROGRESS: Wave Leaderboard & Persistence
     try {
-        PersistenceManager.saveWave(this.world, player, this.currentWave);
+        if (this.playing && playedThisMatch.has(player.id)) {
+            PersistenceManager.saveWave(this.world, player, this.currentWave);
+        }
     } catch(e) { console.error("Failed to save on exit", e); }
 
     this.playerHealth.delete(player.id);
