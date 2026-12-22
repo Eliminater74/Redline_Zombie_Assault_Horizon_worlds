@@ -23,7 +23,7 @@ A wave-based zombie survival game built in [Meta Horizon Worlds](https://www.met
 - **Wave recap** — a cleared wave shows time, your kills, and your headshots, plus the small heal.
 - **Start and late join** — any player can step on the start pad to begin. A player who joins during a match enters on the next wave.
 - **Second wind rules** — downed players return next wave. The last living player gets one second wind.
-- **Tougher later waves** — later waves bring more skeletons, henchmen, samurai, and liches.
+- **Zombie mix** — every wave can spawn male, female, skeleton, lich, henchman, and samurai.
 - **Proximity heartbeat** — optional HUD `heartbeatSFX` plays when a zombie is within 20 m.
 - **Joke List** — left hand behind the head opens the menu. Mods can toggle spawn counts, and use LOBBY or DOWN on a player.
 - **Changelog sign** — v27.1.1 notes play page by page, 5 notes at a time.

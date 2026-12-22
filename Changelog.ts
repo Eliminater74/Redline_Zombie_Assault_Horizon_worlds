@@ -29,7 +29,7 @@ class Changelog extends hz.Component<typeof Changelog> {
     "• A cleared wave shows the time, your kills, and your headshots.",
     "• Any player can step on the start pad to begin. Join during a match and you enter next wave.",
     "• Downed players return next wave. The last living player gets one second wind.",
-    "• Later waves bring more skeletons, henchmen, samurai, and liches.",
+    "• Every wave can spawn male, female, skeleton, lich, henchman, and samurai zombies.",
     "• A heartbeat plays when a zombie is close, if that sound is assigned on the HUD.",
     "• Admins and mods: put your left hand behind your head to open the Joke List menu.",
     "• Mods can turn spawn counts on or off from the Joke List menu. Players never see those counts.",

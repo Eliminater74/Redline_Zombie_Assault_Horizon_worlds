@@ -207,6 +207,8 @@ class WaveManager extends hz.Component<typeof WaveManager> {
   private winConditionPending = false;
   /** Handle for the 1-second win-condition confirmation timer — stored so onWaveReset/Skip can cancel it. */
   private winConditionTimer: number | null = null;
+  /** startGame can arrive before start() builds the spawner. */
+  private pendingStart = false;
   /** Handle for the 1-second delay before newWave() in reset/skip — stored to prevent double-fire. */
   private waveTransitionTimer: number | null = null;
 
@@ -272,6 +274,10 @@ class WaveManager extends hz.Component<typeof WaveManager> {
     // bundles so they're cached before wave 1 starts (downloads during lobby time).
     this.spawner.clearControllers();
     this.spawner.preloadPool();
+    if (this.pendingStart) {
+      this.pendingStart = false;
+      this.startGame();
+    }
 
     // Preload the ammo asset so the bundle is cached — eliminates the spawn delay on first zombie drop.
     if (this.props.ammo) {
@@ -339,6 +345,10 @@ class WaveManager extends hz.Component<typeof WaveManager> {
         console.error("[WaveManager] FATAL ERROR: No zombie assets assigned! Spawning cannot start.");
         return;
     }
+    if (!this.spawner) {
+        this.pendingStart = true;
+        return;
+    }
     
     this.waveStartTime = Date.now();
     this.previousWaveDeathSeq = this.processedZombieDeathSeq;
@@ -365,6 +375,7 @@ class WaveManager extends hz.Component<typeof WaveManager> {
     const totalZombies = Math.round(wave * spawnIncrease * coOpBonus);
     this.isSpawning = true;
     this.spawner.startWave(totalZombies, health, speed, wave, this.bossNameFor(wave));
+    this.updateZombieCount();
   }
 
   /**
@@ -737,6 +748,10 @@ class WaveManager extends hz.Component<typeof WaveManager> {
    */
   startGame(): void {
     if (!this.isServer()) return;
+    if (!this.spawner) {
+      this.pendingStart = true;
+      return;
+    }
 
     wave = 1;
     health = initHealth;

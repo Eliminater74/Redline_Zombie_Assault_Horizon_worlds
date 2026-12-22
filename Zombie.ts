@@ -133,7 +133,7 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
   private immobileLocked = false;
   private lastVisCheck = 0;
   private lastUprightCheck = 0;
-  private readonly appearDelayMs = 3000;
+  private readonly appearDelayMs = 400;
   private visPulseTimers: number[] = [];
   private lastProcessedDamageSeq = 0;
   private lastProcessedGunshotSeq = 0;

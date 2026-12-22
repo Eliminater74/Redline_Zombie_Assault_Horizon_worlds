@@ -11,7 +11,7 @@ This release adds the match-flow and HUD work after v27.1.0: wave intro and reca
 - **Wave recap.** A cleared wave shows the wave time, that player's kills, and that player's headshots. Living players still get the small heal on the same popup. Downed players who played the match get the recap without the heal.
 - **Solo start and late join.** Any player on the start pad starts the match. A player who joins while a match is running waits at dead spawn and enters on the next wave.
 - **Clearer co-op second-wind rules.** At match start everyone sees that downed players return next wave and the last one standing gets one second wind. Downed players are told they return next wave. The last standing player sees `SECOND WIND READY`, then `SECOND WIND USED` after the half-health save.
-- **Tougher zombie mix on later waves.** Early waves stay mostly male and female, with a few skeletons. Henchman and samurai start showing up after wave 3. Lich normals start after wave 4. From wave 8 on, those tougher types take most of the pool. Boss waves still pick one boss separately.
+- **Full zombie mix.** Every assigned type can spawn on every wave again: male, female, skeleton, lich, henchman, and samurai. Boss waves still pick one boss separately.
 - **Proximity heartbeat.** HUD has an optional `heartbeatSFX` AudioGizmo. While a zombie is within 20 m, that player hears a pulse that gets faster and louder as the zombie closes in. Friendly players nearby do not trigger it. If `heartbeatSFX` is unassigned, the sensor stays visual only.
 - **Mod-only debug toggle.** The live spawn overlay starts off. A DEBUG button on the Joke List menu turns it on or off for that mod only.
 - **Joke List lobby and down.** Each online row has LOBBY and DOWN. The server still requires an open joke menu and a mod check. Mods can act on regular players. Only the admin can moderate a mod. Nobody can moderate themselves or the admin.
@@ -20,7 +20,9 @@ This release adds the match-flow and HUD work after v27.1.0: wave intro and reca
 - **Joke List gesture.** The open pose is now the left hand behind the head. The check uses the head axes, allows the hand to sit on the left or the center-back, and keeps a wider near-head range. The clock tick also polls the gesture if the 100 ms interval drops.
 - **Lobby spawn hold** no longer pulls a starter or a next-wave joiner back onto the lobby deck. Match start cancels those join retries.
 - **Wave recap counts** snapshot if the next wave starts before the clear event is handled. Skip and reset do not reuse that snapshot for a later clear.
-- **Later-wave mix preload** rebuilds the idle pool for the next wave during the clear gap.
+- **Wave spawn stall.** The later-wave mix rebuild was disposing the preloaded pool, so waves could sit at 0/0 while zombies downloaded again. The loaded pool now stays, and a start that arrives before WaveManager is ready waits and then begins.
+- **Zombie appear hold.** A new zombie no longer stands still for 3 seconds. It can walk after a short 0.4 second mesh wait.
+- **Joke List clicks.** Menu buttons are larger and accept both press and click, so CLOSE, ADD, REMOVE, LOBBY, DOWN, and DEBUG can be used without the hand gesture.
 
 ### Other
 - **Noesis HUD notes** are saved in `NOESIS_HUD.md`. The current Custom UI HUD stays in place.
@@ -29,7 +31,7 @@ This release adds the match-flow and HUD work after v27.1.0: wave intro and reca
 
 ### Editor setup
 - Keep the existing HUD Custom UI. No second Custom UI is needed for the Joke List menu.
-- For Joke List buttons, set that HUD Custom UI to Interactive, with Raycast on for VR.
+- For Joke List buttons, set that HUD Custom UI to Interactive, Non Blocking, with Raycast on for VR.
 - Assign an AudioGizmo to HUD `heartbeatSFX` if you want the proximity heartbeat. Leave it empty to keep the sensor visual only.
 
 ### In-world changelog sign

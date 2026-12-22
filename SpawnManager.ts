@@ -123,19 +123,6 @@ export class SpawnManager {
      });
      this.controllerTimestamps.clear();
 
-     // Drop idle controllers whose type should not appear this wave, then refill
-     // with the current wave mix. Keep Loading so a bundle download is not cancelled.
-     this.controllers = this.controllers.filter(sc => {
-         if (sc === this.bossController) return true;
-         let state = hz.SpawnState.Unloaded;
-         try { state = sc.currentState.get(); } catch { return true; }
-         if (state === hz.SpawnState.Loading) return true;
-         const kind = this.controllerKind.get(sc) ?? '';
-         if (kind && this.weightFor(kind, this.currentWave) > 0) return true;
-         this.disposePoolController(sc);
-         return false;
-     });
-
      // Fill remaining slots with fresh Unloaded controllers.
      // spawnNextBatch() handles load() with a 90s timeout — pre-loading here has
      // no timeout and hangs permanently if Horizon is syncing a mid-wave player join.
@@ -232,74 +219,17 @@ export class SpawnManager {
       return choices;
   }
 
-  /**
-   * Early waves stay mostly male and female. Later waves raise skeleton,
-   * henchman, samurai, and lich odds. Weight 0 keeps that type out until its wave.
-   */
-  private weightFor(kind: string, wave: number): number {
-      if (kind === 'FEMALE' || kind === 'MALE') {
-          if (wave <= 2) return 10;
-          if (wave <= 5) return 6;
-          if (wave <= 8) return 3;
-          return 2;
-      }
-      if (kind === 'SKELETON') {
-          if (wave <= 2) return 2;
-          if (wave <= 5) return 5;
-          return 6;
-      }
-      if (kind === 'HENCHMAN' || kind === 'SAMURAI') {
-          if (wave <= 3) return 0;
-          if (wave <= 6) return 3;
-          if (wave <= 9) return 6;
-          return 8;
-      }
-      if (kind === 'LICH') {
-          if (wave <= 4) return 0;
-          if (wave <= 7) return 2;
-          return 4;
-      }
-      return 1;
-  }
-
-  private pickWeightedPrefab(wave: number): { kind: string, asset: hz.Asset } | null {
+  /** Every assigned prefab has the same odds on every wave. */
+  private pickRandomPrefab(): { kind: string, asset: hz.Asset } | null {
       const choices = this.assignedZombieChoices();
       if (choices.length === 0) return null;
-      let total = 0;
-      const weights: number[] = [];
-      for (let i = 0; i < choices.length; i++) {
-          const w = Math.max(0, this.weightFor(choices[i].kind, wave));
-          weights.push(w);
-          total += w;
-      }
-      if (total <= 0) {
-          const fallback = choices[Math.floor(Math.random() * choices.length)];
-          return fallback;
-      }
-      let roll = Math.random() * total;
-      for (let i = 0; i < choices.length; i++) {
-          roll -= weights[i];
-          if (roll <= 0) return choices[i];
-      }
-      return choices[choices.length - 1];
+      return choices[Math.floor(Math.random() * choices.length)];
   }
 
   private makeController(choice: { kind: string, asset: hz.Asset }): hz.SpawnController {
       const sc = new hz.SpawnController(choice.asset, new hz.Vec3(0, -1500, 0), hz.Quaternion.one, hz.Vec3.one);
       this.controllerKind.set(sc, choice.kind);
       return sc;
-  }
-
-  private disposePoolController(sc: hz.SpawnController): void {
-      try {
-          const state = sc.currentState.get();
-          if (state === hz.SpawnState.Active || state === hz.SpawnState.Loading || state === hz.SpawnState.Unloading) {
-              try { sc.unload(); } catch {}
-          }
-      } catch {}
-      try { sc.dispose(); } catch {}
-      this.controllerKind.delete(sc);
-      this.controllerTimestamps.delete(sc);
   }
 
   private createBossController(): hz.SpawnController | null {
@@ -505,8 +435,7 @@ export class SpawnManager {
    * hiding load latency inside the gap the player already waits through.
    */
   public preloadForNextWave(): void {
-      // Rebuild the idle pool for the coming wave so the clear gap loads the tougher mix.
-      this.rebuildIdlePool(this.currentWave + 1);
+      // Keep the already loaded pool. Disposing it here made the next wave wait on a fresh download.
       this.controllers.forEach(sc => {
           try {
               if (sc.currentState.get() === hz.SpawnState.Unloaded) {
@@ -514,24 +443,6 @@ export class SpawnManager {
               }
           } catch {}
       });
-  }
-
-  /** Replace idle pool slots with the mix for the given wave. Loading slots stay. */
-  private rebuildIdlePool(wave: number): void {
-      const target = Math.max(this.controllers.length, 1);
-      this.controllers = this.controllers.filter(sc => {
-          if (sc === this.bossController) return true;
-          let state = hz.SpawnState.Unloaded;
-          try { state = sc.currentState.get(); } catch { return true; }
-          if (state === hz.SpawnState.Loading || state === hz.SpawnState.Active) return true;
-          this.disposePoolController(sc);
-          return false;
-      });
-      while (this.controllers.length < target) {
-          const pick = this.pickWeightedPrefab(wave);
-          if (!pick) break;
-          this.controllers.push(this.makeController(pick));
-      }
   }
 
   /**
@@ -547,9 +458,9 @@ export class SpawnManager {
           if (this.controllers.length >= targetSize) break;
           this.controllers.push(this.makeController(choice));
       }
-      // Fill remaining slots with the wave 1 mix.
+      // Fill remaining slots with a random mix of every assigned type.
       while (this.controllers.length < targetSize) {
-          const pick = this.pickWeightedPrefab(1);
+          const pick = this.pickRandomPrefab();
           if (!pick) break;
           this.controllers.push(this.makeController(pick));
       }
@@ -936,7 +847,7 @@ export class SpawnManager {
   }
 
   private createFreshController(): hz.SpawnController | null {
-      const pick = this.pickWeightedPrefab(this.currentWave);
+      const pick = this.pickRandomPrefab();
       if (!pick) return null;
       return this.makeController(pick);
   }

@@ -33,7 +33,7 @@ class Notes extends hz.Component<typeof Notes> {
     "• If you go down, you come back next wave. The last living player gets one second wind.",
     "• Clearing a wave gives a bit more health. Any player can step on the start pad to begin.",
     "• Zombies stuck on a door or wall are pulled back onto the floor. They walk toward you.",
-    "• A new zombie stands still for 3 seconds, then the fight is on. A few come in at a time.",
+    "• Zombies come in a mix of every type. A few come in at a time, then they walk.",
     "• The clock starts on Eastern time. Step on the lobby clock pad to change your zone.",
     "• Gold speed balls sit just above the zombie floor. Walk into one the same way you pick up ammo.",
     "• A speed ball lasts 2 minutes. Grabbing another refreshes it. It disappears for everyone.",

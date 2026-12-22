@@ -770,8 +770,20 @@ export class HUD extends ui.UIComponent<typeof HUD> {
     );
   }
 
+  private lastJokeMenuPress = new Map<number, number>();
+
+  /** onClick and onPress can both fire for one tap. Keep the second one from undoing the first. */
+  private jokeMenuPressOnce(player: hz.Player): boolean {
+    const now = Date.now();
+    const last = this.lastJokeMenuPress.get(player.id) ?? 0;
+    if (now - last < 250) return false;
+    this.lastJokeMenuPress.set(player.id, now);
+    return true;
+  }
+
   /** Joke menu DEBUG button. Only mods can turn the spawn overlay on or off. */
   jokeMenuToggleDebug(player: hz.Player): void {
+    if (!this.jokeMenuPressOnce(player)) return;
     let allowed = false;
     try { allowed = AccessControl.isModOrHigher(player); } catch { allowed = false; }
     if (!allowed) return;
@@ -1034,6 +1046,7 @@ export class HUD extends ui.UIComponent<typeof HUD> {
 
   /** Called by the menu CLOSE button. */
   jokeMenuClose(player: hz.Player): void {
+    if (!this.jokeMenuPressOnce(player)) return;
     const idx = this.jokeMenuOpenIds.indexOf(player.id);
     if (idx !== -1) this.jokeMenuOpenIds.splice(idx, 1);
     if (!this.jokeMenu) return;
@@ -1047,6 +1060,7 @@ export class HUD extends ui.UIComponent<typeof HUD> {
 
   /** Called by the menu ADD / REMOVE buttons. */
   jokeMenuRequest(player: hz.Player, action: string, name: string): void {
+    if (!this.jokeMenuPressOnce(player)) return;
     let allowed = false;
     try { allowed = AccessControl.isModOrHigher(player); } catch { allowed = false; }
     if (!allowed) return;

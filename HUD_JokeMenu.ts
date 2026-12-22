@@ -23,8 +23,16 @@ export class HUD_JokeMenu {
 
   private buttonStyle(bg: string): ui.ViewStyle {
     return {
-      paddingLeft: 8, paddingRight: 8, paddingTop: 4, paddingBottom: 4,
-      borderRadius: 6, backgroundColor: bg, marginLeft: 4,
+      paddingLeft: 12, paddingRight: 12, paddingTop: 8, paddingBottom: 8,
+      minHeight: 32, borderRadius: 6, backgroundColor: bg, marginLeft: 4,
+    };
+  }
+
+  /** VR ray hits are easier on a larger pad. onPress covers devices that skip onClick. */
+  private press(handler: (c: hz.Player) => void) {
+    return {
+      onClick: handler,
+      onPress: handler,
     };
   }
 
@@ -61,12 +69,12 @@ export class HUD_JokeMenu {
               style: { color: '#ffe9a0', fontSize: 16, fontWeight: 'bold', flexGrow: 1 },
             }),
             ui.Pressable({
-              onClick: (c: hz.Player) => this.parent.jokeMenuToggleDebug(c),
+              ...this.press((c: hz.Player) => this.parent.jokeMenuToggleDebug(c)),
               style: this.buttonStyle('rgba(103,232,255,0.18)'),
               children: [ui.Text({ text: this.debugLabel, style: { color: '#67e8ff', fontSize: 11, fontWeight: 'bold' } })],
             }),
             ui.Pressable({
-              onClick: (c: hz.Player) => this.parent.jokeMenuClose(c),
+              ...this.press((c: hz.Player) => this.parent.jokeMenuClose(c)),
               style: this.buttonStyle('rgba(255,255,255,0.12)'),
               children: [ui.Text({ text: 'CLOSE', style: { color: '#fff', fontSize: 12, fontWeight: 'bold' } })],
             }),
@@ -122,12 +130,12 @@ export class HUD_JokeMenu {
       top.push(ui.Text({ text: 'ON', style: { color: '#7dffa6', fontSize: 11, marginLeft: 4 } }));
     }
     top.push(ui.Pressable({
-      onClick: (c: hz.Player) => this.parent.jokeMenuRequest(c, 'add', row.name),
+      ...this.press((c: hz.Player) => this.parent.jokeMenuRequest(c, 'add', row.name)),
       style: this.buttonStyle('rgba(125,255,166,0.25)'),
       children: [ui.Text({ text: 'ADD', style: { color: '#7dffa6', fontSize: 12, fontWeight: 'bold' } })],
     }));
     top.push(ui.Pressable({
-      onClick: (c: hz.Player) => this.parent.jokeMenuRequest(c, 'remove', row.name),
+      ...this.press((c: hz.Player) => this.parent.jokeMenuRequest(c, 'remove', row.name)),
       style: this.buttonStyle('rgba(255,107,107,0.25)'),
       children: [ui.Text({ text: 'REMOVE', style: { color: '#ff6b6b', fontSize: 12, fontWeight: 'bold' } })],
     }));
@@ -142,12 +150,12 @@ export class HUD_JokeMenu {
           style: { flexDirection: 'row', alignItems: 'center', marginTop: 4 },
           children: [
             ui.Pressable({
-              onClick: (c: hz.Player) => this.parent.jokeMenuRequest(c, 'lobby', row.name),
+              ...this.press((c: hz.Player) => this.parent.jokeMenuRequest(c, 'lobby', row.name)),
               style: this.buttonStyle('rgba(103,232,255,0.18)'),
               children: [ui.Text({ text: 'LOBBY', style: { color: '#67e8ff', fontSize: 11, fontWeight: 'bold' } })],
             }),
             ui.Pressable({
-              onClick: (c: hz.Player) => this.parent.jokeMenuRequest(c, 'down', row.name),
+              ...this.press((c: hz.Player) => this.parent.jokeMenuRequest(c, 'down', row.name)),
               style: this.buttonStyle('rgba(255,176,32,0.2)'),
               children: [ui.Text({ text: 'DOWN', style: { color: '#ffb020', fontSize: 11, fontWeight: 'bold' } })],
             }),
@@ -163,7 +171,7 @@ export class HUD_JokeMenu {
       children: [
         ui.Text({ text: name, style: { color: '#fff', fontSize: 13, flexGrow: 1 } }),
         ui.Pressable({
-          onClick: (c: hz.Player) => this.parent.jokeMenuRequest(c, 'remove', name),
+          ...this.press((c: hz.Player) => this.parent.jokeMenuRequest(c, 'remove', name)),
           style: this.buttonStyle('rgba(255,107,107,0.25)'),
           children: [ui.Text({ text: 'REMOVE', style: { color: '#ff6b6b', fontSize: 12, fontWeight: 'bold' } })],
         }),
