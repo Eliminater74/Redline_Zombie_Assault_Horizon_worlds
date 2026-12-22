@@ -191,8 +191,8 @@ export class HUD_PlayerStats {
       return ui.View({
           style: {
               position: 'absolute',
-              top: 110,
-              right: 20,
+              top: 280,
+              left: 20,
               padding: 12,
               backgroundColor: 'rgba(0, 0, 0, 0.7)',
               borderRadius: 10,

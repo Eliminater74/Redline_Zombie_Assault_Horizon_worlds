@@ -12,9 +12,9 @@ import { HUD_AdminMenu, AdminMenuRow, AdminMenuTab } from 'HUD_AdminMenu';
  * Display mode: Screen Overlay.
  * Input mode: Interactive, Blocking.
  *
- * The gameplay HUD stays Interactive, Non Blocking so the gun and movement
- * keep working. This panel stays hidden until an admin or mod opens the menu,
- * and it is shown only to the people who have it open.
+ * The gameplay HUD stays No Interaction so the gun and movement keep working.
+ * This panel stays hidden until an admin or mod opens the menu, and it is
+ * shown only to the people who have it open.
  */
 class HUD_AdminMenuPanel extends ui.UIComponent<typeof HUD_AdminMenuPanel> {
   static propsDefinition = {};
