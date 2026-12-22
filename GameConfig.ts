@@ -34,6 +34,8 @@ export class GameConfig {
   static readonly WORLD_STATS_EPOCH_KEY = "WorldData:statsEpoch";
   // Shared world list of joke target names, edited by the admin tool. World Object (string list).
   private static readonly BASE_JOKE_LIST_KEY = "WorldData:jokeTargetList";
+  // Shared world list of banned player names (lowercase).
+  private static readonly BASE_BAN_LIST_KEY = "WorldData:banList";
 
   private static withVersion(baseKey: string): string {
     if (this.DATA_VERSION <= 1) return baseKey;
@@ -85,6 +87,11 @@ export class GameConfig {
   /** World variable with the saved joke target names (lowercase, added by admins/mods). */
   static get JOKE_LIST_KEY(): string {
     return this.BASE_JOKE_LIST_KEY;
+  }
+
+  /** World variable with banned player names. */
+  static get BAN_LIST_KEY(): string {
+    return this.BASE_BAN_LIST_KEY;
   }
 
   // Leaderboard Names (Match these in the World Editor!)

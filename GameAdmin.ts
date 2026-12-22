@@ -85,15 +85,23 @@ class GameAdmin extends hz.Component<typeof GameAdmin> {
     this.connectLocalBroadcastEvent(Events.adminMenuAction, this.onAdminMenuAction.bind(this));
   }
 
-  /** HUD Admin Menu. Re-check access, then run the same action as the matching pad. */
-  private onAdminMenuAction(data: { player: hz.Player, action: string, targetWave: number }): void {
+  /** HUD staff menu. Re-check access, then run the matching command. */
+  private onAdminMenuAction(data: { player: hz.Player, action: string, targetWave: number, targetName: string }): void {
     if (!this.isServer()) return;
     const player = AccessControl.resolvePlayer(this.world, data.player);
-    if (!player || !AccessControl.canRunAdminTools(this.world, player)) {
+    if (!player || !AccessControl.canRunModCommands(this.world, player)) {
       this.report(data.player, 'ACCESS DENIED');
       return;
     }
     const action = data.action;
+    const adminOnly = action === 'endGame' || action === 'resetMatch' || action === 'globalReset'
+      || action === 'skipToWave' || action === 'heal' || action === 'ammo' || action === 'speed'
+      || action === 'boostKills' || action === 'boostHeadshots' || action === 'resetSavedWave'
+      || action === 'resetKills' || action === 'resetHeadshots' || action === 'goLobby' || action === 'goGame';
+    if (adminOnly && !AccessControl.canRunAdminCommands(this.world, player, this.entity)) {
+      this.report(player, 'ADMIN ONLY');
+      return;
+    }
     if (action === 'endGame') {
       this.report(player, 'ENDING GAME...');
       this.sendLocalBroadcastEvent(Events.requestForceEnd, { player, playerName: player.name.get() });
@@ -120,24 +128,53 @@ class GameAdmin extends hz.Component<typeof GameAdmin> {
       this.sendLocalBroadcastEvent(Events.requestGameReset, { player, playerName: player.name.get() });
       return;
     }
-    if (action === 'heal') { this.boostHealth(player); return; }
-    if (action === 'ammo') { this.boostAmmo(player); return; }
-    if (action === 'speed') { this.boostSpeed(player); return; }
-    if (action === 'boostKills') { this.boostKills(player); return; }
-    if (action === 'boostHeadshots') { this.boostHeadshots(player); return; }
-    if (action === 'resetSavedWave') { this.resetSavedWave(player); return; }
-    if (action === 'resetKills') { this.resetKills(player); return; }
-    if (action === 'resetHeadshots') { this.resetHeadshots(player); return; }
+    if (action === 'lobby' || action === 'down' || action === 'kick' || action === 'ban' || action === 'unban') {
+      this.sendLocalBroadcastEvent(Events.adminPlayerBlock, { actor: player, name: data.targetName || '', action });
+      return;
+    }
+    const target = this.resolveTarget(player, data.targetName);
+    if (!target && (action === 'heal' || action === 'ammo' || action === 'speed' || action === 'boostKills'
+      || action === 'boostHeadshots' || action === 'resetSavedWave' || action === 'resetKills'
+      || action === 'resetHeadshots' || action === 'goLobby' || action === 'goGame')) {
+      this.report(player, (data.targetName || 'Player') + ' is not in the world');
+      return;
+    }
+    if (action === 'heal') { this.boostHealth(target!, player); return; }
+    if (action === 'ammo') { this.boostAmmo(target!, player); return; }
+    if (action === 'speed') { this.boostSpeed(target!, player, true); return; }
+    if (action === 'boostKills') { this.boostKills(target!, player); return; }
+    if (action === 'boostHeadshots') { this.boostHeadshots(target!, player); return; }
+    if (action === 'resetSavedWave') { this.resetSavedWave(target!, player); return; }
+    if (action === 'resetKills') { this.resetKills(target!, player); return; }
+    if (action === 'resetHeadshots') { this.resetHeadshots(target!, player); return; }
     if (action === 'globalReset') { this.globalReset(player); return; }
     if (action === 'goLobby') {
-      this.tryTeleport(player, this.props.lobbySpawn, false);
-      this.report(player, this.props.lobbySpawn ? 'SENT TO LOBBY' : 'Lobby spawn is not assigned');
+      this.tryTeleport(target!, this.props.lobbySpawn, false);
+      this.report(player, this.props.lobbySpawn ? 'SENT ' + target!.name.get() + ' TO LOBBY' : 'Lobby spawn is not assigned');
       return;
     }
     if (action === 'goGame') {
-      this.tryTeleport(player, this.props.gameSpawn, false);
-      this.report(player, this.props.gameSpawn ? 'SENT TO GAME' : 'Game spawn is not assigned');
+      this.tryTeleport(target!, this.props.gameSpawn, false);
+      this.report(player, this.props.gameSpawn ? 'SENT ' + target!.name.get() + ' TO GAME' : 'Game spawn is not assigned');
     }
+  }
+
+  private resolveTarget(actor: hz.Player, targetName: string): hz.Player | null {
+    const key = (targetName || '').trim().toLowerCase();
+    if (!key) return actor;
+    let serverId = -1;
+    try { serverId = this.world.getServerPlayer().id; } catch {}
+    try {
+      const players = this.world.getPlayers();
+      for (let i = 0; i < players.length; i++) {
+        const p = players[i];
+        try {
+          if (!p || p.id === serverId) continue;
+          if (p.name.get().trim().toLowerCase() === key) return p;
+        } catch {}
+      }
+    } catch {}
+    return null;
   }
 
   private report(player: hz.Player | null, msg: string): void {
@@ -150,7 +187,7 @@ class GameAdmin extends hz.Component<typeof GameAdmin> {
     this.setupHoldTrigger(this.props.resetGameTrigger);
     this.setupHoldTrigger(this.props.extraResetTrigger);
 
-    this.setupProtectedTrigger(this.props.endGameTrigger, "ENDING GAME...", (p) => {
+    this.setupAdminTrigger(this.props.endGameTrigger, "ENDING GAME...", (p) => {
       if (!this.isServer()) return;
       this.sendLocalBroadcastEvent(Events.requestForceEnd, { player: p, playerName: p.name.get() });
     });
@@ -175,20 +212,20 @@ class GameAdmin extends hz.Component<typeof GameAdmin> {
       if (!this.isServer()) return;
       this.sendLocalBroadcastEvent(Events.requestWaveSkip, { player: p, targetWave: 0 });
     });
-    this.setupProtectedTrigger(this.props.skipToWaveTrigger, "JUMPING TO WAVE...", (p) => {
+    this.setupAdminTrigger(this.props.skipToWaveTrigger, "JUMPING TO WAVE...", (p) => {
       if (!this.isServer()) return;
       this.sendLocalBroadcastEvent(Events.requestWaveSkip, { player: p, targetWave: this.props.skipToWaveNumber });
     });
 
-    this.setupProtectedTrigger(this.props.resetSavedWaveTrigger, "WIPING SAVED WAVE...", (p) => this.resetSavedWave(p));
-    this.setupProtectedTrigger(this.props.resetKillsTrigger, "RESET KILLS", (p) => this.resetKills(p));
-    this.setupProtectedTrigger(this.props.resetHeadshotsTrigger, "RESET HEADSHOTS", (p) => this.resetHeadshots(p));
-    this.setupProtectedTrigger(this.props.globalResetTrigger, "GLOBAL RESET", (p) => this.globalReset(p));
-    this.setupProtectedTrigger(this.props.boostKillsTrigger, "ADD 1000 KILLS", (p) => this.boostKills(p));
-    this.setupProtectedTrigger(this.props.boostHeadshotsTrigger, "ADD 1000 HEADSHOTS", (p) => this.boostHeadshots(p));
-    this.setupProtectedTrigger(this.props.boostAmmoTrigger, "ADD 1000 AMMO", (p) => this.boostAmmo(p));
-    this.setupProtectedTrigger(this.props.boostHealthTrigger, "FULL HEALTH", (p) => this.boostHealth(p));
-    this.setupProtectedTrigger(this.props.boostSpeedTrigger, "SPEED 2:00", (p) => this.boostSpeed(p));
+    this.setupAdminTrigger(this.props.resetSavedWaveTrigger, "WIPING SAVED WAVE...", (p) => this.resetSavedWave(p, p));
+    this.setupAdminTrigger(this.props.resetKillsTrigger, "RESET KILLS", (p) => this.resetKills(p, p));
+    this.setupAdminTrigger(this.props.resetHeadshotsTrigger, "RESET HEADSHOTS", (p) => this.resetHeadshots(p, p));
+    this.setupAdminTrigger(this.props.globalResetTrigger, "GLOBAL RESET", (p) => this.globalReset(p));
+    this.setupAdminTrigger(this.props.boostKillsTrigger, "ADD 1000 KILLS", (p) => this.boostKills(p, p));
+    this.setupAdminTrigger(this.props.boostHeadshotsTrigger, "ADD 1000 HEADSHOTS", (p) => this.boostHeadshots(p, p));
+    this.setupAdminTrigger(this.props.boostAmmoTrigger, "ADD 1000 AMMO", (p) => this.boostAmmo(p, p));
+    this.setupAdminTrigger(this.props.boostHealthTrigger, "FULL HEALTH", (p) => this.boostHealth(p, p));
+    this.setupAdminTrigger(this.props.boostSpeedTrigger, "SPEED 2:00", (p) => this.boostSpeed(p, p, false));
 
     if (this.props.entryTrigger) {
       this.connectCodeBlockEvent(
@@ -225,14 +262,26 @@ class GameAdmin extends hz.Component<typeof GameAdmin> {
     });
   }
 
+  private setupAdminTrigger(trigger: hz.Entity | undefined, msg: string, action: (p: hz.Player) => void) {
+    if (!trigger) return;
+    this.connectCodeBlockEvent(trigger, hz.CodeBlockEvents.OnPlayerEnterTrigger, (player: hz.Player) => {
+      if (!AccessControl.canRunAdminCommands(this.world, player, this.entity)) {
+        this.showStatus("❌ ADMIN ONLY");
+        return;
+      }
+      this.showStatus(msg);
+      action(player);
+    });
+  }
+
   private setupHoldTrigger(trigger: hz.Entity | undefined) {
     if (!trigger) return;
 
     this.connectCodeBlockEvent(trigger, hz.CodeBlockEvents.OnPlayerEnterTrigger, (player: hz.Player) => {
       if (this.isHolding) return;
       this.sendNetworkBroadcastEvent(Events.requestStatus, {});
-      if (!this.checkAccess(player)) {
-        this.showStatus("❌ ACCESS DENIED");
+      if (!AccessControl.canRunAdminCommands(this.world, player, this.entity)) {
+        this.showStatus("❌ ADMIN ONLY");
         return;
       }
       this.isHolding = true;
@@ -277,89 +326,89 @@ class GameAdmin extends hz.Component<typeof GameAdmin> {
     this.stopHoldLoop();
     this.showStatus("GAME RESETTING...");
     if (!this.isServer() || !admin) return;
-    if (!this.checkAccess(admin)) return;
+    if (!AccessControl.canRunAdminCommands(this.world, admin, this.entity)) return;
     let playerName = "Admin";
     try { playerName = admin.name.get(); } catch {}
     this.sendLocalBroadcastEvent(Events.requestGameReset, { player: admin, playerName });
   }
 
-  private resetSavedWave(player: hz.Player) {
+  private resetSavedWave(player: hz.Player, actor: hz.Player = player) {
     if (!this.isServer()) return;
-    this.sendLocalBroadcastEvent(Events.clearSavedWaves, { player });
-    this.report(player, `Saved wave wiped for ${player.name.get()}`);
+    this.sendLocalBroadcastEvent(Events.clearSavedWaves, { player, actor });
+    this.report(actor, `Saved wave wiped for ${player.name.get()}`);
     console.log(`[GameAdmin] Saved wave wipe requested for ${player.name.get()}`);
   }
 
-  private resetKills(player: hz.Player) {
+  private resetKills(player: hz.Player, actor: hz.Player = player) {
     try {
       PersistenceManager.resetKillsOnly(this.world, player);
       this.sendNetworkBroadcastEvent(Events.updateKillCount, { count: 0, player });
-      this.report(player, `Kills reset for ${player.name.get()}`);
+      this.report(actor, `Kills reset for ${player.name.get()}`);
     } catch (e) {
-      this.report(player, "Error resetting kills");
+      this.report(actor, "Error resetting kills");
     }
   }
 
-  private resetHeadshots(player: hz.Player) {
+  private resetHeadshots(player: hz.Player, actor: hz.Player = player) {
     try {
       PersistenceManager.resetHeadshotsOnly(this.world, player);
-      this.report(player, `Headshots reset for ${player.name.get()}`);
+      this.report(actor, `Headshots reset for ${player.name.get()}`);
     } catch (e) {
-      this.report(player, "Error resetting headshots");
+      this.report(actor, "Error resetting headshots");
     }
   }
 
-  private async boostKills(player: hz.Player) {
+  private async boostKills(player: hz.Player, actor: hz.Player = player) {
     try {
       const current = await this.world.persistentStorage.getPlayerVariable<number>(player, GameConfig.KILLS_KEY) ?? 0;
       const newKills = current + 1000;
       this.world.persistentStorage.setPlayerVariable(player, GameConfig.KILLS_KEY, newKills);
       this.world.leaderboards.setScoreForPlayer(GameConfig.LEADERBOARD_KILLS, player, newKills, true);
       this.sendNetworkBroadcastEvent(Events.updateKillCount, { count: newKills, player });
-      this.report(player, `+1000 Kills. Total: ${newKills}`);
+      this.report(actor, `+1000 Kills for ${player.name.get()}. Total: ${newKills}`);
     } catch (e) {
-      this.report(player, "Error adding kills");
+      this.report(actor, "Error adding kills");
     }
   }
 
-  private async boostHeadshots(player: hz.Player) {
+  private async boostHeadshots(player: hz.Player, actor: hz.Player = player) {
     try {
       const current = await this.world.persistentStorage.getPlayerVariable<number>(player, GameConfig.HEADSHOTS_KEY) ?? 0;
       const newHS = current + 1000;
       this.world.persistentStorage.setPlayerVariable(player, GameConfig.HEADSHOTS_KEY, newHS);
       this.world.leaderboards.setScoreForPlayer(GameConfig.LEADERBOARD_HEADSHOTS, player, newHS, true);
-      this.report(player, `+1000 Headshots. Total: ${newHS}`);
+      this.report(actor, `+1000 Headshots for ${player.name.get()}. Total: ${newHS}`);
     } catch (e) {
-      this.report(player, "Error adding headshots");
+      this.report(actor, "Error adding headshots");
     }
   }
 
-  private boostAmmo(player: hz.Player) {
+  private boostAmmo(player: hz.Player, actor: hz.Player = player) {
     try {
       this.sendNetworkEvent(player, Events.fillGun, {});
-      this.showStatus(`+1000 Ammo for ${player.name.get()}`);
+      this.report(actor, `+1000 Ammo for ${player.name.get()}`);
     } catch (e) {
-      this.showStatus("Error adding ammo");
+      this.report(actor, "Error adding ammo");
     }
   }
 
-  private boostHealth(player: hz.Player) {
+  private boostHealth(player: hz.Player, actor: hz.Player = player) {
     try {
       if (!this.isServer()) return;
-      this.sendLocalBroadcastEvent(Events.adminHeal, { player });
-      this.showStatus(`Full health for ${player.name.get()}`);
+      this.sendLocalBroadcastEvent(Events.adminHeal, { player, actor });
+      this.report(actor, `Full health for ${player.name.get()}`);
     } catch (e) {
-      this.showStatus("Error filling health");
+      this.report(actor, "Error filling health");
     }
   }
 
-  private boostSpeed(player: hz.Player) {
+  private boostSpeed(player: hz.Player, actor: hz.Player = player, immediate: boolean = false) {
     try {
       if (!this.isServer()) return;
-      this.sendLocalBroadcastEvent(Events.adminSpeedArm, { player });
-      this.showStatus(`Speed in 10s for ${player.name.get()}`);
+      this.sendLocalBroadcastEvent(Events.adminSpeedArm, { player, actor, immediate });
+      this.report(actor, immediate ? `Speed for ${player.name.get()}` : `Speed in 10s for ${player.name.get()}`);
     } catch (e) {
-      this.showStatus("Error boosting speed");
+      this.report(actor, "Error boosting speed");
     }
   }
 
@@ -377,9 +426,9 @@ class GameAdmin extends hz.Component<typeof GameAdmin> {
         wiped++;
       });
       this.sendLocalBroadcastEvent(Events.globalStatsReset, {});
-      this.showStatus(`Wiped ${wiped} online players. Offline players wipe on next join.`);
+      this.report(player, `Wiped ${wiped} online players. Offline players wipe on next join.`);
     } catch (e) {
-      this.showStatus("Error wiping players");
+      this.report(player, "Error wiping players");
     }
   }
 

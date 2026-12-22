@@ -14,7 +14,7 @@ export const Events = {
   // Server-only. The admin menu panel opens or closes the menu for one mod.
   jokeMenuOpen: new hz.LocalEvent<{ player: hz.Player, open: boolean }>('jokeMenuOpen'),
   // Server-only. The admin menu panel asks GameAdmin to run one command.
-  adminMenuAction: new hz.LocalEvent<{ player: hz.Player, action: string, targetWave: number }>('adminMenuAction'),
+  adminMenuAction: new hz.LocalEvent<{ player: hz.Player, action: string, targetWave: number, targetName: string }>('adminMenuAction'),
   // Server-only. GameAdmin tells the menu panel what the command did.
   adminMenuResult: new hz.LocalEvent<{ player: hz.Player, text: string }>('adminMenuResult'),
   // Server-only. Admin menu DEBUG button. HUD shows or hides the spawn overlay.
@@ -52,7 +52,7 @@ export const Events = {
 
   endGame: new hz.NetworkEvent<{}>('endGame'),
   // Server-only. GameAdmin fires this after the pad access check.
-  clearSavedWaves: new hz.LocalEvent<{ player: hz.Player }>('clearSavedWaves'),
+  clearSavedWaves: new hz.LocalEvent<{ player: hz.Player, actor?: hz.Player }>('clearSavedWaves'),
   newWave: new hz.LocalEvent<{ wave: number, bossName: string }>('newWave'),
   waveComplete: new hz.NetworkEvent<{ wave: number, duration: number }>('waveComplete'),
 
@@ -81,13 +81,18 @@ export const Events = {
   // Joke target reward: the player's gun adds 100 reserve and fills the magazine (reserve kept).
   refillGun: new hz.NetworkEvent<{}>('refillGun'),
   // The player who used the admin health button. Server fills them to 100%.
-  adminHeal: new hz.LocalEvent<{ player: hz.Player }>('adminHeal'),
+  adminHeal: new hz.LocalEvent<{ player: hz.Player, actor?: hz.Player }>('adminHeal'),
   ammoPickedUp: new hz.LocalEvent<{ player: hz.Player }>('ammoPickedUp'),
   speedPickedUp: new hz.LocalEvent<{ player: hz.Player }>('speedPickedUp'),
   // Client or server. The server starts the 2 minute timer.
   requestSpeedBoost: new hz.NetworkEvent<{ player: hz.Player }>('requestSpeedBoost'),
   // Admin button. The server counts down on that player's headset, then starts the boost.
-  adminSpeedArm: new hz.LocalEvent<{ player: hz.Player }>('adminSpeedArm'),
+  adminSpeedArm: new hz.LocalEvent<{ player: hz.Player, actor?: hz.Player, immediate?: boolean }>('adminSpeedArm'),
+  // Server-only. Staff menu kick or ban. PlayerManager enforces the match block.
+  adminPlayerBlock: new hz.LocalEvent<{ actor: hz.Player, name: string, action: string }>('adminPlayerBlock'),
+  // Server-only. Staff menu asks for the saved ban list.
+  adminBanListRequest: new hz.LocalEvent<{ player: hz.Player }>('adminBanListRequest'),
+  adminBanListState: new hz.LocalEvent<{ names: string[] }>('adminBanListState'),
   // Sent to the player who picked it up. Their client applies the move speed.
   // seconds is the full boost length when boosted is true, so the HUD can count down.
   applySpeedBoost: new hz.NetworkEvent<{ boosted: boolean, seconds?: number }>('applySpeedBoost'),

@@ -64,6 +64,8 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
   private playerHealth = new Map<number, number>();
   // LAST STAND: players who already used their one second wind this game.
   private secondWindUsed = new Set<number>();
+  /** Session kick. Cleared when that player leaves the world. */
+  private kickedIds = new Set<number>();
   private playerKills = new Map<number, number>(); // Track kills by ID
   private playerBestStreak = new Map<number, number>();
   private playerWavesSurvived = new Map<number, number>();
@@ -294,6 +296,10 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
         this.props.startButton,
         hz.CodeBlockEvents.OnPlayerEnterTrigger,
         (player: hz.Player) => {
+             if (this.isBlockedFromMatch(player)) {
+               this.sendBlockedPlayerToLobby(player, this.kickedIds.has(player.id) ? "YOU WERE KICKED FROM THE MATCH" : "YOU ARE BANNED FROM THIS WORLD");
+               return;
+             }
              // Any player hitting start triggers game for everyone on platform
              this.sendNetworkBroadcastEvent(Events.requestStart, {});
         }
@@ -346,6 +352,8 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     this.connectNetworkBroadcastEvent(Events.hitJokeTarget, this.onJokeTargetHit.bind(this));
     this.connectLocalBroadcastEvent(Events.jokeMenuOpen, this.onJokeMenuOpen.bind(this));
     this.connectLocalBroadcastEvent(Events.jokeListEdit, this.onJokeListEdit.bind(this));
+    this.connectLocalBroadcastEvent(Events.adminPlayerBlock, this.onAdminPlayerBlock.bind(this));
+    this.connectLocalBroadcastEvent(Events.adminBanListRequest, this.onAdminBanListRequest.bind(this));
     
     // NEW: Listen for zombie moans (ambient sounds)
     this.connectLocalBroadcastEvent(Events.zombieMoan, this.onZombieMoan.bind(this));
@@ -788,7 +796,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
       showCallout(this.world, admin, shownName + " IS NOT IN THE WORLD", 2, 'warn');
       return;
     }
-    if (target.id === admin.id) {
+    if (target.id === admin.id && action !== 'lobby') {
       showCallout(this.world, admin, "YOU CANNOT MODERATE YOURSELF", 2, 'warn');
       return;
     }
@@ -823,6 +831,132 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     }
     this.killPlayer(target, true);
     showCallout(this.world, admin, "DOWNED " + shownName, 2, 'info');
+  }
+
+  private readBanList(): string[] {
+    try {
+      const raw = this.world.persistentStorageWorld.getWorldVariable<string[] | { names?: string[] }>(GameConfig.BAN_LIST_KEY);
+      const list = Array.isArray(raw) ? raw : (raw && Array.isArray(raw.names) ? raw.names : []);
+      const out: string[] = [];
+      list.forEach(n => {
+        const s = String(n).trim().toLowerCase();
+        if (s.length > 0 && out.indexOf(s) === -1) out.push(s);
+      });
+      return out;
+    } catch { return []; }
+  }
+
+  private saveBanList(list: string[]): void {
+    try {
+      this.world.persistentStorageWorld.setWorldVariableAcrossAllInstancesAsync<{ names: string[] }>(GameConfig.BAN_LIST_KEY, { names: list })
+        .catch(e => console.warn("[PlayerManager] Could not save ban list: " + e));
+    } catch (e) {
+      console.warn("[PlayerManager] Could not save ban list: " + e);
+    }
+  }
+
+  private sendBanList(): void {
+    const names = this.readBanList();
+    try { this.sendLocalBroadcastEvent(Events.adminBanListState, { names }); } catch {}
+  }
+
+  private isBlockedFromMatch(player: hz.Player): boolean {
+    if (this.kickedIds.has(player.id)) return true;
+    try {
+      const key = player.name.get().trim().toLowerCase();
+      return this.readBanList().indexOf(key) !== -1;
+    } catch {
+      return false;
+    }
+  }
+
+  private sendBlockedPlayerToLobby(player: hz.Player, reason: string): void {
+    if (this.playing && alivePlayerIds.has(player.id)) this.onPlayerQuit(player);
+    try { this.props.lobbySpawn?.as(hz.SpawnPointGizmo)?.teleportPlayer(player); } catch {}
+    showCallout(this.world, player, reason, 4, 'warn');
+  }
+
+  private onAdminBanListRequest(data: { player: hz.Player }): void {
+    if (!this.isServer()) return;
+    const actor = AccessControl.resolvePlayer(this.world, data.player);
+    if (!actor || !AccessControl.canRunModCommands(this.world, actor)) return;
+    this.sendBanList();
+  }
+
+  private onAdminPlayerBlock(data: { actor: hz.Player, name: string, action: string }): void {
+    if (!this.isServer()) return;
+    const actor = AccessControl.resolvePlayer(this.world, data.actor);
+    if (!actor || !AccessControl.canRunModCommands(this.world, actor)) return;
+    if (!this.jokeMenuOpenIds.has(actor.id)) return;
+    const action = data.action;
+    const shownName = (data.name ?? '').trim();
+    if (!shownName) return;
+
+    if (action === 'unban') {
+      const key = shownName.toLowerCase();
+      const list = this.readBanList();
+      const idx = list.indexOf(key);
+      if (idx === -1) {
+        showCallout(this.world, actor, shownName + " IS NOT BANNED", 2, 'warn');
+      } else {
+        list.splice(idx, 1);
+        this.saveBanList(list);
+        showCallout(this.world, actor, "UNBANNED " + shownName, 2, 'info');
+      }
+      this.sendBanList();
+      try { this.sendLocalBroadcastEvent(Events.adminMenuResult, { player: actor, text: idx === -1 ? shownName + ' is not banned' : 'Unbanned ' + shownName }); } catch {}
+      return;
+    }
+
+    if (action === 'lobby' || action === 'down') {
+      this.moderateJokeTarget(actor, action, shownName);
+      return;
+    }
+
+    if (action !== 'kick' && action !== 'ban') return;
+    const target = this.findPlayerByName(shownName);
+    if (action === 'kick' && !target) {
+      showCallout(this.world, actor, shownName + " IS NOT IN THE WORLD", 2, 'warn');
+      return;
+    }
+    if (target) {
+      if (target.id === actor.id) {
+        showCallout(this.world, actor, "YOU CANNOT MODERATE YOURSELF", 2, 'warn');
+        return;
+      }
+      let targetIsAdmin = false;
+      let targetIsMod = false;
+      try { targetIsAdmin = AccessControl.isAdmin(target); } catch {}
+      try { targetIsMod = AccessControl.isModOrHigher(target); } catch {}
+      if (targetIsAdmin) {
+        showCallout(this.world, actor, "YOU CANNOT MODERATE THE ADMIN", 2, 'warn');
+        return;
+      }
+      let actorIsAdmin = false;
+      try { actorIsAdmin = AccessControl.isAdmin(actor); } catch {}
+      if (targetIsMod && !actorIsAdmin) {
+        showCallout(this.world, actor, "ONLY THE ADMIN CAN MODERATE A MOD", 2, 'warn');
+        return;
+      }
+    }
+
+    if (action === 'ban') {
+      const key = shownName.toLowerCase();
+      const list = this.readBanList();
+      if (list.indexOf(key) === -1) {
+        list.push(key);
+        this.saveBanList(list);
+      }
+      this.sendBanList();
+    }
+
+    if (target) {
+      if (action === 'kick') this.kickedIds.add(target.id);
+      this.sendBlockedPlayerToLobby(target, action === 'ban' ? "YOU ARE BANNED FROM THIS WORLD" : "YOU WERE KICKED FROM THE MATCH");
+    }
+    const text = action === 'ban' ? 'Banned ' + shownName : 'Kicked ' + shownName;
+    showCallout(this.world, actor, text.toUpperCase(), 2, 'info');
+    try { this.sendLocalBroadcastEvent(Events.adminMenuResult, { player: actor, text }); } catch {}
   }
 
   /** Send the joke list only to the HUD and to mods who currently have the menu open. */
@@ -886,11 +1020,19 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
    * the boost. The spawn back into the game clears a boost that was already on,
    * so the boost starts after they have had time to leave the admin room.
    */
-  private onAdminSpeedArm(data: { player: hz.Player }): void {
+  private onAdminSpeedArm(data: { player: hz.Player, actor?: hz.Player, immediate?: boolean }): void {
       if (!this.isServer()) return;
-      if (!AccessControl.canRunAdminTools(this.world, data.player)) return;
+      const actor = AccessControl.resolvePlayer(this.world, data.actor ?? data.player);
+      if (!actor || !AccessControl.canRunAdminCommands(this.world, actor)) return;
       const player = AccessControl.resolvePlayer(this.world, data.player);
       if (!player) return;
+      if (data.immediate) {
+          this.clearSpeedArm(player.id);
+          this.startSpeedBoost(player, "SPEED  2:00");
+          this.pendingTimers.push(this.async.setTimeout(() => this.applyMoveSpeed(player, true), 2000));
+          this.pendingTimers.push(this.async.setTimeout(() => this.applyMoveSpeed(player, true), 4000));
+          return;
+      }
       this.clearSpeedArm(player.id);
       let left = 10;
       showCallout(this.world, player, "SPEED IN 10", 1, 'info');
@@ -1038,6 +1180,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
         if (!this.playing) return;
         const live = this.livePlayer(player);
         if (!live) return;
+        if (this.isBlockedFromMatch(live)) return;
         if (alivePlayerIds.has(live.id)) return;
         this.props.deadSpawn?.as(hz.SpawnPointGizmo)?.teleportPlayer(live);
       }, delays[i]));
@@ -1046,7 +1189,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
 
   onRequestGameReset(data: { player: hz.Player, playerName: string }) {
       if (!this.isServer()) return;
-      if (!AccessControl.canRunAdminTools(this.world, data.player)) return;
+      if (!AccessControl.canRunAdminCommands(this.world, data.player)) return;
 
       if (this.forceEndTimer) {
           this.async.clearInterval(this.forceEndTimer);
@@ -1082,7 +1225,11 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     if (this.isServer()) {
         // Get all real players (excluding server player)
         const serverPlayerId = this.world.getServerPlayer().id;
-        setAlivePlayers(this.world.getPlayers().filter(p => p.id !== serverPlayerId));
+        const present = this.world.getPlayers().filter(p => p.id !== serverPlayerId);
+        present.forEach(p => {
+            if (this.isBlockedFromMatch(p)) this.sendBlockedPlayerToLobby(p, this.kickedIds.has(p.id) ? "YOU WERE KICKED FROM THE MATCH" : "YOU ARE BANNED FROM THIS WORLD");
+        });
+        setAlivePlayers(present.filter(p => !this.isBlockedFromMatch(p)));
         alivePlayerIds.clear();
         playerHealthMap.clear();
         playedThisMatch.clear();
@@ -1186,9 +1333,10 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
   }
 
   /** Admin panel button. Fills the person who pressed it to 100% while they are alive. */
-  onAdminHeal(data: { player: hz.Player }): void {
+  onAdminHeal(data: { player: hz.Player, actor?: hz.Player }): void {
     if (!this.isServer()) return;
-    if (!AccessControl.canRunAdminTools(this.world, data.player)) return;
+    const actor = AccessControl.resolvePlayer(this.world, data.actor ?? data.player);
+    if (!actor || !AccessControl.canRunAdminCommands(this.world, actor)) return;
     const player = AccessControl.resolvePlayer(this.world, data.player);
     if (!player) return;
     const hp = this.getPlayerHealth(player);
@@ -1313,7 +1461,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
 
   onRequestForceEnd(data: { player: hz.Player, playerName: string }) {
       if (!this.isServer()) return;
-      if (!AccessControl.canRunAdminTools(this.world, data.player)) return;
+      if (!AccessControl.canRunAdminCommands(this.world, data.player)) return;
       if (!this.playing) return;
       if (this.forceEndTimer) return; // Already ending
 
@@ -1435,9 +1583,10 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
   }
 
   /** Wipes one player's stored best wave and keeps this session from writing that number back. */
-  private onClearSavedWaves(data: { player: hz.Player }): void {
+  private onClearSavedWaves(data: { player: hz.Player, actor?: hz.Player }): void {
     if (!this.isServer()) return;
-    if (!AccessControl.canRunAdminTools(this.world, data.player)) return;
+    const actor = AccessControl.resolvePlayer(this.world, data.actor ?? data.player);
+    if (!actor || !AccessControl.canRunAdminCommands(this.world, actor)) return;
     const player = AccessControl.resolvePlayer(this.world, data.player);
     if (!player) return;
     if (player.id === this.world.getServerPlayer().id) return;
@@ -1556,7 +1705,9 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
         // Notify HUD of new player
         this.sendNetworkBroadcastEvent(Events.playerJoined, { name: player.name.get() });
 
-        if (this.playing) {
+        if (this.isBlockedFromMatch(player)) {
+            this.sendBlockedPlayerToLobby(player, this.kickedIds.has(player.id) ? "YOU WERE KICKED FROM THE MATCH" : "YOU ARE BANNED FROM THIS WORLD");
+        } else if (this.playing) {
             this.holdLateJoiner(player);
             this.popup(player, "YOU JOIN NEXT WAVE", 3, 'info');
             
@@ -1678,6 +1829,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
 
   playerExit(player: hz.Player) {
     if (!this.isServer()) return;
+    this.kickedIds.delete(player.id);
     removePlayerSnapshot(player.id);
     this.clearSpeedArm(player.id);
     this.clearSpeedTimer(player.id);

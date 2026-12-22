@@ -112,8 +112,8 @@ export const AccessControl = {
   },
 
   /**
-   * In-game Admin Menu and the admin commands it fires.
-   * Same people who can open the old joke menu: access lists or GameConfig moderators.
+   * In-game staff menu. Same people who can open the old joke menu:
+   * access lists or GameConfig moderators.
    */
   canRunAdminTools(world: hz.World, player: hz.Player | undefined | null): boolean {
     const resolved = this.resolvePlayer(world, player);
@@ -126,5 +126,26 @@ export const AccessControl = {
     } catch {
       return false;
     }
+  },
+
+  /** Full admin commands: boosts, stat edits, jump wave, end/reset match, global wipe. */
+  canRunAdminCommands(world: hz.World, player: hz.Player | undefined | null, entity?: hz.Entity): boolean {
+    const resolved = this.resolvePlayer(world, player);
+    if (!resolved) return false;
+    try {
+      if (this.isAdmin(resolved)) return true;
+    } catch {}
+    if (entity) {
+      try {
+        const owner = entity.owner.get();
+        if (owner && resolved.id === owner.id) return true;
+      } catch {}
+    }
+    return false;
+  },
+
+  /** Moderation and match flow: kick, ban, lobby, down, restart wave, skip wave. */
+  canRunModCommands(world: hz.World, player: hz.Player | undefined | null): boolean {
+    return this.canRunAdminTools(world, player);
   },
 };

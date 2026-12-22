@@ -30,6 +30,8 @@ class HUD_AdminMenuPanel extends ui.UIComponent<typeof HUD_AdminMenuPanel> {
   private debugOnIds = new Set<number>();
   private currentWave = 1;
   private adminCounts = { active: 0, toSpawn: 0 };
+  private selectedNames = new Map<number, string>();
+  private bannedNames: string[] = [];
 
   preStart(): void {
     if (!this.menu) this.menu = new HUD_AdminMenu(this);
@@ -53,6 +55,7 @@ class HUD_AdminMenuPanel extends ui.UIComponent<typeof HUD_AdminMenuPanel> {
     this.connectNetworkBroadcastEvent(Events.viewWave, this.onViewWave.bind(this));
     this.connectNetworkBroadcastEvent(Events.syncState, this.onSyncState.bind(this));
     this.connectLocalBroadcastEvent(Events.adminMenuResult, this.onAdminMenuResult.bind(this));
+    this.connectLocalBroadcastEvent(Events.adminBanListState, this.onBanListState.bind(this));
     this.connectNetworkBroadcastEvent(Events.updatePlayerList, () => this.refreshOpenLists());
 
     this.startGesturePoll();
@@ -98,6 +101,14 @@ class HUD_AdminMenuPanel extends ui.UIComponent<typeof HUD_AdminMenuPanel> {
     } catch {}
     try {
       return GameConfig.isModerator(player.name.get());
+    } catch {
+      return false;
+    }
+  }
+
+  private isAdminPlayer(player: hz.Player): boolean {
+    try {
+      return AccessControl.canRunAdminCommands(this.world, player, this.entity);
     } catch {
       return false;
     }
@@ -177,18 +188,25 @@ class HUD_AdminMenuPanel extends ui.UIComponent<typeof HUD_AdminMenuPanel> {
       return;
     }
     this.openIds.push(player.id);
+    const admin = this.isAdminPlayer(player);
     this.menu.visible.set(true, [player]);
     this.menu.tab.set('match', [player]);
+    this.menu.role.set(admin ? 'admin' : 'mod', [player]);
+    this.menu.title.set(admin ? 'ADMIN MENU' : 'MOD MENU', [player]);
     this.menu.status.set('', [player]);
     this.menu.debugLabel.set(this.debugOnIds.has(player.id) ? 'DEBUG ON' : 'DEBUG OFF', [player]);
     this.menu.saved.set([], [player]);
+    this.menu.banned.set(this.bannedNames.slice(), [player]);
     this.menu.online.set([], [player]);
+    this.selectedNames.set(player.id, player.name.get());
+    this.menu.selectedName.set(player.name.get(), [player]);
     this.refreshMatchLine(player);
     this.refreshOnline(player);
     this.showForOpenPlayers();
-    try { showCallout(this.world, player, "ADMIN MENU", 2, 'info'); } catch {}
+    try { showCallout(this.world, player, admin ? "ADMIN MENU" : "MOD MENU", 2, 'info'); } catch {}
     try { this.sendLocalBroadcastEvent(Events.jokeMenuOpen, { player, open: true }); } catch {}
     try { this.sendLocalBroadcastEvent(Events.jokeListEdit, { action: 'refresh', name: '', player }); } catch {}
+    try { this.sendLocalBroadcastEvent(Events.adminBanListRequest, { player }); } catch {}
   }
 
   jokeMenuClose(player: hz.Player): void {
@@ -200,10 +218,13 @@ class HUD_AdminMenuPanel extends ui.UIComponent<typeof HUD_AdminMenuPanel> {
     const idx = this.openIds.indexOf(player.id);
     if (idx !== -1) this.openIds.splice(idx, 1);
     this.confirm.delete(player.id);
+    this.selectedNames.delete(player.id);
     if (this.menu) {
       this.menu.visible.set(false, [player]);
       this.menu.online.set([], [player]);
       this.menu.saved.set([], [player]);
+      this.menu.banned.set([], [player]);
+      this.menu.selectedName.set('', [player]);
       this.menu.status.set('', [player]);
     }
     this.showForOpenPlayers();
@@ -214,24 +235,59 @@ class HUD_AdminMenuPanel extends ui.UIComponent<typeof HUD_AdminMenuPanel> {
     if (!this.pressOnce(player)) return;
     if (!this.canUseAdminMenu(player) || !this.menu) return;
     if (this.openIds.indexOf(player.id) === -1) return;
+    if (tab === 'tools' && !this.isAdminPlayer(player)) return;
     this.menu.tab.set(tab, [player]);
     this.menu.status.set('', [player]);
     if (tab === 'players' || tab === 'jokes') this.refreshOnline(player);
     if (tab === 'match') this.refreshMatchLine(player);
   }
 
-  adminMenuAction(player: hz.Player, action: string, targetWave: number = 0): void {
+  adminMenuSelectPlayer(player: hz.Player, name: string): void {
+    if (!this.pressOnce(player)) return;
+    if (!this.canUseAdminMenu(player) || !this.menu) return;
+    if (this.openIds.indexOf(player.id) === -1) return;
+    this.selectedNames.set(player.id, name);
+    this.menu.selectedName.set(name, [player]);
+    this.menu.status.set('Selected ' + name, [player]);
+    this.refreshOnline(player);
+  }
+
+  adminMenuTargetAction(player: hz.Player, action: string): void {
+    const targetName = this.selectedNames.get(player.id) ?? '';
+    if (!targetName) {
+      if (this.menu) this.menu.status.set('Select a player first', [player]);
+      return;
+    }
+    this.adminMenuAction(player, action, 0, targetName);
+  }
+
+  adminMenuUnban(player: hz.Player, name: string): void {
+    this.adminMenuAction(player, 'unban', 0, name);
+  }
+
+  adminMenuAction(player: hz.Player, action: string, targetWave: number = 0, targetName: string = ''): void {
     if (!this.pressOnce(player)) return;
     if (!this.canUseAdminMenu(player) || !this.menu) return;
     if (this.openIds.indexOf(player.id) === -1) return;
 
+    const adminOnly = action === 'endGame' || action === 'resetMatch' || action === 'globalReset'
+      || action === 'skipToWave' || action === 'heal' || action === 'ammo' || action === 'speed'
+      || action === 'boostKills' || action === 'boostHeadshots' || action === 'resetSavedWave'
+      || action === 'resetKills' || action === 'resetHeadshots' || action === 'goLobby' || action === 'goGame';
+    if (adminOnly && !this.isAdminPlayer(player)) {
+      this.menu.status.set('ADMIN ONLY', [player]);
+      return;
+    }
+
     const needsConfirm = action === 'endGame' || action === 'resetMatch' || action === 'globalReset'
-      || action === 'resetSavedWave' || action === 'resetKills' || action === 'resetHeadshots';
+      || action === 'resetSavedWave' || action === 'resetKills' || action === 'resetHeadshots'
+      || action === 'kick' || action === 'ban' || action === 'down';
     if (needsConfirm) {
       const pending = this.confirm.get(player.id);
       const now = Date.now();
-      if (!pending || pending.action !== action || now > pending.until) {
-        this.confirm.set(player.id, { action, until: now + 4000 });
+      const key = action + ':' + targetName;
+      if (!pending || pending.action !== key || now > pending.until) {
+        this.confirm.set(player.id, { action: key, until: now + 4000 });
         this.menu.status.set('Tap again to confirm', [player]);
         return;
       }
@@ -240,7 +296,7 @@ class HUD_AdminMenuPanel extends ui.UIComponent<typeof HUD_AdminMenuPanel> {
 
     this.menu.status.set('Working...', [player]);
     try {
-      this.sendLocalBroadcastEvent(Events.adminMenuAction, { player, action, targetWave });
+      this.sendLocalBroadcastEvent(Events.adminMenuAction, { player, action, targetWave, targetName });
     } catch {}
   }
 
@@ -277,6 +333,11 @@ class HUD_AdminMenuPanel extends ui.UIComponent<typeof HUD_AdminMenuPanel> {
 
   private onJokeListState(data: { names: string[] }): void {
     this.savedNames = Array.isArray(data.names) ? data.names.slice() : [];
+    this.refreshOpenLists();
+  }
+
+  private onBanListState(data: { names: string[] }): void {
+    this.bannedNames = Array.isArray(data.names) ? data.names.slice() : [];
     this.refreshOpenLists();
   }
 
@@ -319,13 +380,15 @@ class HUD_AdminMenuPanel extends ui.UIComponent<typeof HUD_AdminMenuPanel> {
           if (!p || p.id === serverId) return;
           const name = p.name.get();
           if (!name) return;
-          rows.push({ name, onList: this.savedNames.indexOf(name.toLowerCase()) !== -1 });
+          const selected = (this.selectedNames.get(player.id) ?? '').toLowerCase() === name.toLowerCase();
+          rows.push({ name, onList: this.savedNames.indexOf(name.toLowerCase()) !== -1, selected });
         } catch {}
       });
     } catch {}
     rows.sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
     this.menu.online.set(rows, [player]);
     this.menu.saved.set(this.savedNames.slice(), [player]);
+    this.menu.banned.set(this.bannedNames.slice(), [player]);
   }
 
   private refreshOpenLists(): void {

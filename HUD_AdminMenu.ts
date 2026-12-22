@@ -1,26 +1,29 @@
 import * as hz from 'horizon/core';
 import * as ui from 'horizon/ui';
 
-export type AdminMenuRow = { name: string; onList: boolean };
-export type AdminMenuTab = 'match' | 'self' | 'players' | 'jokes' | 'tools';
+export type AdminMenuRow = { name: string; onList: boolean; selected: boolean };
+export type AdminMenuTab = 'match' | 'players' | 'jokes' | 'tools';
 
 /**
- * In-game Admin Menu for admins and mods.
+ * In-game staff menu.
  *
  * Opened by putting the left hand behind the head.
- * Tabs keep match tools, self boosts, player moderation, and the joke list
- * on its own Blocking Custom UI, so the gameplay HUD can stay Non Blocking.
+ * Mods get match flow and moderation. Admins also get player boosts and stat tools.
  * Every binding is per player. Button presses call back into the panel script.
  */
 export class HUD_AdminMenu {
 
   visible = new ui.Binding<boolean>(false);
   tab = new ui.Binding<string>('match');
+  role = new ui.Binding<string>('mod');
   online = new ui.Binding<AdminMenuRow[]>([]);
   saved = new ui.Binding<string[]>([]);
+  banned = new ui.Binding<string[]>([]);
+  selectedName = new ui.Binding<string>('');
   status = new ui.Binding<string>('');
   matchLine = new ui.Binding<string>('Wave 1');
   debugLabel = new ui.Binding<string>('DEBUG OFF');
+  title = new ui.Binding<string>('MOD MENU');
 
   constructor(private parent: any) {}
 
@@ -53,12 +56,13 @@ export class HUD_AdminMenu {
     };
   }
 
-  private tabButton(id: AdminMenuTab, label: string): ui.UINode {
+  private tabButton(id: AdminMenuTab, label: string, adminOnly: boolean = false): ui.UINode {
     return ui.Pressable({
       ...this.press((c: hz.Player) => this.parent.adminMenuSetTab(c, id)),
       style: {
         paddingLeft: 8, paddingRight: 8, paddingTop: 8, paddingBottom: 8,
         minHeight: 32, borderRadius: 6, marginRight: 4, marginBottom: 4,
+        display: adminOnly ? this.role.derive(r => r === 'admin' ? 'flex' : 'none') : 'flex',
         backgroundColor: this.tab.derive(t => t === id ? 'rgba(255,233,160,0.28)' : 'rgba(255,255,255,0.08)'),
       },
       children: [ui.Text({
@@ -72,11 +76,29 @@ export class HUD_AdminMenu {
     });
   }
 
-  private actionButton(label: string, action: string, bg: string, color: string): ui.UINode {
-    return ui.Pressable({
-      ...this.press((c: hz.Player) => this.parent.adminMenuAction(c, action)),
-      style: this.wideButtonStyle(bg),
-      children: [ui.Text({ text: label, style: { color, fontSize: 13, fontWeight: 'bold' } })],
+  private actionButton(label: string, action: string, bg: string, color: string, adminOnly: boolean = false): ui.UINode {
+    return ui.View({
+      style: { display: adminOnly ? this.role.derive(r => r === 'admin' ? 'flex' : 'none') : 'flex' },
+      children: [
+        ui.Pressable({
+          ...this.press((c: hz.Player) => this.parent.adminMenuAction(c, action)),
+          style: this.wideButtonStyle(bg),
+          children: [ui.Text({ text: label, style: { color, fontSize: 13, fontWeight: 'bold' } })],
+        }),
+      ],
+    });
+  }
+
+  private targetButton(label: string, action: string, bg: string, color: string, adminOnly: boolean = false): ui.UINode {
+    return ui.View({
+      style: { display: adminOnly ? this.role.derive(r => r === 'admin' ? 'flex' : 'none') : 'flex' },
+      children: [
+        ui.Pressable({
+          ...this.press((c: hz.Player) => this.parent.adminMenuTargetAction(c, action)),
+          style: this.buttonStyle(bg),
+          children: [ui.Text({ text: label, style: { color, fontSize: 11, fontWeight: 'bold' } })],
+        }),
+      ],
     });
   }
 
@@ -101,7 +123,7 @@ export class HUD_AdminMenu {
           style: { flexDirection: 'row', alignItems: 'center', marginBottom: 6 },
           children: [
             ui.Text({
-              text: 'ADMIN MENU',
+              text: this.title,
               style: { color: '#ffe9a0', fontSize: 16, fontWeight: 'bold', flexGrow: 1 },
             }),
             ui.Pressable({
@@ -120,10 +142,9 @@ export class HUD_AdminMenu {
           style: { flexDirection: 'row', flexWrap: 'wrap', marginBottom: 6 },
           children: [
             this.tabButton('match', 'MATCH'),
-            this.tabButton('self', 'ME'),
             this.tabButton('players', 'PLAYERS'),
             this.tabButton('jokes', 'JOKES'),
-            this.tabButton('tools', 'TOOLS'),
+            this.tabButton('tools', 'TOOLS', true),
           ],
         }),
         ui.Text({
@@ -134,30 +155,23 @@ export class HUD_AdminMenu {
           style: { display: this.tab.derive(t => t === 'match' ? 'flex' : 'none'), flexDirection: 'column' },
           children: [
             ui.Text({ text: this.matchLine, style: { color: '#fff', fontSize: 13, marginBottom: 8 } }),
-            this.actionButton('END GAME', 'endGame', 'rgba(255,107,107,0.22)', '#ff6b6b'),
             this.actionButton('RESTART WAVE', 'restartWave', 'rgba(255,233,160,0.16)', '#ffe9a0'),
             this.actionButton('SKIP WAVE', 'skipWave', 'rgba(255,233,160,0.16)', '#ffe9a0'),
-            ui.Text({ text: 'JUMP TO WAVE', style: { color: '#ffe9a0', fontSize: 12, fontWeight: 'bold', marginBottom: 4, marginTop: 4 } }),
+            this.actionButton('END GAME', 'endGame', 'rgba(255,107,107,0.22)', '#ff6b6b', true),
             ui.View({
-              style: { flexDirection: 'row', flexWrap: 'wrap' },
+              style: { display: this.role.derive(r => r === 'admin' ? 'flex' : 'none') },
               children: [
-                this.waveJump(5), this.waveJump(10), this.waveJump(15),
-                this.waveJump(20), this.waveJump(25), this.waveJump(30),
+                ui.Text({ text: 'JUMP TO WAVE', style: { color: '#ffe9a0', fontSize: 12, fontWeight: 'bold', marginBottom: 4, marginTop: 4 } }),
+                ui.View({
+                  style: { flexDirection: 'row', flexWrap: 'wrap' },
+                  children: [
+                    this.waveJump(5), this.waveJump(10), this.waveJump(15),
+                    this.waveJump(20), this.waveJump(25), this.waveJump(30),
+                  ],
+                }),
               ],
             }),
-            this.actionButton('RESTART MATCH', 'resetMatch', 'rgba(255,107,107,0.22)', '#ff6b6b'),
-          ],
-        }),
-        ui.View({
-          style: { display: this.tab.derive(t => t === 'self' ? 'flex' : 'none'), flexDirection: 'column' },
-          children: [
-            this.actionButton('FULL HEALTH', 'heal', 'rgba(125,255,166,0.2)', '#7dffa6'),
-            this.actionButton('+1000 AMMO', 'ammo', 'rgba(125,255,166,0.2)', '#7dffa6'),
-            this.actionButton('SPEED 2:00', 'speed', 'rgba(103,232,255,0.18)', '#67e8ff'),
-            this.actionButton('+1000 KILLS', 'boostKills', 'rgba(255,233,160,0.16)', '#ffe9a0'),
-            this.actionButton('+1000 HEADSHOTS', 'boostHeadshots', 'rgba(255,233,160,0.16)', '#ffe9a0'),
-            this.actionButton('GO TO LOBBY', 'goLobby', 'rgba(103,232,255,0.18)', '#67e8ff'),
-            this.actionButton('GO TO GAME', 'goGame', 'rgba(103,232,255,0.18)', '#67e8ff'),
+            this.actionButton('RESTART MATCH', 'resetMatch', 'rgba(255,107,107,0.22)', '#ff6b6b', true),
           ],
         }),
         ui.View({
@@ -167,12 +181,60 @@ export class HUD_AdminMenu {
               text: 'PLAYERS ONLINE',
               style: { color: '#ffe9a0', fontSize: 14, fontWeight: 'bold', marginBottom: 4 },
             }),
+            ui.Text({
+              text: this.selectedName.derive(n => n ? 'SELECTED: ' + n : 'Tap a player, including yourself'),
+              style: { color: '#fff', fontSize: 12, marginBottom: 6 },
+            }),
             ui.ScrollView({
-              style: { height: 280 },
+              style: { height: 150, marginBottom: 8 },
               children: [
                 ui.DynamicList({
                   data: this.online,
                   renderItem: (row: AdminMenuRow) => this.playerRow(row),
+                }),
+              ],
+            }),
+            ui.View({
+              style: { flexDirection: 'row', flexWrap: 'wrap', marginBottom: 6 },
+              children: [
+                this.targetButton('LOBBY', 'lobby', 'rgba(103,232,255,0.18)', '#67e8ff'),
+                this.targetButton('DOWN', 'down', 'rgba(255,176,32,0.2)', '#ffb020'),
+                this.targetButton('KICK', 'kick', 'rgba(255,107,107,0.22)', '#ff6b6b'),
+                this.targetButton('BAN', 'ban', 'rgba(255,107,107,0.22)', '#ff6b6b'),
+              ],
+            }),
+            ui.View({
+              style: {
+                display: this.role.derive(r => r === 'admin' ? 'flex' : 'none'),
+                flexDirection: 'row', flexWrap: 'wrap',
+              },
+              children: [
+                this.targetButton('HEALTH', 'heal', 'rgba(125,255,166,0.2)', '#7dffa6', true),
+                this.targetButton('AMMO', 'ammo', 'rgba(125,255,166,0.2)', '#7dffa6', true),
+                this.targetButton('SPEED', 'speed', 'rgba(103,232,255,0.18)', '#67e8ff', true),
+                this.targetButton('+KILLS', 'boostKills', 'rgba(255,233,160,0.16)', '#ffe9a0', true),
+                this.targetButton('+HEADS', 'boostHeadshots', 'rgba(255,233,160,0.16)', '#ffe9a0', true),
+                this.targetButton('GO LOBBY', 'goLobby', 'rgba(103,232,255,0.18)', '#67e8ff', true),
+                this.targetButton('GO GAME', 'goGame', 'rgba(103,232,255,0.18)', '#67e8ff', true),
+                this.targetButton('RESET WAVE', 'resetSavedWave', 'rgba(255,176,32,0.2)', '#ffb020', true),
+                this.targetButton('RESET KILLS', 'resetKills', 'rgba(255,176,32,0.2)', '#ffb020', true),
+                this.targetButton('RESET HEADS', 'resetHeadshots', 'rgba(255,176,32,0.2)', '#ffb020', true),
+              ],
+            }),
+            ui.Text({
+              text: 'BANNED',
+              style: { color: '#ffe9a0', fontSize: 13, fontWeight: 'bold', marginTop: 6, marginBottom: 4 },
+            }),
+            ui.Text({
+              text: this.banned.derive(list => list.length === 0 ? '(none)' : ''),
+              style: { color: 'rgba(255,255,255,0.5)', fontSize: 12, marginBottom: 4 },
+            }),
+            ui.ScrollView({
+              style: { height: 80 },
+              children: [
+                ui.DynamicList({
+                  data: this.banned,
+                  renderItem: (name: string) => this.bannedRow(name),
                 }),
               ],
             }),
@@ -214,12 +276,12 @@ export class HUD_AdminMenu {
           ],
         }),
         ui.View({
-          style: { display: this.tab.derive(t => t === 'tools' ? 'flex' : 'none'), flexDirection: 'column' },
+          style: {
+            display: this.tab.derive(t => t === 'tools' ? 'flex' : 'none'),
+            flexDirection: 'column',
+          },
           children: [
-            this.actionButton('RESET MY SAVED WAVE', 'resetSavedWave', 'rgba(255,176,32,0.2)', '#ffb020'),
-            this.actionButton('RESET MY KILLS', 'resetKills', 'rgba(255,176,32,0.2)', '#ffb020'),
-            this.actionButton('RESET MY HEADSHOTS', 'resetHeadshots', 'rgba(255,176,32,0.2)', '#ffb020'),
-            this.actionButton('GLOBAL STATS RESET', 'globalReset', 'rgba(255,107,107,0.22)', '#ff6b6b'),
+            this.actionButton('GLOBAL STATS RESET', 'globalReset', 'rgba(255,107,107,0.22)', '#ff6b6b', true),
             ui.Text({
               text: 'Dangerous buttons ask for a second tap.',
               style: { color: 'rgba(255,255,255,0.55)', fontSize: 11, marginTop: 4 },
@@ -239,27 +301,30 @@ export class HUD_AdminMenu {
   }
 
   private playerRow(row: AdminMenuRow): ui.UINode {
-    return ui.View({
+    return ui.Pressable({
+      ...this.press((c: hz.Player) => this.parent.adminMenuSelectPlayer(c, row.name)),
       style: {
-        flexDirection: 'column', padding: 6, marginBottom: 4,
-        backgroundColor: 'rgba(255,255,255,0.06)', borderRadius: 6,
+        padding: 8, marginBottom: 4, borderRadius: 6,
+        backgroundColor: row.selected ? 'rgba(255,233,160,0.22)' : 'rgba(255,255,255,0.06)',
       },
       children: [
-        ui.Text({ text: row.name, style: { color: '#fff', fontSize: 13, marginBottom: 4 } }),
-        ui.View({
-          style: { flexDirection: 'row', alignItems: 'center' },
-          children: [
-            ui.Pressable({
-              ...this.press((c: hz.Player) => this.parent.jokeMenuRequest(c, 'lobby', row.name)),
-              style: this.buttonStyle('rgba(103,232,255,0.18)'),
-              children: [ui.Text({ text: 'LOBBY', style: { color: '#67e8ff', fontSize: 11, fontWeight: 'bold' } })],
-            }),
-            ui.Pressable({
-              ...this.press((c: hz.Player) => this.parent.jokeMenuRequest(c, 'down', row.name)),
-              style: this.buttonStyle('rgba(255,176,32,0.2)'),
-              children: [ui.Text({ text: 'DOWN', style: { color: '#ffb020', fontSize: 11, fontWeight: 'bold' } })],
-            }),
-          ],
+        ui.Text({
+          text: row.selected ? row.name + '  •' : row.name,
+          style: { color: row.selected ? '#ffe9a0' : '#fff', fontSize: 13, fontWeight: 'bold' },
+        }),
+      ],
+    });
+  }
+
+  private bannedRow(name: string): ui.UINode {
+    return ui.View({
+      style: this.rowStyle(),
+      children: [
+        ui.Text({ text: name, style: { color: '#fff', fontSize: 13, flexGrow: 1 } }),
+        ui.Pressable({
+          ...this.press((c: hz.Player) => this.parent.adminMenuUnban(c, name)),
+          style: this.buttonStyle('rgba(125,255,166,0.25)'),
+          children: [ui.Text({ text: 'UNBAN', style: { color: '#7dffa6', fontSize: 12, fontWeight: 'bold' } })],
         }),
       ],
     });

@@ -1130,7 +1130,7 @@ class WaveManager extends hz.Component<typeof WaveManager> {
    */
   private onWaveReset(data: { player: hz.Player }): void {
     if (!this.isServer()) return;
-    if (!data || !AccessControl.canRunAdminTools(this.world, data.player)) return;
+    if (!data || !AccessControl.canRunModCommands(this.world, data.player)) return;
     this.resetCurrentWave();
   }
 
@@ -1170,9 +1170,10 @@ class WaveManager extends hz.Component<typeof WaveManager> {
    */
   private onWaveSkip(data: { player: hz.Player, targetWave?: number }): void {
     if (!this.isServer()) return;
-    if (!AccessControl.canRunAdminTools(this.world, data.player)) return;
+    if (!AccessControl.canRunModCommands(this.world, data.player)) return;
 
     const target = data && typeof data.targetWave === 'number' ? Math.floor(data.targetWave) : 0;
+    if (target > 0 && !AccessControl.canRunAdminCommands(this.world, data.player)) return;
     console.log("[WaveManager] Skip from Wave " + wave + (target > 0 ? " to Wave " + target : " to next wave"));
 
     // Stop and Clear
