@@ -16,12 +16,12 @@ import { GameConfig } from 'GameConfig';
 /** Full admin access (can do everything) */
 export const ADMINS: string[] = [
   "Eliminater74",
+  "bummertownbum",
 ];
 
 /** Creators and moderators. Keep this in sync with GameConfig.MODERATOR_LIST. */
 export const MODS: string[] = [
   "EliminatorPK",
-  "bummertownbum",
 ];
 
 /** World editors (can edit but limited powers) */
