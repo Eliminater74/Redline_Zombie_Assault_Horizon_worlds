@@ -1,6 +1,42 @@
 # Redline: Zombie Assault — Changelog
 
-**Current world version:** v27.1.0 (December 21, 2026)
+**Current world version:** v27.1.1 (December 21, 2026)
+
+## [27.1.1] — 2026-12-21
+
+This release adds the match-flow and HUD work after v27.1.0: ready-up start, wave intro and recap, co-op second-wind callouts, later-wave zombie mix, proximity heartbeat, joke-list mod tools, and a more reliable behind-head menu gesture.
+
+### Features
+- **Wave intro card.** Each new wave shows a center HUD card for about 3 seconds. A normal wave shows `WAVE N`. A boss wave shows `BOSS WAVE N`, the boss name, and the trait. The card hides when the match ends.
+- **Wave recap.** A cleared wave shows the wave time, that player's kills, and that player's headshots. Living players still get the small heal on the same popup. Downed players who played the match get the recap without the heal.
+- **Ready-up start.** Each player readies by stepping on the start pad. The match starts when every player in the world is ready, or after 20 seconds so one AFK player cannot block the lobby. A solo player still starts as soon as they ready. The start sign shows `READY n/m` and the seconds left.
+- **Clearer co-op second-wind rules.** At match start everyone sees that downed players return next wave and the last one standing gets one second wind. Downed players are told they return next wave. The last standing player sees `SECOND WIND READY`, then `SECOND WIND USED` after the half-health save.
+- **Tougher zombie mix on later waves.** Early waves stay mostly male and female, with a few skeletons. Henchman and samurai start showing up after wave 3. Lich normals start after wave 4. From wave 8 on, those tougher types take most of the pool. Boss waves still pick one boss separately.
+- **Proximity heartbeat.** HUD has an optional `heartbeatSFX` AudioGizmo. While a zombie is within 20 m, that player hears a pulse that gets faster and louder as the zombie closes in. Friendly players nearby do not trigger it. If `heartbeatSFX` is unassigned, the sensor stays visual only.
+- **Mod-only debug toggle.** The live spawn overlay starts off. A DEBUG button on the Joke List menu turns it on or off for that mod only.
+- **Joke List lobby and down.** Each online row has LOBBY and DOWN. The server still requires an open joke menu and a mod check. Mods can act on regular players. Only the admin can moderate a mod. Nobody can moderate themselves or the admin.
+
+### Bug Fixes
+- **Joke List gesture.** The open pose is now the left hand behind the head. The check uses the head axes, allows the hand to sit on the left or the center-back, and keeps a wider near-head range. The clock tick also polls the gesture if the 100 ms interval drops.
+- **Ready-up start** ignores a bare `requestStart`, because that event has no player to check. Admin reset still starts immediately.
+- **Wave recap counts** snapshot if the next wave starts before the clear event is handled. Skip and reset do not reuse that snapshot for a later clear.
+- **Later-wave mix preload** rebuilds the idle pool for the next wave during the clear gap.
+
+### Other
+- **Noesis HUD notes** are saved in `NOESIS_HUD.md`. The current Custom UI HUD stays in place.
+- **LevelManager** dropped unused global-reset and previous-wave death-sequence tracking.
+- **GameConfig.MODERATOR_LIST** again lists `SouthernRebelTX` and `Crowe.775`. `AccessControl.MODS` still lists `EliminatorPK` and `bummertownbum`. The joke-menu gesture allows either list.
+
+### Editor setup
+- Keep the existing HUD Custom UI. No second Custom UI is needed for the Joke List menu.
+- For Joke List buttons, set that HUD Custom UI to Interactive, with Raycast on for VR.
+- Assign an AudioGizmo to HUD `heartbeatSFX` if you want the proximity heartbeat. Leave it empty to keep the sensor visual only.
+
+### In-world changelog sign
+- `Changelog.ts` lists one player note per line for v27.1.1.
+- The sign still shows 5 notes per page, holds each page for `holdSeconds` (default 8), then loops.
+
+---
 
 ## [27.1.0] — 2026-12-21
 

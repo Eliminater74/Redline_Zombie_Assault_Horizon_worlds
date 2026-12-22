@@ -7,15 +7,26 @@
 [![Repo Size](https://img.shields.io/github/repo-size/Eliminater74/Redline_Zombie_Assault_Horizon_worlds?style=flat&color=orange)](https://github.com/Eliminater74/Redline_Zombie_Assault_Horizon_worlds)
 [![TypeScript](https://img.shields.io/badge/TypeScript-4.7.4-3178C6?style=flat&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Platform](https://img.shields.io/badge/Platform-Meta%20Horizon%20Worlds-blueviolet?style=flat&logo=meta)](https://www.meta.com/horizon-worlds/)
-[![Version](https://img.shields.io/badge/Version-v27.1.0-red?style=flat)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-v27.1.1-red?style=flat)](CHANGELOG.md)
 
 A wave-based zombie survival game built in [Meta Horizon Worlds](https://www.meta.com/horizon-worlds/). Fight through endless waves of increasingly aggressive zombies, earn XP, level up, and compete on five separate leaderboards.
 
-**Current Version:** v27.1.0 (December 21, 2026)
+**Current Version:** v27.1.1 (December 21, 2026)
 
 **TypeScript:** 4.7.4 — the Horizon desktop editor compiles the test build with this version. It was checked on December 13 and left unchanged.
 
 ---
+
+## What's New — v27.1.1
+
+- **Wave intro card** — each wave opens with WAVE N. Boss waves also show the boss name and trait.
+- **Wave recap** — a cleared wave shows time, your kills, and your headshots, plus the small heal.
+- **Ready-up start** — step on the start pad to ready. The match starts when everyone is ready, or after 20 seconds.
+- **Second wind rules** — downed players return next wave. The last living player gets one second wind.
+- **Tougher later waves** — later waves bring more skeletons, henchmen, samurai, and liches.
+- **Proximity heartbeat** — optional HUD `heartbeatSFX` plays when a zombie is within 20 m.
+- **Joke List** — left hand behind the head opens the menu. Mods can toggle spawn counts, and use LOBBY or DOWN on a player.
+- **Changelog sign** — v27.1.1 notes play page by page, 5 notes at a time.
 
 ## What's New — v27.1.0
 

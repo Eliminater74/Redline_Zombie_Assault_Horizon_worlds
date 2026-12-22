@@ -20,29 +20,20 @@ class Changelog extends hz.Component<typeof Changelog> {
     holdSeconds: { type: hz.PropTypes.Number, default: 8 },
   };
 
-  private readonly version = 'v27.1.0';
+  private readonly version = 'v27.1.1';
   private readonly date = 'December 21, 2026';
 
   /** One user-friendly note per line. The sign groups these into pages. */
   private readonly notes: string[] = [
-    "• Gun and knife hits are checked on the server. Made-up damage is ignored.",
-    "• Knife kills now count for kills, XP, and clearing the wave.",
-    "• Late joiners see the live wave on the HUD.",
-    "• Highest Wave saves only if you spawned into that match.",
-    "• Stand still and you see MOVE OR ZOMBIES WILL IGNORE YOU. Look, shoot, or get hit to stay active.",
-    "• YOUR STATS now shows Best Streak and Waves Survived.",
-    "• The session clock starts when you join the world.",
-    "• Spawn counts stay off the player HUD. Mods can see the live counts.",
-    "• Admins and mods: put your left hand behind the left side of your head to open the Joke List menu.",
-    "• The Joke List menu opens for every admin and mod, and closes the same way.",
-    "• If you are on the joke list and get put down, you see who killed you.",
-    "• After that kill message, you move to a new spot.",
-    "• The next wave loads during the clear gap, so the next fight starts sooner.",
-    "• A zombie that stays stuck after a teleport is recycled.",
-    "• Freeze recovery tries the lobby, then a dead spawn, if the first spot fails.",
-    "• The admin portal opens for any nearby authorized player.",
-    "• The joke target prop list starts empty. The saved mod list still applies.",
-    "• YOUR STATS hides while the Joke List menu is open.",
+    "• Each wave starts with a WAVE card. Boss waves also show the name and trait.",
+    "• A cleared wave shows the time, your kills, and your headshots.",
+    "• Step on the start pad to ready up. The match starts when everyone is ready, or after 20 seconds.",
+    "• Downed players return next wave. The last living player gets one second wind.",
+    "• Later waves bring more skeletons, henchmen, samurai, and liches.",
+    "• A heartbeat plays when a zombie is close, if that sound is assigned on the HUD.",
+    "• Admins and mods: put your left hand behind your head to open the Joke List menu.",
+    "• Mods can turn spawn counts on or off from the Joke List menu. Players never see those counts.",
+    "• Joke List rows have LOBBY and DOWN. Mods can use them on regular players.",
     "• This sign plays in pages, so every note gets time to read.",
   ];
 

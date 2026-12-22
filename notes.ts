@@ -26,7 +26,9 @@ class Notes extends hz.Component<typeof Notes> {
             "   gives a 3 minute speed boost,\n" +
             "   and adds 1,500 XP.\n" +
             "   If you go down, you come back on the next wave.\n" +
-            "   Clearing a wave gives you a bit more health back.\n\n" +
+            "   The last living player gets one second wind.\n" +
+            "   Clearing a wave gives you a bit more health back.\n" +
+            "   Step on the start pad to ready up.\n\n" +
             "5. Zombies that catch on a door or wall are pulled back onto the floor.\n" +
             "   They walk toward you.\n" +
             "   A new one stands still for 3 seconds,\n" +
@@ -40,7 +42,7 @@ class Notes extends hz.Component<typeof Notes> {
             "   You move faster for 2 minutes. Popup says SPEED 2:00.\n" +
             "   Grabbing another one refreshes the 2 minutes.\n" +
             "   When someone grabs one, it disappears for everyone.\n\n" +
-            "Build v27.1.0 — TypeScript 4.7.4\n" +
+            "Build v27.1.1 — TypeScript 4.7.4\n" +
             "(The Horizon desktop editor compiles with 4.7.4.)\n\n" +
             "(These are known Horizon bugs being worked around. Thanks for your patience!)"
         );
