@@ -4,12 +4,12 @@
 
 ## [27.1.1] — 2026-12-21
 
-This release adds the match-flow and HUD work after v27.1.0: ready-up start, wave intro and recap, co-op second-wind callouts, later-wave zombie mix, proximity heartbeat, joke-list mod tools, and a more reliable behind-head menu gesture.
+This release adds the match-flow and HUD work after v27.1.0: wave intro and recap, co-op second-wind callouts, later-wave zombie mix, proximity heartbeat, joke-list mod tools, and a more reliable behind-head menu gesture. Start is immediate again, and a player who joins during a match still enters on the next wave.
 
 ### Features
 - **Wave intro card.** Each new wave shows a center HUD card for about 3 seconds. A normal wave shows `WAVE N`. A boss wave shows `BOSS WAVE N`, the boss name, and the trait. The card hides when the match ends.
 - **Wave recap.** A cleared wave shows the wave time, that player's kills, and that player's headshots. Living players still get the small heal on the same popup. Downed players who played the match get the recap without the heal.
-- **Ready-up start.** Each player readies by stepping on the start pad. The match starts when every player in the world is ready, or after 20 seconds so one AFK player cannot block the lobby. A solo player still starts as soon as they ready. The start sign shows `READY n/m` and the seconds left.
+- **Solo start and late join.** Any player on the start pad starts the match. A player who joins while a match is running waits at dead spawn and enters on the next wave.
 - **Clearer co-op second-wind rules.** At match start everyone sees that downed players return next wave and the last one standing gets one second wind. Downed players are told they return next wave. The last standing player sees `SECOND WIND READY`, then `SECOND WIND USED` after the half-health save.
 - **Tougher zombie mix on later waves.** Early waves stay mostly male and female, with a few skeletons. Henchman and samurai start showing up after wave 3. Lich normals start after wave 4. From wave 8 on, those tougher types take most of the pool. Boss waves still pick one boss separately.
 - **Proximity heartbeat.** HUD has an optional `heartbeatSFX` AudioGizmo. While a zombie is within 20 m, that player hears a pulse that gets faster and louder as the zombie closes in. Friendly players nearby do not trigger it. If `heartbeatSFX` is unassigned, the sensor stays visual only.
@@ -18,7 +18,7 @@ This release adds the match-flow and HUD work after v27.1.0: ready-up start, wav
 
 ### Bug Fixes
 - **Joke List gesture.** The open pose is now the left hand behind the head. The check uses the head axes, allows the hand to sit on the left or the center-back, and keeps a wider near-head range. The clock tick also polls the gesture if the 100 ms interval drops.
-- **Ready-up start** ignores a bare `requestStart`, because that event has no player to check. Admin reset still starts immediately.
+- **Lobby spawn hold** no longer pulls a starter or a next-wave joiner back onto the lobby deck. Match start cancels those join retries.
 - **Wave recap counts** snapshot if the next wave starts before the clear event is handled. Skip and reset do not reuse that snapshot for a later clear.
 - **Later-wave mix preload** rebuilds the idle pool for the next wave during the clear gap.
 

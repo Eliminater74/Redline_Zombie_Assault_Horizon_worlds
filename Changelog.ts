@@ -27,7 +27,7 @@ class Changelog extends hz.Component<typeof Changelog> {
   private readonly notes: string[] = [
     "• Each wave starts with a WAVE card. Boss waves also show the name and trait.",
     "• A cleared wave shows the time, your kills, and your headshots.",
-    "• Step on the start pad to ready up. The match starts when everyone is ready, or after 20 seconds.",
+    "• Any player can step on the start pad to begin. Join during a match and you enter next wave.",
     "• Downed players return next wave. The last living player gets one second wind.",
     "• Later waves bring more skeletons, henchmen, samurai, and liches.",
     "• A heartbeat plays when a zombie is close, if that sound is assigned on the HUD.",

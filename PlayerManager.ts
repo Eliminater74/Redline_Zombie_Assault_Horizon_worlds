@@ -9,7 +9,9 @@ import {
   playerHealthMap,
   ignoredPlayerIds,
   playedThisMatch,
+  playerLookupMap,
   setAlivePlayers,
+  setMatchPlaying,
   updatePlayerSnapshot,
   removePlayerSnapshot,
   clearPlayerSnapshots,
@@ -85,12 +87,6 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
   private playing: boolean = false;
   private currentWave = 1; 
   private forceEndTimer: number | null = null;
-  /** Players who stepped on the start pad. Match starts when everyone is ready, or when the timer ends. */
-  private readyIds = new Set<number>();
-  private readyTimeout: number | null = null;
-  private readyTick: number | null = null;
-  private readyEndsAt = 0;
-  private readonly readyTimeoutMs = 20000;
   
   // PERSISTENCE KEYS (Managed by GameConfig)
   private get KILLS_KEY() { return GameConfig.KILLS_KEY; } 
@@ -296,7 +292,8 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
         this.props.startButton,
         hz.CodeBlockEvents.OnPlayerEnterTrigger,
         (player: hz.Player) => {
-             this.onStartPad(player);
+             // Any player hitting start triggers game for everyone on platform
+             this.sendNetworkBroadcastEvent(Events.requestStart, {});
         }
       );
     }
@@ -304,6 +301,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     this.connectNetworkBroadcastEvent(Events.requestStart, this.onRequestStart.bind(this));
     this.connectLocalBroadcastEvent(Events.requestGameReset, this.onRequestGameReset.bind(this));
     this.connectNetworkBroadcastEvent(Events.startGame, this.onStartGame.bind(this));
+    this.connectNetworkBroadcastEvent(Events.endGame, this.onEndGame.bind(this));
     
     this.connectLocalBroadcastEvent(Events.hitPlayer, this.hitPlayer.bind(this));
     this.connectLocalBroadcastEvent(Events.attackSFX, this.attackSFX.bind(this));
@@ -998,99 +996,37 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
   }
 
   onRequestStart() {
-      // Start now goes through the pad ready-up. A bare requestStart has no player
-      // and must not skip that check.
-      return;
+      if (!this.isServer()) return;
+      if (this.playing) return;
+      this.sendNetworkBroadcastEvent(Events.startGame, {});
   }
 
-  /** Players currently in the world, excluding the server player. */
-  private lobbyPlayers(): hz.Player[] {
-    const serverId = this.world.getServerPlayer().id;
-    return this.world.getPlayers().filter(p => p.id !== serverId);
+  /** Latest wrapper for this player. Horizon can replace the join-time object. */
+  private livePlayer(player: hz.Player): hz.Player | null {
+    const cached = playerLookupMap.get(player.id);
+    if (cached) {
+      try { if (cached.isValidReference.get()) return cached; } catch { }
+    }
+    const found = this.world.getPlayers().find(p => p.id === player.id);
+    if (found) {
+      try { if (found.isValidReference.get()) return found; } catch { }
+    }
+    try { if (player.isValidReference.get()) return player; } catch { }
+    return null;
   }
 
-  private readyCount(): { ready: number, total: number } {
-    const players = this.lobbyPlayers();
-    let ready = 0;
-    for (let i = 0; i < players.length; i++) {
-      if (this.readyIds.has(players[i].id)) ready++;
+  /** Keep a mid-match joiner on dead spawn through Horizon's late body drop. */
+  private holdLateJoiner(player: hz.Player): void {
+    const delays = [0, 1500, 3000, 5000];
+    for (let i = 0; i < delays.length; i++) {
+      this.pendingTimers.push(this.async.setTimeout(() => {
+        if (!this.playing) return;
+        const live = this.livePlayer(player);
+        if (!live) return;
+        if (alivePlayerIds.has(live.id)) return;
+        this.props.deadSpawn?.as(hz.SpawnPointGizmo)?.teleportPlayer(live);
+      }, delays[i]));
     }
-    return { ready, total: players.length };
-  }
-
-  private refreshReadyText(): void {
-    if (this.playing || this.readyIds.size === 0) {
-      if (!this.playing) this.updateText('Start Game');
-      return;
-    }
-    const counts = this.readyCount();
-    const left = Math.max(0, Math.ceil((this.readyEndsAt - Date.now()) / 1000));
-    this.updateText('READY ' + counts.ready + '/' + counts.total + '  ' + left + 's');
-  }
-
-  private clearReadyUp(): void {
-    this.readyIds.clear();
-    this.readyEndsAt = 0;
-    if (this.readyTimeout !== null) {
-      this.async.clearTimeout(this.readyTimeout);
-      this.readyTimeout = null;
-    }
-    if (this.readyTick !== null) {
-      this.async.clearInterval(this.readyTick);
-      this.readyTick = null;
-    }
-  }
-
-  private beginMatchFromReady(): void {
-    if (this.playing) return;
-    this.clearReadyUp();
-    this.sendNetworkBroadcastEvent(Events.startGame, {});
-  }
-
-  private tryStartIfAllReady(): void {
-    const counts = this.readyCount();
-    if (counts.total > 0 && counts.ready >= counts.total) {
-      this.beginMatchFromReady();
-    }
-  }
-
-  /**
-   * Start pad ready-up. One player stepping on the pad no longer starts the match
-   * for everyone. The match starts when every player is ready, or after 20 seconds
-   * so one AFK player cannot block the lobby.
-   */
-  private onStartPad(player: hz.Player): void {
-    if (!this.isServer() || this.playing) return;
-    if (!player || player.id === this.world.getServerPlayer().id) return;
-    try { if (!player.isValidReference.get()) return; } catch { return; }
-
-    const already = this.readyIds.has(player.id);
-    this.readyIds.add(player.id);
-
-    if (this.readyTimeout === null) {
-      this.readyEndsAt = Date.now() + this.readyTimeoutMs;
-      this.readyTimeout = this.async.setTimeout(() => {
-        this.readyTimeout = null;
-        if (this.playing || this.readyIds.size === 0) return;
-        this.beginMatchFromReady();
-      }, this.readyTimeoutMs);
-      this.readyTick = this.async.setInterval(() => {
-        this.refreshReadyText();
-      }, 1000);
-    }
-
-    const counts = this.readyCount();
-    this.refreshReadyText();
-    if (!already) {
-      let name = 'A PLAYER';
-      try { name = player.name.get(); } catch { }
-      const line = name.toUpperCase() + ' READY  ' + counts.ready + '/' + counts.total;
-      const players = this.lobbyPlayers();
-      for (let i = 0; i < players.length; i++) {
-        this.popup(players[i], line, 2, 'info');
-      }
-    }
-    this.tryStartIfAllReady();
   }
 
   onRequestGameReset(data: { playerName: string }) {
@@ -1120,7 +1056,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
 
     this.currentWave = 1;
     this.playing = true;
-    this.clearReadyUp();
+    setMatchPlaying(true);
     this.jokeHp.clear();
     this.lastJokeHitSeq.clear();
     
@@ -1179,6 +1115,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
   onSyncState(data: { wave: number, isPlaying: boolean }) {
       this.currentWave = data.wave;
       this.playing = data.isPlaying;
+      setMatchPlaying(data.isPlaying);
 
       if (this.playing) {
           this.updateText('Wait For Next Wave');
@@ -1186,17 +1123,24 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
   }
 
   spawnPlayerAlive(player: hz.Player) {
-    playedThisMatch.add(player.id);
+    const live = this.livePlayer(player) ?? player;
+    playedThisMatch.add(live.id);
     if (this.aliveSpawnPoints.length > 0) {
         const rand = Math.floor(Math.random() * this.aliveSpawnPoints.length);
-        this.aliveSpawnPoints[rand].as(hz.SpawnPointGizmo)?.teleportPlayer(player);
+        this.aliveSpawnPoints[rand].as(hz.SpawnPointGizmo)?.teleportPlayer(live);
     }
     // this.props.aliveSpawn?.as(hz.SpawnPointGizmo)?.teleportPlayer(player); // Deprecated
-    this.setPlayerHealth(player, 20);
+    this.setPlayerHealth(live, 20);
     
     if (this.props.HUD) {
-        this.sendNetworkEvent(this.props.HUD, Events.viewHealth, { health: 20, player });
+        this.sendNetworkEvent(this.props.HUD, Events.viewHealth, { health: 20, player: live });
     }
+  }
+
+  /** Clients hear endGame too, so lobby placement can start again after a match. */
+  onEndGame() {
+    this.playing = false;
+    setMatchPlaying(false);
   }
 
   onFreezeRecovery(data: { player: hz.Player }): void {
@@ -1399,6 +1343,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     this.sendNetworkBroadcastEvent(Events.endGame, {});
     this.clearSecondWindHud();
     this.playing = false;
+    setMatchPlaying(false);
     playedThisMatch.clear();
     this.clearAllSpeedTimers();
 
@@ -1407,7 +1352,6 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
         this.forceEndTimer = null;
     }
 
-    this.clearReadyUp();
     this.updateText('Start Game');
 
     // Teleport all players to lobby
@@ -1439,12 +1383,15 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     const serverPlayerId = this.world.getServerPlayer().id;
 
     this.initialPlayers.forEach(player => {
-      if (player.id === serverPlayerId) return;
-      if (!alivePlayerIds.has(player.id)) {
-        this.spawnPlayerAlive(player);
-        alivePlayers.push(player);
-        alivePlayerIds.add(player.id);
-        this.popup(player, "YOU'RE BACK", 2, 'back');
+      const live = this.livePlayer(player);
+      if (!live) return;
+      if (live.id === serverPlayerId) return;
+      if (!alivePlayerIds.has(live.id)) {
+        const firstJoin = !playedThisMatch.has(live.id);
+        this.spawnPlayerAlive(live);
+        alivePlayers.push(live);
+        alivePlayerIds.add(live.id);
+        this.popup(live, firstJoin ? "YOU'RE IN" : "YOU'RE BACK", 2, 'back');
       }
     });
     this.refreshSecondWindHud();
@@ -1591,7 +1538,8 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
         this.sendNetworkBroadcastEvent(Events.playerJoined, { name: player.name.get() });
 
         if (this.playing) {
-            this.props.deadSpawn?.as(hz.SpawnPointGizmo)?.teleportPlayer(player);
+            this.holdLateJoiner(player);
+            this.popup(player, "YOU JOIN NEXT WAVE", 3, 'info');
             
             this.sendNetworkBroadcastEvent(Events.syncState, { 
                 wave: this.currentWave, 
@@ -1699,21 +1647,12 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
             this.sendPlayerStats(player);
         }, 1500)); // 1.5s delay to allow visits to load from WelcomeSign event
 
-        if (!this.playing && this.readyIds.size > 0) this.refreshReadyText();
     }
   }
 
   playerExit(player: hz.Player) {
     if (!this.isServer()) return;
     removePlayerSnapshot(player.id);
-    this.readyIds.delete(player.id);
-    if (!this.playing && this.readyIds.size === 0) {
-      this.clearReadyUp();
-      this.updateText('Start Game');
-    } else if (!this.playing && this.readyIds.size > 0) {
-      this.refreshReadyText();
-      this.tryStartIfAllReady();
-    }
     this.clearSpeedArm(player.id);
     this.clearSpeedTimer(player.id);
 

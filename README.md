@@ -21,7 +21,7 @@ A wave-based zombie survival game built in [Meta Horizon Worlds](https://www.met
 
 - **Wave intro card** — each wave opens with WAVE N. Boss waves also show the boss name and trait.
 - **Wave recap** — a cleared wave shows time, your kills, and your headshots, plus the small heal.
-- **Ready-up start** — step on the start pad to ready. The match starts when everyone is ready, or after 20 seconds.
+- **Start and late join** — any player can step on the start pad to begin. A player who joins during a match enters on the next wave.
 - **Second wind rules** — downed players return next wave. The last living player gets one second wind.
 - **Tougher later waves** — later waves bring more skeletons, henchmen, samurai, and liches.
 - **Proximity heartbeat** — optional HUD `heartbeatSFX` plays when a zombie is within 20 m.

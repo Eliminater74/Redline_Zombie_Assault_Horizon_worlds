@@ -1,5 +1,7 @@
 import * as hz from 'horizon/core';
 import { AccessControl } from 'AccessControl';
+import { Events } from 'Events';
+import { matchPlaying } from 'GameState';
 import { holdMovingDecks, movingDecks } from 'MovingPlatform';
 
 /**
@@ -15,6 +17,11 @@ import { holdMovingDecks, movingDecks } from 'MovingPlatform';
  *
  * Editors are still placed on join. The catch zone below the platform
  * does not pull editors back, so they can walk the lower world.
+ *
+ * Join placement is for the lobby only. A match start cancels those
+ * retries so a player who already spawned into the fight is not pulled
+ * back onto the deck. A player who joins during a match is left for
+ * PlayerManager, which holds them at dead spawn until the next wave.
  */
 class LobbySpawnGuard extends hz.Component<typeof LobbySpawnGuard> {
   static propsDefinition = {
@@ -79,6 +86,10 @@ class LobbySpawnGuard extends hz.Component<typeof LobbySpawnGuard> {
       }
     );
 
+    // Match start moves everyone into the arena. Stop lobby retries first.
+    this.connectNetworkBroadcastEvent(Events.startGame, () => this.clearAllPending());
+    this.connectNetworkBroadcastEvent(Events.endGame, () => this.clearAllPending());
+
     // 2. Catch zone for fallen players
     if (this.props.catchZone) {
       this.connectCodeBlockEvent(
@@ -107,6 +118,11 @@ class LobbySpawnGuard extends hz.Component<typeof LobbySpawnGuard> {
       if (player.id === this.world.getServerPlayer().id) return;
     } catch { return; }
 
+    // Mid-match joiners wait at dead spawn and enter on the next wave.
+    // Lobby retries would yank them off that wait spot, and would also
+    // yank a starter back out of the arena if they began within 11 seconds.
+    if (matchPlaying) return;
+
     // The engine places the body again after the first teleport, onto the
     // roof, once the deck has already moved. Hold the floor and keep
     // putting them back until that second drop is over.
@@ -117,6 +133,7 @@ class LobbySpawnGuard extends hz.Component<typeof LobbySpawnGuard> {
     for (let i = 0; i < delays.length; i++) {
       const pick = i === 0;
       const timer = this.async.setTimeout(() => {
+        if (matchPlaying) return;
         try { if (!player.isValidReference.get()) return; } catch { return; }
         this.teleportToLobby(player, pick);
       }, delays[i]);
@@ -133,8 +150,15 @@ class LobbySpawnGuard extends hz.Component<typeof LobbySpawnGuard> {
     this.pendingSpawns.delete(playerId);
   }
 
+  private clearAllPending() {
+    const ids: number[] = [];
+    this.pendingSpawns.forEach((_timers, playerId) => ids.push(playerId));
+    for (let i = 0; i < ids.length; i++) this.clearPending(ids[i]);
+  }
+
   private rescuePlayer(player: hz.Player) {
     if (this.isEditor(player)) return; // Editors can go anywhere
+    if (matchPlaying) return; // In-match falls are not a lobby rescue
 
     // Player fell into catch zone - teleport them back onto the deck.
     this.teleportToLobby(player, true);

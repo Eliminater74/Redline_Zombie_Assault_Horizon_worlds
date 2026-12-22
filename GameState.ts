@@ -17,6 +17,12 @@ export let playerLookupMap = new Map<number, hz.Player>(); // Player ID -> lates
 export let playerPositionCache = new Map<number, hz.Vec3>(); // Player ID -> latest cached position
 /** Players who were spawned into the current match. Spectators and late joiners stay out until they spawn in. */
 export let playedThisMatch = new Set<number>();
+/** True while a match is running. Lobby placement must not pull players out of the fight. */
+export let matchPlaying = false;
+
+export function setMatchPlaying(playing: boolean): void {
+    matchPlaying = playing;
+}
 
 export function setAlivePlayers(players: hz.Player[]) {
     alivePlayers = players;

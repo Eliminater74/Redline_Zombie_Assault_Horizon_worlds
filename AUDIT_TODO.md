@@ -76,7 +76,7 @@ Work top to bottom. Check a box when that stage is committed.
 - [ ] Headshots-only bonus round
 - [x] Tougher zombie mix on later waves
 - [ ] Spectator HUD for downed players
-- [x] Ready-up start
+- [ ] Ready-up start
 - [ ] Low-ammo / last-zombie audio
 - [ ] Music intensity from remaining zombie count
 - [x] Proximity heartbeat

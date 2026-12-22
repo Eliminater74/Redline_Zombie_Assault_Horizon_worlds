@@ -31,7 +31,7 @@ class Notes extends hz.Component<typeof Notes> {
     "• Every 5th wave has one giant boss. The body is a random zombie each time.",
     "• Wave 5 is still named THE BUTCHER. The kill restores full health, 3 minutes of speed, and 1,500 XP.",
     "• If you go down, you come back next wave. The last living player gets one second wind.",
-    "• Clearing a wave gives a bit more health. Step on the start pad to ready up.",
+    "• Clearing a wave gives a bit more health. Any player can step on the start pad to begin.",
     "• Zombies stuck on a door or wall are pulled back onto the floor. They walk toward you.",
     "• A new zombie stands still for 3 seconds, then the fight is on. A few come in at a time.",
     "• The clock starts on Eastern time. Step on the lobby clock pad to change your zone.",
