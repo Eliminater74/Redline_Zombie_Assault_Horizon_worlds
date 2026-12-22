@@ -2,7 +2,7 @@ import * as hz from 'horizon/core';
 import * as ui from 'horizon/ui';
 
 export type AdminMenuRow = { name: string; onList: boolean; selected: boolean };
-export type AdminMenuTab = 'match' | 'players' | 'jokes' | 'tools';
+export type AdminMenuTab = 'match' | 'self' | 'players' | 'jokes' | 'tools';
 
 /**
  * In-game staff menu.
@@ -89,6 +89,14 @@ export class HUD_AdminMenu {
     });
   }
 
+  private targetWideButton(label: string, action: string, bg: string, color: string): ui.UINode {
+    return ui.Pressable({
+      ...this.press((c: hz.Player) => this.parent.adminMenuTargetAction(c, action)),
+      style: this.wideButtonStyle(bg),
+      children: [ui.Text({ text: label, style: { color, fontSize: 13, fontWeight: 'bold' } })],
+    });
+  }
+
   private targetButton(label: string, action: string, bg: string, color: string, adminOnly: boolean = false): ui.UINode {
     return ui.View({
       style: { display: adminOnly ? this.role.derive(r => r === 'admin' ? 'flex' : 'none') : 'flex' },
@@ -142,6 +150,7 @@ export class HUD_AdminMenu {
           style: { flexDirection: 'row', flexWrap: 'wrap', marginBottom: 6 },
           children: [
             this.tabButton('match', 'MATCH'),
+            this.tabButton('self', 'ME', true),
             this.tabButton('players', 'PLAYERS'),
             this.tabButton('jokes', 'JOKES'),
             this.tabButton('tools', 'TOOLS', true),
@@ -175,18 +184,54 @@ export class HUD_AdminMenu {
           ],
         }),
         ui.View({
+          style: { display: this.tab.derive(t => t === 'self' ? 'flex' : 'none'), flexDirection: 'column' },
+          children: [
+            this.actionButton('FULL HEALTH', 'heal', 'rgba(125,255,166,0.2)', '#7dffa6', true),
+            this.actionButton('+1000 AMMO', 'ammo', 'rgba(125,255,166,0.2)', '#7dffa6', true),
+            this.actionButton('SPEED 2:00', 'speed', 'rgba(103,232,255,0.18)', '#67e8ff', true),
+            this.actionButton('+1000 KILLS', 'boostKills', 'rgba(255,233,160,0.16)', '#ffe9a0', true),
+            this.actionButton('+1000 HEADSHOTS', 'boostHeadshots', 'rgba(255,233,160,0.16)', '#ffe9a0', true),
+            this.actionButton('GO TO LOBBY', 'goLobby', 'rgba(103,232,255,0.18)', '#67e8ff', true),
+            this.actionButton('GO TO GAME', 'goGame', 'rgba(103,232,255,0.18)', '#67e8ff', true),
+          ],
+        }),
+        ui.View({
           style: { display: this.tab.derive(t => t === 'players' ? 'flex' : 'none'), flexDirection: 'column' },
           children: [
-            ui.Text({
-              text: 'PLAYERS ONLINE',
-              style: { color: '#ffe9a0', fontSize: 14, fontWeight: 'bold', marginBottom: 4 },
-            }),
             ui.Text({
               text: this.selectedName.derive(n => n ? 'SELECTED: ' + n : 'Tap a player, including yourself'),
               style: { color: '#fff', fontSize: 12, marginBottom: 6 },
             }),
+            ui.View({
+              style: {
+                display: this.role.derive(r => r === 'admin' ? 'flex' : 'none'),
+                flexDirection: 'column',
+                marginBottom: 6,
+              },
+              children: [
+                this.targetWideButton('SPEED 2:00', 'speed', 'rgba(103,232,255,0.18)', '#67e8ff'),
+                this.targetWideButton('FULL HEALTH', 'heal', 'rgba(125,255,166,0.2)', '#7dffa6'),
+                this.targetWideButton('+1000 AMMO', 'ammo', 'rgba(125,255,166,0.2)', '#7dffa6'),
+                ui.View({
+                  style: { flexDirection: 'row', flexWrap: 'wrap' },
+                  children: [
+                    this.targetButton('+KILLS', 'boostKills', 'rgba(255,233,160,0.16)', '#ffe9a0', true),
+                    this.targetButton('+HEADS', 'boostHeadshots', 'rgba(255,233,160,0.16)', '#ffe9a0', true),
+                    this.targetButton('GO LOBBY', 'goLobby', 'rgba(103,232,255,0.18)', '#67e8ff', true),
+                    this.targetButton('GO GAME', 'goGame', 'rgba(103,232,255,0.18)', '#67e8ff', true),
+                    this.targetButton('RESET WAVE', 'resetSavedWave', 'rgba(255,176,32,0.2)', '#ffb020', true),
+                    this.targetButton('RESET KILLS', 'resetKills', 'rgba(255,176,32,0.2)', '#ffb020', true),
+                    this.targetButton('RESET HEADS', 'resetHeadshots', 'rgba(255,176,32,0.2)', '#ffb020', true),
+                  ],
+                }),
+              ],
+            }),
+            ui.Text({
+              text: 'PLAYERS ONLINE',
+              style: { color: '#ffe9a0', fontSize: 14, fontWeight: 'bold', marginBottom: 4 },
+            }),
             ui.ScrollView({
-              style: { height: 150, marginBottom: 8 },
+              style: { height: 120, marginBottom: 8 },
               children: [
                 ui.DynamicList({
                   data: this.online,
@@ -201,24 +246,6 @@ export class HUD_AdminMenu {
                 this.targetButton('DOWN', 'down', 'rgba(255,176,32,0.2)', '#ffb020'),
                 this.targetButton('KICK', 'kick', 'rgba(255,107,107,0.22)', '#ff6b6b'),
                 this.targetButton('BAN', 'ban', 'rgba(255,107,107,0.22)', '#ff6b6b'),
-              ],
-            }),
-            ui.View({
-              style: {
-                display: this.role.derive(r => r === 'admin' ? 'flex' : 'none'),
-                flexDirection: 'row', flexWrap: 'wrap',
-              },
-              children: [
-                this.targetButton('HEALTH', 'heal', 'rgba(125,255,166,0.2)', '#7dffa6', true),
-                this.targetButton('AMMO', 'ammo', 'rgba(125,255,166,0.2)', '#7dffa6', true),
-                this.targetButton('SPEED', 'speed', 'rgba(103,232,255,0.18)', '#67e8ff', true),
-                this.targetButton('+KILLS', 'boostKills', 'rgba(255,233,160,0.16)', '#ffe9a0', true),
-                this.targetButton('+HEADS', 'boostHeadshots', 'rgba(255,233,160,0.16)', '#ffe9a0', true),
-                this.targetButton('GO LOBBY', 'goLobby', 'rgba(103,232,255,0.18)', '#67e8ff', true),
-                this.targetButton('GO GAME', 'goGame', 'rgba(103,232,255,0.18)', '#67e8ff', true),
-                this.targetButton('RESET WAVE', 'resetSavedWave', 'rgba(255,176,32,0.2)', '#ffb020', true),
-                this.targetButton('RESET KILLS', 'resetKills', 'rgba(255,176,32,0.2)', '#ffb020', true),
-                this.targetButton('RESET HEADS', 'resetHeadshots', 'rgba(255,176,32,0.2)', '#ffb020', true),
               ],
             }),
             ui.Text({

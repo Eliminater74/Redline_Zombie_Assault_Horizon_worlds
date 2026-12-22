@@ -235,7 +235,7 @@ class HUD_AdminMenuPanel extends ui.UIComponent<typeof HUD_AdminMenuPanel> {
     if (!this.pressOnce(player)) return;
     if (!this.canUseAdminMenu(player) || !this.menu) return;
     if (this.openIds.indexOf(player.id) === -1) return;
-    if (tab === 'tools' && !this.isAdminPlayer(player)) return;
+    if ((tab === 'tools' || tab === 'self') && !this.isAdminPlayer(player)) return;
     this.menu.tab.set(tab, [player]);
     this.menu.status.set('', [player]);
     if (tab === 'players' || tab === 'jokes') this.refreshOnline(player);
