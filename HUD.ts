@@ -1503,7 +1503,7 @@ export class HUD extends ui.UIComponent<typeof HUD> {
     return ui.View({
       style: {
         position: 'absolute',
-        bottom: phone ? '32%' : 124,
+        bottom: phone ? '31%' : 116,
         right: phone ? 4 : 8,
         flexDirection: 'column',
         alignItems: 'center',
