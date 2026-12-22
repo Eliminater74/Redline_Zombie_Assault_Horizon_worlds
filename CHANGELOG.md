@@ -22,6 +22,7 @@ This release adds the match-flow and HUD work after v27.1.0: wave intro and reca
 - **Wave spawn stall.** The later-wave mix rebuild was disposing the preloaded pool, so waves could sit at 0/0 while zombies downloaded again. The loaded pool now stays, and a start that arrives before WaveManager is ready waits and then begins.
 - **Zombie appear hold.** A new zombie no longer stands still for 3 seconds. It can walk after a short 0.4 second mesh wait.
 - **Zombie mix.** Later-wave weighting had dropped most types, so many waves spawned only male and female zombies. Every assigned type can spawn again.
+- **Lobby HUD spacing.** YOUR STATS sits 12 pixels higher. The clock sits 24 pixels lower.
 
 ### Other
 - **Noesis HUD notes** are saved in `NOESIS_HUD.md`. The current Custom UI HUD stays in place.
