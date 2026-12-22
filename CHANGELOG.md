@@ -31,7 +31,7 @@ This release adds the match-flow and HUD work after v27.1.0: wave intro and reca
 
 ### Editor setup
 - Keep the existing HUD Custom UI. No second Custom UI is needed for the Joke List menu.
-- For Joke List buttons, set that HUD Custom UI to Interactive, Non Blocking, with Raycast on for VR.
+- For Joke List buttons in VR, set that HUD Custom UI Input mode to Interactive, Blocking. Non Blocking draws the menu but does not take headset clicks. This editor has no Raycast row.
 - Assign an AudioGizmo to HUD `heartbeatSFX` if you want the proximity heartbeat. Leave it empty to keep the sensor visual only.
 
 ### In-world changelog sign
@@ -89,7 +89,7 @@ This release covers the script audit after v27.0.0: server authority, match save
 
 ### Editor setup
 - Keep the existing HUD Custom UI. No second Custom UI is needed for the Joke List menu.
-- For ADD / REMOVE / CLOSE, set that HUD Custom UI to Interactive, with Raycast on for VR.
+- For ADD / REMOVE / CLOSE in VR, set that HUD Custom UI Input mode to Interactive, Blocking. Non Blocking does not take headset clicks. This editor has no Raycast row.
 - `bestStreak` and `wavesSurvived` are PlayerData number variables. They are already in the world if those two were created.
 
 ### In-world changelog sign

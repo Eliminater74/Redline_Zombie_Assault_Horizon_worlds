@@ -95,7 +95,7 @@ The workable path:
 - Mods can see live spawn counts under the zombie counter.
 - YOUR STATS shows Best Streak and Waves Survived.
 - The Joke List menu opens when an admin or mod puts the left hand behind the left side of the head.
-- Joke List ADD / REMOVE / CLOSE need the HUD Custom UI set to Interactive, with Raycast on for VR.
+- Joke List ADD / REMOVE / CLOSE in VR need the HUD Custom UI Input mode set to Interactive, Blocking. Non Blocking does not take headset clicks. This editor has no Raycast row.
 
 ## When to try again
 
