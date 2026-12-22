@@ -1500,9 +1500,11 @@ export class HUD extends ui.UIComponent<typeof HUD> {
   }
 
   clockView(phone: boolean = false) {
-    const clockStyle: ui.ViewStyle = {
+    return ui.View({
+      style: {
         position: 'absolute',
-        bottom: phone ? '36%' : 78,
+        bottom: phone ? '36%' : 148,
+        right: phone ? 4 : 8,
         flexDirection: 'column',
         alignItems: 'center',
         backgroundColor: 'rgba(0,0,0,0.7)',
@@ -1510,11 +1512,7 @@ export class HUD extends ui.UIComponent<typeof HUD> {
         borderWidth: 2,
         borderColor: '#00e5ff',
         paddingTop: 6, paddingBottom: 6, paddingLeft: 14, paddingRight: 14,
-    };
-    if (phone) clockStyle.right = 4;
-    else clockStyle.left = 20;
-    return ui.View({
-      style: clockStyle,
+      },
       children: [
         ui.Text({
           text: this.clockZone,
@@ -1634,7 +1632,7 @@ export class HUD extends ui.UIComponent<typeof HUD> {
   joinNotificationOverlay() {
     return ui.View({
       style: {
-        position: 'absolute', top: 168, width: '100%', alignItems: 'center',
+        position: 'absolute', top: 120, width: '100%', alignItems: 'center',
         display: this.joinMsgVisible.derive(v => v ? 'flex' : 'none'),
       },
       children: [
