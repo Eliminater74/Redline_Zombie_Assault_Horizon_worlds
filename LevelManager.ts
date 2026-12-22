@@ -47,8 +47,6 @@ class LevelManager extends hz.Component<typeof LevelManager> {
   private playerLevel = new Map<number, number>();
   private playersInGame = new Set<number>(); // Track who is in the current game
   private processedZombieDeathSeq = new Map<string, number>();
-  /** Last wave's seqs. Kept one wave so a late duplicate cannot award XP twice. */
-  private previousWaveDeathSeq = new Map<string, number>();
   // HORIZON BUG WORKAROUND: Track one-shot join timers so cleanup() can cancel them.
   private pendingJoinTimers: number[] = [];
   // Current wave, kept in step by the server-side newWave local event. Used for DOUBLE XP rounds.
@@ -78,8 +76,6 @@ class LevelManager extends hz.Component<typeof LevelManager> {
     // Track the live wave for DOUBLE XP rounds.
     this.connectLocalBroadcastEvent(Events.newWave, (data: { wave: number, bossName: string }) => {
       this.currentWave = data.wave;
-      this.previousWaveDeathSeq = this.processedZombieDeathSeq;
-      this.processedZombieDeathSeq = new Map<string, number>();
     });
 
     // Track game state for survival bonus
@@ -88,7 +84,6 @@ class LevelManager extends hz.Component<typeof LevelManager> {
 
     // Listen for Visit XP (from VisitorLeaderboard)
     this.connectNetworkBroadcastEvent(Events.showWelcome, this.onShowWelcome.bind(this));
-    this.connectLocalBroadcastEvent(Events.globalStatsReset, this.onGlobalStatsReset.bind(this));
 
     // Load XP when players join
     this.connectCodeBlockEvent(this.entity, hz.CodeBlockEvents.OnPlayerEnterWorld, this.onPlayerEnter.bind(this));
@@ -181,7 +176,6 @@ class LevelManager extends hz.Component<typeof LevelManager> {
         newLevel,
         totalXP: newXP
       });
-      this.sendLocalBroadcastEvent(Events.flushPlayerStats, { player });
     }
   }
 
@@ -204,7 +198,7 @@ class LevelManager extends hz.Component<typeof LevelManager> {
   private onZombieDeath(data: { zombie: hz.Entity, killer?: hz.Player, seq?: number, isBoss?: boolean }) {
     const deathKey = data.zombie?.id?.toString?.() ?? '';
     if (deathKey && data.seq !== undefined) {
-      const lastSeq = this.processedZombieDeathSeq.get(deathKey) ?? this.previousWaveDeathSeq.get(deathKey) ?? 0;
+      const lastSeq = this.processedZombieDeathSeq.get(deathKey) ?? 0;
       if (data.seq <= lastSeq) return;
       this.processedZombieDeathSeq.set(deathKey, data.seq);
     }
@@ -294,25 +288,6 @@ class LevelManager extends hz.Component<typeof LevelManager> {
     }
   }
 
-  private onGlobalStatsReset(): void {
-    if (!this.isServer()) return;
-    const serverId = this.world.getServerPlayer().id;
-    this.world.getPlayers().forEach(player => {
-      if (player.id === serverId) return;
-      this.playerXP.set(player.id, 0);
-      this.playerLevel.set(player.id, 0);
-      this.pendingXP.delete(player.id);
-      this.dirtyXpIds.delete(player.id);
-      this.xpLoaded.add(player.id);
-      this.sendNetworkEvent(player, Events.levelSync, {
-        level: 0,
-        totalXP: 0,
-        progress: 0,
-        xpToNext: this.xpForLevel(1)
-      });
-    });
-  }
-
   private onPlayerExit(player: hz.Player): void {
     this.xpLoaded.delete(player.id);
     this.xpLoadPending.delete(player.id);
@@ -354,7 +329,6 @@ class LevelManager extends hz.Component<typeof LevelManager> {
   private tryLoadXP(player: hz.Player): void {
     try { if (!player.isValidReference.get()) return; } catch { return; }
     if (this.xpLoaded.has(player.id)) return;
-    PersistenceManager.applyPendingGlobalReset(this.world, player);
 
     const attempt = (this.xpLoadAttempts.get(player.id) ?? 0) + 1;
     this.xpLoadAttempts.set(player.id, attempt);

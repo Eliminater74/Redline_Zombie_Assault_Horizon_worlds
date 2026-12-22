@@ -117,6 +117,8 @@ export class GameConfig {
     "Eliminater74", 
     "EliminatorPK", 
     "bummertownbum",
+    "SouthernRebelTX",
+    "Crowe.775"
   ];
 
   /** Every 4th wave that is not a boss wave is a DOUBLE XP round. */
