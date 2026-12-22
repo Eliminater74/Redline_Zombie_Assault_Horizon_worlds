@@ -30,11 +30,8 @@ class Changelog extends hz.Component<typeof Changelog> {
     "• Any player can step on the start pad to begin. Join during a match and you enter next wave.",
     "• Downed players return next wave. The last living player gets one second wind.",
     "• Every wave can spawn male, female, skeleton, lich, henchman, and samurai zombies.",
+    "• Waves no longer sit at 0 / 0. Zombies start walking shortly after they appear.",
     "• A heartbeat plays when a zombie is close, if that sound is assigned on the HUD.",
-    "• Admins and mods: put your left hand behind your head to open the Admin Menu.",
-    "• Admin Menu tabs cover match tools, self boosts, players, the joke list, and stat tools.",
-    "• Mods can turn spawn counts on or off from the Admin Menu. Players never see those counts.",
-    "• Player rows have LOBBY and DOWN. Mods can use them on regular players.",
     "• This sign plays in pages, so every note gets time to read.",
   ];
 

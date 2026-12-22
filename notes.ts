@@ -32,12 +32,13 @@ class Notes extends hz.Component<typeof Notes> {
     "• Wave 5 is still named THE BUTCHER. The kill restores full health, 3 minutes of speed, and 1,500 XP.",
     "• If you go down, you come back next wave. The last living player gets one second wind.",
     "• Clearing a wave gives a bit more health. Any player can step on the start pad to begin.",
+    "• Join during a match and you enter on the next wave.",
     "• Zombies stuck on a door or wall are pulled back onto the floor. They walk toward you.",
     "• Zombies come in a mix of every type. A few come in at a time, then they walk.",
+    "• Waves fill in without sitting at 0 / 0. A new zombie starts walking shortly after it appears.",
     "• The clock starts on Eastern time. Step on the lobby clock pad to change your zone.",
     "• Gold speed balls sit just above the zombie floor. Walk into one the same way you pick up ammo.",
     "• A speed ball lasts 2 minutes. Grabbing another refreshes it. It disappears for everyone.",
-    "• Admins and mods open the Admin Menu with the left hand behind the head.",
     "• Build v27.1.1. TypeScript 4.7.4. These are known Horizon bugs being worked around.",
   ];
 

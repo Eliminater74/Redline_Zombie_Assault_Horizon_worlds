@@ -34,9 +34,9 @@ Every `binding.set(value, [player])` call has to be redesigned. That is how this
 - ammo
 - stats
 - clock
-- admin menu
+- joke menu
 
-Current HUD files still use `horizon/ui` and `ui.UIComponent`. The admin menu is drawn on that same Custom UI panel.
+Current HUD files still use `horizon/ui` and `ui.UIComponent`. The joke menu is drawn on that same Custom UI panel.
 
 ## Why Noesis is a different system
 
@@ -59,7 +59,7 @@ Meta's Noesis docs are still thin on driving live HUD data from TypeScript.
 1. **Per-player HUD.** One shared panel cannot show eight different health bars unless each client owns its own panel, or each panel gets its own data context.
 2. **Screen overlay on VR and phone.** Overlay, focus, and button clicks behave differently in the desktop editor, VR, and mobile. Meta has already logged Noesis overlay size and position bugs, and Custom UI screen-overlay ownership issues in the desktop editor.
 3. **Editor work.** Scripts alone cannot place the gizmo, import XAML, set overlay mode, assign local ownership, or hook fonts and images.
-4. **Admin Menu buttons.** The menu needs real clicks. The current HUD already struggles with that. The clock already uses a world pad because the headset HUD cannot be tapped.
+4. **Joke List buttons.** The menu needs real clicks. The current HUD already struggles with that. The clock already uses a world pad because the headset HUD cannot be tapped.
 
 ## What can be done from scripts, and what cannot
 
@@ -83,7 +83,7 @@ The workable path:
 
 1. Prove one panel, the wave counter, with per-player data.
 2. Confirm it on VR and phone.
-3. Move health, ammo, stats, kill feed, player list, proximity, and the admin menu over one panel at a time.
+3. Move health, ammo, stats, kill feed, player list, proximity, and the joke menu over one panel at a time.
 4. Keep the current Custom UI HUD running until the new one matches it.
 
 ## Current HUD facts to remember later
@@ -94,8 +94,8 @@ The workable path:
 - Phone players also get a center crosshair.
 - Mods can see live spawn counts under the zombie counter.
 - YOUR STATS shows Best Streak and Waves Survived.
-- The Admin Menu opens when an admin or mod puts the left hand behind the left side of the head.
-- Admin Menu tabs and buttons in VR need the HUD Custom UI Input mode set to Interactive, Blocking. Non Blocking does not take headset clicks. This editor has no Raycast row.
+- The Joke List menu opens when an admin or mod puts the left hand behind the left side of the head.
+- Joke List ADD / REMOVE / CLOSE in VR need the HUD Custom UI Input mode set to Interactive, Blocking. Non Blocking does not take headset clicks. This editor has no Raycast row.
 
 ## When to try again
 
