@@ -480,12 +480,55 @@ export class HUD_ProximitySensor {
     } catch (e) { }
   }
 
+  private heartbeatWarned = false;
+
   private heartbeatAudio(): hz.AudioGizmo | null {
     try {
-      return this.parent.props?.heartbeatSFX?.as(hz.AudioGizmo) ?? null;
+      const entity = this.parent.props?.heartbeatSFX;
+      if (!entity) {
+        this.warnHeartbeat('HUD heartbeatSFX is empty. Assign an AudioGizmo on the gameplay HUD.');
+        return null;
+      }
+      const audio = entity.as(hz.AudioGizmo);
+      if (!audio) {
+        this.warnHeartbeat('HUD heartbeatSFX is not an AudioGizmo.');
+        return null;
+      }
+      return audio;
     } catch {
+      this.warnHeartbeat('HUD heartbeatSFX could not be read.');
       return null;
     }
+  }
+
+  private warnHeartbeat(message: string): void {
+    if (this.heartbeatWarned) return;
+    this.heartbeatWarned = true;
+    console.warn('[HUD] ' + message);
+  }
+
+  /** 20 m is quiet. Contact is full volume. */
+  private heartbeatVolume(dist: number): number {
+    const clamped = Math.max(0, Math.min(20, dist));
+    const close = 1 - (clamped / 20);
+    return 0.12 + (close * 0.88);
+  }
+
+  private threatDistance(state: ProximityState): number {
+    if (state.lastProximityDist < 20) return state.lastProximityDist;
+    return 20;
+  }
+
+  /** Keep the pulse on the player so a world AudioGizmo is heard even when Global is off. */
+  private placeHeartbeatAt(player: hz.Player, audio: hz.AudioGizmo): void {
+    try {
+      const pos = playerPositionCache.get(player.id) ?? player.position.get();
+      audio.position.set(pos);
+    } catch { }
+  }
+
+  checkHeartbeatSetup(): void {
+    this.heartbeatAudio();
   }
 
   private zombieThreatActive(state: ProximityState): boolean {
@@ -571,24 +614,35 @@ export class HUD_ProximitySensor {
         this.stopHeartbeat(state);
         return;
       }
-      const dist = Math.max(0, Math.min(20, state.lastProximityDist));
+      const dist = this.threatDistance(state);
       const close = 1 - (dist / 20);
       const interval = 1100 - (close * 780);
-      const volume = 0.28 + (close * 0.52);
       try {
-        audio.volume.set(volume, { fade: 0, players: [player] });
+        audio.volume.set(this.heartbeatVolume(dist), { fade: 0.05, players: [player] });
       } catch { }
       due.push(player);
       state.nextHeartbeatAt = now + interval;
+    });
+    // Keep volume following distance between beats.
+    this.playerStates.forEach(state => {
+      if (!state.heartbeatOn) return;
+      const player = state.player;
+      try {
+        if (!player || !player.isValidReference.get()) return;
+        audio.volume.set(this.heartbeatVolume(this.threatDistance(state)), { fade: 0.08, players: [player] });
+      } catch { }
     });
     if (due.length === 0) {
       this.stopHeartbeatLoopIfIdle();
       return;
     }
     try {
+      this.placeHeartbeatAt(due[0], audio);
       // HORIZON BUG WORKAROUND: Audio double-play — always stop before play on AudioGizmo.
       audio.stop({ fade: 0, players: due });
       audio.play({ fade: 0, players: due });
-    } catch { }
+    } catch (e) {
+      console.warn('[HUD] Heartbeat play failed: ' + e);
+    }
   }
 }

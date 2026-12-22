@@ -26,7 +26,7 @@ A wave-based zombie survival game built in [Meta Horizon Worlds](https://www.met
 - **Second wind rules** — downed players return next wave. The last living player gets one second wind.
 - **Zombie mix** — every wave can spawn male, female, skeleton, lich, henchman, and samurai.
 - **Wave start** — waves no longer sit at 0 / 0. A new zombie starts walking shortly after it appears.
-- **Proximity heartbeat** — optional HUD `heartbeatSFX` plays when a zombie is within 20 m.
+- **Proximity heartbeat** — optional HUD `heartbeatSFX` plays when a zombie is within 20 m. It gets louder as the zombie closes in.
 - **Best kill streak leaderboard** — the saved best combo now also ranks on a `BestStreak` board.
 - **Changelog sign** — v27.1.1 notes play page by page, 5 notes at a time.
 

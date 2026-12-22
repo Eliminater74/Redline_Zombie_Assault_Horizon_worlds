@@ -12,7 +12,7 @@ This release adds the match-flow and HUD work after v27.1.0: wave intro and reca
 - **Solo start and late join.** Any player on the start pad starts the match. A player who joins while a match is running waits at dead spawn and enters on the next wave.
 - **Clearer co-op second-wind rules.** At match start everyone sees that downed players return next wave and the last one standing gets one second wind. Downed players are told they return next wave. The last standing player sees `SECOND WIND READY`, then `SECOND WIND USED` after the half-health save.
 - **Full zombie mix.** Every assigned type can spawn on every wave again: male, female, skeleton, lich, henchman, and samurai. Boss waves still pick one boss separately.
-- **Proximity heartbeat.** HUD has an optional `heartbeatSFX` AudioGizmo. While a zombie is within 20 m, that player hears a pulse that gets faster and louder as the zombie closes in. Friendly players nearby do not trigger it. If `heartbeatSFX` is unassigned, the sensor stays visual only.
+- **Proximity heartbeat.** HUD has an optional `heartbeatSFX` AudioGizmo. While a zombie is within 20 m, that player hears a pulse that gets faster and louder as the zombie closes in, and quieter as it moves away. Friendly players nearby do not trigger it. If `heartbeatSFX` is unassigned, the sensor stays visual only.
 - **Best kill streak leaderboard.** The saved `bestStreak` value now also writes a `BestStreak` leaderboard. A new personal best updates the board during the match, and a returning player syncs their saved streak on join.
 
 ### Bug Fixes
@@ -23,6 +23,7 @@ This release adds the match-flow and HUD work after v27.1.0: wave intro and reca
 - **Zombie appear hold.** A new zombie no longer stands still for 3 seconds. It can walk after a short 0.4 second mesh wait.
 - **Zombie mix.** Later-wave weighting had dropped most types, so many waves spawned only male and female zombies. Every assigned type can spawn again.
 - **Lobby HUD spacing.** YOUR STATS sits 20 pixels higher. The clock sits 32 pixels lower.
+- **Proximity heartbeat.** The pulse now plays on the player, so a world AudioGizmo can be heard. Volume rises as the zombie closes in and drops as it moves away. The console warns if HUD `heartbeatSFX` is empty.
 
 ### Other
 - **Noesis HUD notes** are saved in `NOESIS_HUD.md`. The current Custom UI HUD stays in place.

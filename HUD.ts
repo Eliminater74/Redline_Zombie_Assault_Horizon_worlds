@@ -223,6 +223,7 @@ export class HUD extends ui.UIComponent<typeof HUD> {
     const players = this.world.getPlayers();
     players.forEach(p => this.onPlayerJoin(p));
     this.matchAdminPanelScale();
+    this.proximitySensor.checkHeartbeatSetup();
 
     // HUD FREEZE DETECTION: Tick callback that tracks the last update time.
     // If the watchdog detects no tick for >3s it restarts the interval.
