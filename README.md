@@ -410,6 +410,7 @@ See [CHANGELOG.md](CHANGELOG.md) for full version history.
 | `AFKWatchdog.ts` | 3-stage AFK detection: popup warning → freeze recovery → hard kick |
 | `LevelManager.ts` | XP awards, level calculation, persistence |
 | `HUD.ts` | Main HUD layout and update loop |
+| `HUD_AdminMenu.ts` / `HUD_AdminMenuPanel.ts` | Admin tools on a separate Blocking Custom UI |
 | `HUD_ProximitySensor.ts` | Directional threat indicator |
 | `HUD_KillFeed.ts` | Scrolling kill feed |
 | `HUD_PlayerStats.ts` | Per-player stats panel |

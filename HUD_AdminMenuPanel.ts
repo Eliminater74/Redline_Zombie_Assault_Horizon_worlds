@@ -1,0 +1,419 @@
+import * as hz from 'horizon/core';
+import * as ui from 'horizon/ui';
+import { Events } from 'Events';
+import { GameConfig } from 'GameConfig';
+import { AccessControl } from 'AccessControl';
+import { showCallout } from 'Callouts';
+import { HUD_AdminMenu, AdminMenuRow, AdminMenuTab } from 'HUD_AdminMenu';
+
+/**
+ * ADMIN MENU PANEL
+ * Attach this to its own Custom UI gizmo.
+ * Display mode: Screen Overlay.
+ * Input mode: Interactive, Blocking.
+ *
+ * The gameplay HUD stays Interactive, Non Blocking so the gun and movement
+ * keep working. This panel stays hidden until an admin or mod opens the menu,
+ * and it is shown only to the people who have it open.
+ */
+class HUD_AdminMenuPanel extends ui.UIComponent<typeof HUD_AdminMenuPanel> {
+  static propsDefinition = {};
+
+  private menu: HUD_AdminMenu | null = null;
+  private gestureInterval: number | null = null;
+  private gestureWasActive = new Map<number, boolean>();
+  private lastGestureToggle = new Map<number, number>();
+  private openIds: number[] = [];
+  private confirm = new Map<number, { action: string, until: number }>();
+  private lastPress = new Map<number, number>();
+  private savedNames: string[] = [];
+  private debugOnIds = new Set<number>();
+  private currentWave = 1;
+  private adminCounts = { active: 0, toSpawn: 0 };
+
+  preStart(): void {
+    if (!this.menu) this.menu = new HUD_AdminMenu(this);
+    this.hideFromEveryone();
+
+    this.connectCodeBlockEvent(this.entity, hz.CodeBlockEvents.OnPlayerEnterWorld, (player) => {
+      this.hideFromPlayer(player);
+    });
+    this.connectCodeBlockEvent(this.entity, hz.CodeBlockEvents.OnPlayerExitWorld, (player) => {
+      this.gestureWasActive.delete(player.id);
+      this.lastGestureToggle.delete(player.id);
+      this.debugOnIds.delete(player.id);
+      this.lastPress.delete(player.id);
+      if (this.openIds.indexOf(player.id) !== -1) this.closeAdminMenu(player);
+    });
+
+    this.connectNetworkEvent(this.entity, Events.jokeListState, this.onJokeListState.bind(this));
+    this.connectNetworkEvent(this.entity, Events.viewWave, this.onViewWave.bind(this));
+    this.connectNetworkBroadcastEvent(Events.updateZombieCount, this.onUpdateZombieCount.bind(this));
+    this.connectNetworkBroadcastEvent(Events.viewWave, this.onViewWave.bind(this));
+    this.connectNetworkBroadcastEvent(Events.syncState, this.onSyncState.bind(this));
+    this.connectLocalBroadcastEvent(Events.adminMenuResult, this.onAdminMenuResult.bind(this));
+    this.connectNetworkBroadcastEvent(Events.updatePlayerList, () => this.refreshOpenLists());
+
+    this.startGesturePoll();
+  }
+
+  start(): void {
+    this.startGesturePoll();
+    this.hideFromEveryone();
+    try {
+      this.world.getPlayers().forEach(p => this.hideFromPlayer(p));
+    } catch {}
+  }
+
+  dispose(): void {
+    if (this.gestureInterval !== null) {
+      this.async.clearInterval(this.gestureInterval);
+      this.gestureInterval = null;
+    }
+  }
+
+  initializeUI(): ui.UINode {
+    if (!this.menu) this.menu = new HUD_AdminMenu(this);
+    return ui.View({
+      style: { width: '100%', height: '100%' },
+      children: [this.menu.createView()],
+    });
+  }
+
+  private startGesturePoll(): void {
+    if (this.gestureInterval !== null) return;
+    this.gestureInterval = this.async.setInterval(() => this.checkGesture(), 100);
+  }
+
+  private canUseAdminMenu(player: hz.Player): boolean {
+    try {
+      if (AccessControl.hasAccess(player)) return true;
+    } catch {}
+    try {
+      return GameConfig.isModerator(player.name.get());
+    } catch {
+      return false;
+    }
+  }
+
+  private pressOnce(player: hz.Player): boolean {
+    const now = Date.now();
+    const last = this.lastPress.get(player.id) ?? 0;
+    if (now - last < 250) return false;
+    this.lastPress.set(player.id, now);
+    return true;
+  }
+
+  private checkGesture(): void {
+    if (!this.menu) return;
+    let players: hz.Player[] = [];
+    try { players = this.world.getPlayers(); } catch { return; }
+    let serverId = -1;
+    try { serverId = this.world.getServerPlayer().id; } catch {}
+    const now = Date.now();
+    for (let i = 0; i < players.length; i++) {
+      const p = players[i];
+      try { if (!p || p.id === serverId || !p.isValidReference.get()) continue; } catch { continue; }
+      if (!this.canUseAdminMenu(p)) {
+        this.gestureWasActive.delete(p.id);
+        continue;
+      }
+      let active = false;
+      try { active = this.isGesture(p); } catch { active = false; }
+      const wasActive = this.gestureWasActive.get(p.id) ?? false;
+      const lastToggle = this.lastGestureToggle.get(p.id) ?? 0;
+      if (active && !wasActive && now - lastToggle >= 800) {
+        this.lastGestureToggle.set(p.id, now);
+        this.toggleMenu(p);
+      }
+      this.gestureWasActive.set(p.id, active);
+    }
+  }
+
+  private isGesture(p: hz.Player): boolean {
+    const head = p.head.position.get();
+    const hand = p.leftHand.position.get();
+    const dx = hand.x - head.x;
+    const dy = hand.y - head.y;
+    const dz = hand.z - head.z;
+    const distSq = dx * dx + dy * dy + dz * dz;
+    if (distSq < 0.04 * 0.04 || distSq > 0.75 * 0.75) return false;
+
+    let forward = p.forward.get();
+    let up = p.up.get();
+    try {
+      const headFwd = p.head.forward.get();
+      const headUp = p.head.up.get();
+      const fwdLenSq = headFwd.x * headFwd.x + headFwd.y * headFwd.y + headFwd.z * headFwd.z;
+      if (fwdLenSq > 0.01) {
+        forward = headFwd;
+        up = headUp;
+      }
+    } catch {}
+
+    const behind = -(dx * forward.x + dy * forward.y + dz * forward.z);
+    if (behind < 0.04) return false;
+    const alongUp = dx * up.x + dy * up.y + dz * up.z;
+    if (alongUp < -0.32 || alongUp > 0.30) return false;
+
+    const leftX = forward.y * up.z - forward.z * up.y;
+    const leftY = forward.z * up.x - forward.x * up.z;
+    const leftZ = forward.x * up.y - forward.y * up.x;
+    const left = dx * leftX + dy * leftY + dz * leftZ;
+    return left >= -0.12;
+  }
+
+  private toggleMenu(player: hz.Player): void {
+    if (!this.menu) return;
+    if (this.openIds.indexOf(player.id) !== -1) {
+      this.closeAdminMenu(player);
+      return;
+    }
+    this.openIds.push(player.id);
+    this.menu.visible.set(true, [player]);
+    this.menu.tab.set('match', [player]);
+    this.menu.status.set('', [player]);
+    this.menu.debugLabel.set(this.debugOnIds.has(player.id) ? 'DEBUG ON' : 'DEBUG OFF', [player]);
+    this.menu.saved.set([], [player]);
+    this.menu.online.set([], [player]);
+    this.refreshMatchLine(player);
+    this.refreshOnline(player);
+    this.showForOpenPlayers();
+    try { showCallout(this.world, player, "ADMIN MENU", 2, 'info'); } catch {}
+    try { this.sendLocalBroadcastEvent(Events.jokeMenuOpen, { player, open: true }); } catch {}
+    try { this.sendLocalBroadcastEvent(Events.jokeListEdit, { action: 'refresh', name: '', player }); } catch {}
+  }
+
+  jokeMenuClose(player: hz.Player): void {
+    if (!this.pressOnce(player)) return;
+    this.closeAdminMenu(player);
+  }
+
+  private closeAdminMenu(player: hz.Player): void {
+    const idx = this.openIds.indexOf(player.id);
+    if (idx !== -1) this.openIds.splice(idx, 1);
+    this.confirm.delete(player.id);
+    if (this.menu) {
+      this.menu.visible.set(false, [player]);
+      this.menu.online.set([], [player]);
+      this.menu.saved.set([], [player]);
+      this.menu.status.set('', [player]);
+    }
+    this.showForOpenPlayers();
+    try { this.sendLocalBroadcastEvent(Events.jokeMenuOpen, { player, open: false }); } catch {}
+  }
+
+  adminMenuSetTab(player: hz.Player, tab: AdminMenuTab): void {
+    if (!this.pressOnce(player)) return;
+    if (!this.canUseAdminMenu(player) || !this.menu) return;
+    if (this.openIds.indexOf(player.id) === -1) return;
+    this.menu.tab.set(tab, [player]);
+    this.menu.status.set('', [player]);
+    if (tab === 'players' || tab === 'jokes') this.refreshOnline(player);
+    if (tab === 'match') this.refreshMatchLine(player);
+  }
+
+  adminMenuAction(player: hz.Player, action: string, targetWave: number = 0): void {
+    if (!this.pressOnce(player)) return;
+    if (!this.canUseAdminMenu(player) || !this.menu) return;
+    if (this.openIds.indexOf(player.id) === -1) return;
+
+    const needsConfirm = action === 'endGame' || action === 'resetMatch' || action === 'globalReset'
+      || action === 'resetSavedWave' || action === 'resetKills' || action === 'resetHeadshots';
+    if (needsConfirm) {
+      const pending = this.confirm.get(player.id);
+      const now = Date.now();
+      if (!pending || pending.action !== action || now > pending.until) {
+        this.confirm.set(player.id, { action, until: now + 4000 });
+        this.menu.status.set('Tap again to confirm', [player]);
+        return;
+      }
+      this.confirm.delete(player.id);
+    }
+
+    this.menu.status.set('Working...', [player]);
+    try {
+      this.sendLocalBroadcastEvent(Events.adminMenuAction, { player, action, targetWave });
+    } catch {}
+  }
+
+  jokeMenuToggleDebug(player: hz.Player): void {
+    if (!this.pressOnce(player)) return;
+    if (!this.canUseAdminMenu(player) || !this.menu) return;
+    if (this.debugOnIds.has(player.id)) this.debugOnIds.delete(player.id);
+    else this.debugOnIds.add(player.id);
+    const on = this.debugOnIds.has(player.id);
+    this.menu.debugLabel.set(on ? 'DEBUG ON' : 'DEBUG OFF', [player]);
+    this.menu.status.set(on ? 'Spawn counts on' : 'Spawn counts off', [player]);
+    try { this.sendLocalBroadcastEvent(Events.adminDebugSet, { player, on }); } catch {}
+  }
+
+  jokeMenuRequest(player: hz.Player, action: string, name: string): void {
+    if (!this.pressOnce(player)) return;
+    if (!this.canUseAdminMenu(player)) return;
+    if (this.menu) {
+      let status = 'Removing ' + name + '...';
+      if (action === 'add') status = 'Adding ' + name + '...';
+      else if (action === 'lobby') status = 'Sending ' + name + ' to lobby...';
+      else if (action === 'down') status = 'Downing ' + name + '...';
+      this.menu.status.set(status, [player]);
+    }
+    try { this.sendLocalBroadcastEvent(Events.jokeListEdit, { action, name, player }); } catch {}
+  }
+
+  private onAdminMenuResult(data: { player: hz.Player, text: string }): void {
+    if (!this.menu || !data || !data.player) return;
+    if (this.openIds.indexOf(data.player.id) === -1) return;
+    this.menu.status.set(data.text || '', [data.player]);
+    this.refreshMatchLine(data.player);
+  }
+
+  private onJokeListState(data: { names: string[] }): void {
+    this.savedNames = Array.isArray(data.names) ? data.names.slice() : [];
+    this.refreshOpenLists();
+  }
+
+  private onViewWave(data: { wave: number, bossName: string }): void {
+    this.currentWave = data.wave;
+    this.refreshOpenMatchLines();
+  }
+
+  private onSyncState(data: { wave: number, isPlaying: boolean }): void {
+    if (!data.isPlaying) return;
+    this.currentWave = data.wave;
+    this.refreshOpenMatchLines();
+  }
+
+  private onUpdateZombieCount(data: { count: number, remaining: number, toSpawn: number }): void {
+    this.adminCounts = {
+      active: Math.max(0, data.count),
+      toSpawn: Math.max(0, data.toSpawn),
+    };
+    this.refreshOpenMatchLines();
+  }
+
+  private refreshMatchLine(player: hz.Player): void {
+    if (!this.menu) return;
+    const c = this.adminCounts;
+    this.menu.matchLine.set(
+      `Wave ${this.currentWave}   Zombies ${c.active} live, ${c.toSpawn} left to spawn`,
+      [player]
+    );
+  }
+
+  private refreshOnline(player: hz.Player): void {
+    if (!this.menu) return;
+    const rows: AdminMenuRow[] = [];
+    let serverId = -1;
+    try { serverId = this.world.getServerPlayer().id; } catch {}
+    try {
+      this.world.getPlayers().forEach(p => {
+        try {
+          if (!p || p.id === serverId) return;
+          const name = p.name.get();
+          if (!name) return;
+          rows.push({ name, onList: this.savedNames.indexOf(name.toLowerCase()) !== -1 });
+        } catch {}
+      });
+    } catch {}
+    rows.sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
+    this.menu.online.set(rows, [player]);
+    this.menu.saved.set(this.savedNames.slice(), [player]);
+  }
+
+  private refreshOpenLists(): void {
+    if (this.openIds.length === 0) return;
+    let players: hz.Player[] = [];
+    try { players = this.world.getPlayers(); } catch { return; }
+    for (let i = 0; i < this.openIds.length; i++) {
+      const id = this.openIds[i];
+      for (let j = 0; j < players.length; j++) {
+        try {
+          if (players[j].id === id) {
+            this.refreshOnline(players[j]);
+            break;
+          }
+        } catch {}
+      }
+    }
+  }
+
+  private refreshOpenMatchLines(): void {
+    if (this.openIds.length === 0) return;
+    let players: hz.Player[] = [];
+    try { players = this.world.getPlayers(); } catch { return; }
+    for (let i = 0; i < this.openIds.length; i++) {
+      const id = this.openIds[i];
+      for (let j = 0; j < players.length; j++) {
+        try {
+          if (players[j].id === id) {
+            this.refreshMatchLine(players[j]);
+            break;
+          }
+        } catch {}
+      }
+    }
+  }
+
+  private hideFromEveryone(): void {
+    // Keep the entity itself visible so this script keeps polling the gesture.
+    // Hide the Blocking overlay from every player until someone opens the menu.
+    try { this.entity.visible.set(true); } catch {}
+    try { this.entity.resetVisibilityForPlayers(); } catch {}
+    let players: hz.Player[] = [];
+    try { players = this.world.getPlayers(); } catch { return; }
+    let serverId = -1;
+    try { serverId = this.world.getServerPlayer().id; } catch {}
+    const hide: hz.Player[] = [];
+    for (let i = 0; i < players.length; i++) {
+      try {
+        if (!players[i] || players[i].id === serverId) continue;
+        hide.push(players[i]);
+      } catch {}
+    }
+    if (hide.length === 0) return;
+    try {
+      this.entity.setVisibilityForPlayers(hide, hz.PlayerVisibilityMode.HiddenFrom);
+    } catch {}
+  }
+
+  private hideFromPlayer(player: hz.Player): void {
+    if (this.openIds.indexOf(player.id) !== -1) return;
+    try {
+      this.entity.setVisibilityForPlayers([player], hz.PlayerVisibilityMode.HiddenFrom);
+    } catch {}
+  }
+
+  /** Blocking overlay is only present for admins who currently have the menu open. */
+  private showForOpenPlayers(): void {
+    if (this.openIds.length === 0) {
+      this.hideFromEveryone();
+      return;
+    }
+    let players: hz.Player[] = [];
+    try { players = this.world.getPlayers(); } catch { return; }
+    const openPlayers: hz.Player[] = [];
+    const hiddenPlayers: hz.Player[] = [];
+    let serverId = -1;
+    try { serverId = this.world.getServerPlayer().id; } catch {}
+    for (let i = 0; i < players.length; i++) {
+      const p = players[i];
+      try {
+        if (!p || p.id === serverId) continue;
+        if (this.openIds.indexOf(p.id) !== -1) openPlayers.push(p);
+        else hiddenPlayers.push(p);
+      } catch {}
+    }
+    try { this.entity.visible.set(true); } catch {}
+    try {
+      if (hiddenPlayers.length > 0) {
+        this.entity.setVisibilityForPlayers(hiddenPlayers, hz.PlayerVisibilityMode.HiddenFrom);
+      }
+      if (openPlayers.length > 0) {
+        this.entity.setVisibilityForPlayers(openPlayers, hz.PlayerVisibilityMode.VisibleTo);
+      }
+    } catch {}
+  }
+}
+
+hz.Component.register(HUD_AdminMenuPanel);

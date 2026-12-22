@@ -25,6 +25,7 @@ The display layer:
 - `HUD_PlayerList.ts`
 - `HUD_ProximitySensor.ts`
 - `HUD_AdminMenu.ts`
+- `HUD_AdminMenuPanel.ts`
 
 That is about 3,000 lines and roughly 100 `ui.Binding` values.
 
@@ -36,7 +37,7 @@ Every `binding.set(value, [player])` call has to be redesigned. That is how this
 - clock
 - joke menu
 
-Current HUD files still use `horizon/ui` and `ui.UIComponent`. The joke menu is drawn on that same Custom UI panel.
+Current HUD files still use `horizon/ui` and `ui.UIComponent`. The gameplay HUD stays Interactive, Non Blocking. The admin menu is drawn on a second Custom UI set to Interactive, Blocking.
 
 ## Why Noesis is a different system
 
@@ -95,7 +96,8 @@ The workable path:
 - Mods can see live spawn counts under the zombie counter.
 - YOUR STATS shows Best Streak and Waves Survived.
 - The Joke List menu opens when an admin or mod puts the left hand behind the left side of the head.
-- Joke List ADD / REMOVE / CLOSE in VR need the HUD Custom UI Input mode set to Interactive, Blocking. Non Blocking does not take headset clicks. This editor has no Raycast row.
+- Gameplay HUD stays Interactive, Non Blocking so the gun and movement keep working.
+- Admin menu clicks in VR need the second Custom UI set to Interactive, Blocking. This editor has no Raycast row.
 
 ## When to try again
 

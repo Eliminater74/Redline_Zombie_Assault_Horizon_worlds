@@ -39,6 +39,8 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     deadSpawn: { type: hz.PropTypes.Entity },
     lobbySpawn: { type: hz.PropTypes.Entity }, // New Lobby Spawn
     HUD: { type: hz.PropTypes.Entity },
+    // Optional. The separate Admin Menu Custom UI. The joke list is sent here too.
+    adminMenuPanel: { type: hz.PropTypes.Entity },
     startText: { type: hz.PropTypes.Entity },
     welcomeText: { type: hz.PropTypes.Entity }, 
     
@@ -830,6 +832,9 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
   private sendJokeList(list: string[]): void {
     if (this.props.HUD) {
       this.sendNetworkEvent(this.props.HUD, Events.jokeListState, { names: list });
+    }
+    if (this.props.adminMenuPanel) {
+      this.sendNetworkEvent(this.props.adminMenuPanel, Events.jokeListState, { names: list });
     }
     const players = this.world.getPlayers();
     this.jokeMenuOpenIds.forEach(id => {

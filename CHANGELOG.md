@@ -17,6 +17,7 @@ This release adds the match-flow and HUD work after v27.1.0: wave intro and reca
 
 ### Bug Fixes
 - **Lobby hold removed.** The lobby no longer freezes for 12 seconds, and a joining player is placed once. The old retries kept yanking people back onto the deck and made walking feel stuck.
+- **Gun fire and movement.** The gameplay HUD stays Interactive, Non Blocking, so the gun only fires while it is held and walking is not taken by the overlay.
 - **Wave recap counts** snapshot if the next wave starts before the clear event is handled. Skip and reset do not reuse that snapshot for a later clear.
 - **Wave spawn stall.** The later-wave mix rebuild was disposing the preloaded pool, so waves could sit at 0/0 while zombies downloaded again. The loaded pool now stays, and a start that arrives before WaveManager is ready waits and then begins.
 - **Zombie appear hold.** A new zombie no longer stands still for 3 seconds. It can walk after a short 0.4 second mesh wait.
@@ -30,6 +31,8 @@ This release adds the match-flow and HUD work after v27.1.0: wave intro and reca
 ### Editor setup
 - Assign an AudioGizmo to HUD `heartbeatSFX` if you want the proximity heartbeat. Leave it empty to keep the sensor visual only.
 - Create a leaderboard in World Settings named `BestStreak`. Place a Leaderboard Gizmo and point it at that board. `PlayerData:bestStreak` is already the saved value.
+- Keep the gameplay HUD Custom UI on Screen Overlay, Interactive, Non Blocking.
+- Add a second Custom UI for the admin tools. Set it to Screen Overlay, Interactive, Blocking. Attach `HUD_AdminMenuPanel`. Assign that entity to HUD `adminMenuPanel` and PlayerManager `adminMenuPanel`. The panel stays hidden until an admin or mod opens it.
 
 ### In-world changelog sign
 - `Changelog.ts` lists one player note per line for v27.1.1.

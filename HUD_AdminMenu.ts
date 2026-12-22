@@ -9,8 +9,8 @@ export type AdminMenuTab = 'match' | 'self' | 'players' | 'jokes' | 'tools';
  *
  * Opened by putting the left hand behind the head.
  * Tabs keep match tools, self boosts, player moderation, and the joke list
- * on the existing HUD Custom UI, so nobody has to walk to the admin room.
- * Every binding is per player. Button presses call back into HUD.
+ * on its own Blocking Custom UI, so the gameplay HUD can stay Non Blocking.
+ * Every binding is per player. Button presses call back into the panel script.
  */
 export class HUD_AdminMenu {
 
