@@ -6,7 +6,7 @@ export type JokeMenuRow = { name: string; onList: boolean };
 /**
  * Admin / mod joke target list menu inside the HUD.
  *
- * Opened by putting the left hand behind the left side of the head.
+ * Opened by putting the left hand behind the head.
  * No world triggers are needed.
  * Every binding is per player, so each admin or mod gets their own menu.
  * Button presses call back into HUD.jokeMenuRequest().

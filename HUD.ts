@@ -140,7 +140,7 @@ export class HUD extends ui.UIComponent<typeof HUD> {
   private lastClockTick = 0;
   private clockWatchdog: number | null = null;
 
-  // JOKE LIST ADMIN MENU: opened by putting the left hand behind the left side of the head.
+  // JOKE LIST ADMIN MENU: opened by putting the left hand behind the head.
   private jokeMenu: HUD_JokeMenu | null = null;
   private jokeGestureInterval: number | null = null;
   /** Last hand-up state per player id, for edge detection. */
@@ -250,6 +250,8 @@ export class HUD extends ui.UIComponent<typeof HUD> {
         this.pushSpeedTimer(player, now);
       }
       this.lastClockTick = now;
+      // Backup poll: Horizon can drop a setInterval, and the menu must still open.
+      this.checkJokeGesture();
     };
     tick();
     this.clockInterval = this.async.setInterval(tick, 1000);
@@ -269,7 +271,7 @@ export class HUD extends ui.UIComponent<typeof HUD> {
       }
     }, 5000);
 
-    // Joke list admin menu gesture: left hand behind the left side of the head.
+    // Joke list admin menu gesture: left hand behind the head.
     this.startJokeGesturePoll();
   }
 
@@ -939,7 +941,7 @@ export class HUD extends ui.UIComponent<typeof HUD> {
 
   /**
    * Polls every player's left hand.
-   * Left hand behind the left side of the head toggles the menu for that player only.
+   * Left hand behind the head toggles the menu for that player only.
    * Runs on the server, so it must loop over all players, not getLocalPlayer().
    */
   private checkJokeGesture(): void {
@@ -953,13 +955,15 @@ export class HUD extends ui.UIComponent<typeof HUD> {
       const p = players[i];
       try { if (!p || p.id === serverId || !p.isValidReference.get()) continue; } catch { continue; }
       let allowed = false;
-      try { allowed = AccessControl.isModOrHigher(p); } catch { allowed = false; }
+      try {
+        allowed = AccessControl.isModOrHigher(p) || GameConfig.isModerator(p.name.get());
+      } catch { allowed = false; }
       if (!allowed) { this.jokeGestureWasActive.delete(p.id); continue; }
       let active = false;
       try { active = this.isJokeMenuGesture(p); } catch { active = false; }
       const wasActive = this.jokeGestureWasActive.get(p.id) ?? false;
       const lastToggle = this.lastJokeGestureToggle.get(p.id) ?? 0;
-      if (active && !wasActive && now - lastToggle >= 1000) {
+      if (active && !wasActive && now - lastToggle >= 800) {
         this.lastJokeGestureToggle.set(p.id, now);
         this.toggleJokeMenu(p);
       }
@@ -968,7 +972,8 @@ export class HUD extends ui.UIComponent<typeof HUD> {
   }
 
   /**
-   * True when the left hand is behind the left side of the head.
+   * True when the left hand is behind the head.
+   * Uses the head axes so looking around does not break the pose.
    * Horizon is left-handed, so forward cross up is the player's left.
    */
   private isJokeMenuGesture(p: hz.Player): boolean {
@@ -978,18 +983,34 @@ export class HUD extends ui.UIComponent<typeof HUD> {
     const dy = hand.y - head.y;
     const dz = hand.z - head.z;
     const distSq = dx * dx + dy * dy + dz * dz;
-    // Hand stays near the head, around head height.
-    if (distSq < 0.08 * 0.08 || distSq > 0.60 * 0.60) return false;
-    if (dy < -0.28 || dy > 0.32) return false;
+    // Hand stays near the head. Resting hands sit farther away than this.
+    if (distSq < 0.04 * 0.04 || distSq > 0.75 * 0.75) return false;
 
-    const forward = p.forward.get();
-    const up = p.up.get();
+    let forward = p.forward.get();
+    let up = p.up.get();
+    try {
+      const headFwd = p.head.forward.get();
+      const headUp = p.head.up.get();
+      const fwdLenSq = headFwd.x * headFwd.x + headFwd.y * headFwd.y + headFwd.z * headFwd.z;
+      if (fwdLenSq > 0.01) {
+        forward = headFwd;
+        up = headUp;
+      }
+    } catch { /* head pose is not available on this machine */ }
+
+    const behind = -(dx * forward.x + dy * forward.y + dz * forward.z);
+    // Left hand behind the head. 4 cm past the head center is enough.
+    if (behind < 0.04) return false;
+
+    const alongUp = dx * up.x + dy * up.y + dz * up.z;
+    if (alongUp < -0.32 || alongUp > 0.30) return false;
+
+    // Left hand usually sits on the left or the center-back. Reject only a clear right-side pose.
     const leftX = forward.y * up.z - forward.z * up.y;
     const leftY = forward.z * up.x - forward.x * up.z;
     const leftZ = forward.x * up.y - forward.y * up.x;
-    const behind = -(dx * forward.x + dy * forward.y + dz * forward.z);
     const left = dx * leftX + dy * leftY + dz * leftZ;
-    return behind >= 0.03 && left >= 0.0;
+    return left >= -0.12;
   }
 
   private toggleJokeMenu(player: hz.Player): void {
