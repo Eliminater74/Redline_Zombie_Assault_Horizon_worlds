@@ -4,7 +4,7 @@
 
 ## [27.1.1] — 2026-12-21
 
-This release adds the match-flow and HUD work after v27.1.0: wave intro and recap, co-op second-wind callouts, later-wave zombie mix, proximity heartbeat, joke-list mod tools, and a more reliable behind-head menu gesture. Start is immediate again, and a player who joins during a match still enters on the next wave.
+This release adds the match-flow and HUD work after v27.1.0: wave intro and recap, co-op second-wind callouts, later-wave zombie mix, proximity heartbeat, an in-game Admin Menu, and a more reliable behind-head menu gesture. Start is immediate again, and a player who joins during a match still enters on the next wave.
 
 ### Features
 - **Wave intro card.** Each new wave shows a center HUD card for about 3 seconds. A normal wave shows `WAVE N`. A boss wave shows `BOSS WAVE N`, the boss name, and the trait. The card hides when the match ends.
@@ -13,8 +13,10 @@ This release adds the match-flow and HUD work after v27.1.0: wave intro and reca
 - **Clearer co-op second-wind rules.** At match start everyone sees that downed players return next wave and the last one standing gets one second wind. Downed players are told they return next wave. The last standing player sees `SECOND WIND READY`, then `SECOND WIND USED` after the half-health save.
 - **Full zombie mix.** Every assigned type can spawn on every wave again: male, female, skeleton, lich, henchman, and samurai. Boss waves still pick one boss separately.
 - **Proximity heartbeat.** HUD has an optional `heartbeatSFX` AudioGizmo. While a zombie is within 20 m, that player hears a pulse that gets faster and louder as the zombie closes in. Friendly players nearby do not trigger it. If `heartbeatSFX` is unassigned, the sensor stays visual only.
-- **Mod-only debug toggle.** The live spawn overlay starts off. A DEBUG button on the Joke List menu turns it on or off for that mod only.
-- **Joke List lobby and down.** Each online row has LOBBY and DOWN. The server still requires an open joke menu and a mod check. Mods can act on regular players. Only the admin can moderate a mod. Nobody can moderate themselves or the admin.
+- **Admin Menu.** The left-hand gesture now opens an ADMIN MENU. MATCH, ME, PLAYERS, JOKES, and TOOLS are clickable tabs. Admins and mods can end the game, restart or skip a wave, jump to a wave, restart the match, heal, add ammo, start speed, change kills and headshots, wipe saved stats, send themselves to the lobby or the game, and moderate players without walking to the admin room. Dangerous buttons need a second tap.
+- **Joke List tab.** The old joke list is the JOKES tab inside the Admin Menu. ADD, REMOVE, and the saved list still work the same way.
+- **Mod-only debug toggle.** The live spawn overlay starts off. A DEBUG button on the Admin Menu turns it on or off for that mod only.
+- **Player lobby and down.** Each online row on the PLAYERS tab has LOBBY and DOWN. The server still requires an open admin menu and an access check. Mods can act on regular players. Only the admin can moderate a mod. Nobody can moderate themselves or the admin.
 
 ### Bug Fixes
 - **Joke List gesture.** The open pose is now the left hand behind the head. The check uses the head axes, allows the hand to sit on the left or the center-back, and keeps a wider near-head range. The clock tick also polls the gesture if the 100 ms interval drops.
@@ -22,7 +24,7 @@ This release adds the match-flow and HUD work after v27.1.0: wave intro and reca
 - **Wave recap counts** snapshot if the next wave starts before the clear event is handled. Skip and reset do not reuse that snapshot for a later clear.
 - **Wave spawn stall.** The later-wave mix rebuild was disposing the preloaded pool, so waves could sit at 0/0 while zombies downloaded again. The loaded pool now stays, and a start that arrives before WaveManager is ready waits and then begins.
 - **Zombie appear hold.** A new zombie no longer stands still for 3 seconds. It can walk after a short 0.4 second mesh wait.
-- **Joke List clicks.** Menu buttons are larger and accept both press and click, so CLOSE, ADD, REMOVE, LOBBY, DOWN, and DEBUG can be used without the hand gesture.
+- **Admin Menu clicks.** Menu buttons are larger and accept both press and click, so the tabs and the CLOSE, ADD, REMOVE, LOBBY, DOWN, and DEBUG buttons can be used without the hand gesture.
 
 ### Other
 - **Noesis HUD notes** are saved in `NOESIS_HUD.md`. The current Custom UI HUD stays in place.
@@ -30,8 +32,9 @@ This release adds the match-flow and HUD work after v27.1.0: wave intro and reca
 - **GameConfig.MODERATOR_LIST** again lists `SouthernRebelTX` and `Crowe.775`. `AccessControl.MODS` still lists `EliminatorPK` and `bummertownbum`. The joke-menu gesture allows either list.
 
 ### Editor setup
-- Keep the existing HUD Custom UI. No second Custom UI is needed for the Joke List menu.
-- For Joke List buttons in VR, set that HUD Custom UI Input mode to Interactive, Blocking. Non Blocking draws the menu but does not take headset clicks. This editor has no Raycast row.
+- Keep the existing HUD Custom UI. No second Custom UI is needed for the Admin Menu.
+- For Admin Menu buttons in VR, set that HUD Custom UI Input mode to Interactive, Blocking. Non Blocking draws the menu but does not take headset clicks. This editor has no Raycast row.
+- GameAdmin still needs `lobbySpawn` and `gameSpawn` assigned if GO TO LOBBY and GO TO GAME should move the admin.
 - Assign an AudioGizmo to HUD `heartbeatSFX` if you want the proximity heartbeat. Leave it empty to keep the sensor visual only.
 
 ### In-world changelog sign
@@ -88,8 +91,8 @@ This release covers the script audit after v27.0.0: server authority, match save
 - **Joke List menu** no longer waits for the left hand to rise above the head.
 
 ### Editor setup
-- Keep the existing HUD Custom UI. No second Custom UI is needed for the Joke List menu.
-- For ADD / REMOVE / CLOSE in VR, set that HUD Custom UI Input mode to Interactive, Blocking. Non Blocking does not take headset clicks. This editor has no Raycast row.
+- Keep the existing HUD Custom UI. No second Custom UI is needed for the Admin Menu.
+- For Admin Menu buttons in VR, set that HUD Custom UI Input mode to Interactive, Blocking. Non Blocking does not take headset clicks. This editor has no Raycast row.
 - `bestStreak` and `wavesSurvived` are PlayerData number variables. They are already in the world if those two were created.
 
 ### In-world changelog sign

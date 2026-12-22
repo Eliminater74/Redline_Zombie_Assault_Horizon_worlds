@@ -11,8 +11,12 @@ export const Events = {
   hitJokeTarget: new hz.NetworkEvent<{ shooter: hz.Player, target: hz.Player, seq: number }>('hitJokeTarget'),
   // Server tells the killer's HUD and scripts that the joke target went down.
   jokeTargetKill: new hz.LocalEvent<{ killer: hz.Player }>('jokeTargetKill'),
-  // Server-only. HUD opens or closes the joke menu for one mod.
+  // Server-only. HUD opens or closes the admin menu for one mod.
   jokeMenuOpen: new hz.LocalEvent<{ player: hz.Player, open: boolean }>('jokeMenuOpen'),
+  // Server-only. HUD asks GameAdmin to run one admin-menu command.
+  adminMenuAction: new hz.LocalEvent<{ player: hz.Player, action: string, targetWave: number }>('adminMenuAction'),
+  // Server-only. GameAdmin tells the HUD what the admin-menu command did.
+  adminMenuResult: new hz.LocalEvent<{ player: hz.Player, text: string }>('adminMenuResult'),
   // Server-only. HUD asks to add/remove/refresh a name. PlayerManager checks the open-menu flag.
   jokeListEdit: new hz.LocalEvent<{ action: string, name: string, player: hz.Player }>('jokeListEdit'),
   // Server sends the saved joke list to the HUD and to mods with the menu open.

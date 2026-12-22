@@ -31,9 +31,10 @@ class Changelog extends hz.Component<typeof Changelog> {
     "• Downed players return next wave. The last living player gets one second wind.",
     "• Every wave can spawn male, female, skeleton, lich, henchman, and samurai zombies.",
     "• A heartbeat plays when a zombie is close, if that sound is assigned on the HUD.",
-    "• Admins and mods: put your left hand behind your head to open the Joke List menu.",
-    "• Mods can turn spawn counts on or off from the Joke List menu. Players never see those counts.",
-    "• Joke List rows have LOBBY and DOWN. Mods can use them on regular players.",
+    "• Admins and mods: put your left hand behind your head to open the Admin Menu.",
+    "• Admin Menu tabs cover match tools, self boosts, players, the joke list, and stat tools.",
+    "• Mods can turn spawn counts on or off from the Admin Menu. Players never see those counts.",
+    "• Player rows have LOBBY and DOWN. Mods can use them on regular players.",
     "• This sign plays in pages, so every note gets time to read.",
   ];
 

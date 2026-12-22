@@ -82,6 +82,68 @@ class GameAdmin extends hz.Component<typeof GameAdmin> {
   preStart() {
     this.setupTriggers();
     this.connectNetworkBroadcastEvent(Events.statusReport, this.onStatusReport.bind(this));
+    this.connectLocalBroadcastEvent(Events.adminMenuAction, this.onAdminMenuAction.bind(this));
+  }
+
+  /** HUD Admin Menu. Re-check access, then run the same action as the matching pad. */
+  private onAdminMenuAction(data: { player: hz.Player, action: string, targetWave: number }): void {
+    if (!this.isServer()) return;
+    const player = AccessControl.resolvePlayer(this.world, data.player);
+    if (!player || !AccessControl.canRunAdminTools(this.world, player)) {
+      this.report(data.player, 'ACCESS DENIED');
+      return;
+    }
+    const action = data.action;
+    if (action === 'endGame') {
+      this.report(player, 'ENDING GAME...');
+      this.sendLocalBroadcastEvent(Events.requestForceEnd, { player, playerName: player.name.get() });
+      return;
+    }
+    if (action === 'restartWave') {
+      this.report(player, 'RESTARTING WAVE...');
+      this.sendLocalBroadcastEvent(Events.requestWaveReset, { player });
+      return;
+    }
+    if (action === 'skipWave') {
+      this.report(player, 'SKIPPING WAVE...');
+      this.sendLocalBroadcastEvent(Events.requestWaveSkip, { player, targetWave: 0 });
+      return;
+    }
+    if (action === 'skipToWave') {
+      const wave = Math.max(1, Math.floor(data.targetWave || 0));
+      this.report(player, 'JUMPING TO WAVE ' + wave + '...');
+      this.sendLocalBroadcastEvent(Events.requestWaveSkip, { player, targetWave: wave });
+      return;
+    }
+    if (action === 'resetMatch') {
+      this.report(player, 'GAME RESETTING...');
+      this.sendLocalBroadcastEvent(Events.requestGameReset, { player, playerName: player.name.get() });
+      return;
+    }
+    if (action === 'heal') { this.boostHealth(player); return; }
+    if (action === 'ammo') { this.boostAmmo(player); return; }
+    if (action === 'speed') { this.boostSpeed(player); return; }
+    if (action === 'boostKills') { this.boostKills(player); return; }
+    if (action === 'boostHeadshots') { this.boostHeadshots(player); return; }
+    if (action === 'resetSavedWave') { this.resetSavedWave(player); return; }
+    if (action === 'resetKills') { this.resetKills(player); return; }
+    if (action === 'resetHeadshots') { this.resetHeadshots(player); return; }
+    if (action === 'globalReset') { this.globalReset(player); return; }
+    if (action === 'goLobby') {
+      this.tryTeleport(player, this.props.lobbySpawn, false);
+      this.report(player, this.props.lobbySpawn ? 'SENT TO LOBBY' : 'Lobby spawn is not assigned');
+      return;
+    }
+    if (action === 'goGame') {
+      this.tryTeleport(player, this.props.gameSpawn, false);
+      this.report(player, this.props.gameSpawn ? 'SENT TO GAME' : 'Game spawn is not assigned');
+    }
+  }
+
+  private report(player: hz.Player | null, msg: string): void {
+    this.showStatus(msg);
+    if (!player) return;
+    try { this.sendLocalBroadcastEvent(Events.adminMenuResult, { player, text: msg }); } catch {}
   }
 
   private setupTriggers() {
@@ -224,7 +286,7 @@ class GameAdmin extends hz.Component<typeof GameAdmin> {
   private resetSavedWave(player: hz.Player) {
     if (!this.isServer()) return;
     this.sendLocalBroadcastEvent(Events.clearSavedWaves, { player });
-    this.showStatus(`Saved wave wiped for ${player.name.get()}`);
+    this.report(player, `Saved wave wiped for ${player.name.get()}`);
     console.log(`[GameAdmin] Saved wave wipe requested for ${player.name.get()}`);
   }
 
@@ -232,18 +294,18 @@ class GameAdmin extends hz.Component<typeof GameAdmin> {
     try {
       PersistenceManager.resetKillsOnly(this.world, player);
       this.sendNetworkBroadcastEvent(Events.updateKillCount, { count: 0, player });
-      this.showStatus(`Kills reset for ${player.name.get()}`);
+      this.report(player, `Kills reset for ${player.name.get()}`);
     } catch (e) {
-      this.showStatus("Error resetting kills");
+      this.report(player, "Error resetting kills");
     }
   }
 
   private resetHeadshots(player: hz.Player) {
     try {
       PersistenceManager.resetHeadshotsOnly(this.world, player);
-      this.showStatus(`Headshots reset for ${player.name.get()}`);
+      this.report(player, `Headshots reset for ${player.name.get()}`);
     } catch (e) {
-      this.showStatus("Error resetting headshots");
+      this.report(player, "Error resetting headshots");
     }
   }
 
@@ -254,9 +316,9 @@ class GameAdmin extends hz.Component<typeof GameAdmin> {
       this.world.persistentStorage.setPlayerVariable(player, GameConfig.KILLS_KEY, newKills);
       this.world.leaderboards.setScoreForPlayer(GameConfig.LEADERBOARD_KILLS, player, newKills, true);
       this.sendNetworkBroadcastEvent(Events.updateKillCount, { count: newKills, player });
-      this.showStatus(`+1000 Kills. Total: ${newKills}`);
+      this.report(player, `+1000 Kills. Total: ${newKills}`);
     } catch (e) {
-      this.showStatus("Error adding kills");
+      this.report(player, "Error adding kills");
     }
   }
 
@@ -266,9 +328,9 @@ class GameAdmin extends hz.Component<typeof GameAdmin> {
       const newHS = current + 1000;
       this.world.persistentStorage.setPlayerVariable(player, GameConfig.HEADSHOTS_KEY, newHS);
       this.world.leaderboards.setScoreForPlayer(GameConfig.LEADERBOARD_HEADSHOTS, player, newHS, true);
-      this.showStatus(`+1000 Headshots. Total: ${newHS}`);
+      this.report(player, `+1000 Headshots. Total: ${newHS}`);
     } catch (e) {
-      this.showStatus("Error adding headshots");
+      this.report(player, "Error adding headshots");
     }
   }
 

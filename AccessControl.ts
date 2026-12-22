@@ -1,4 +1,5 @@
 import * as hz from 'horizon/core';
+import { GameConfig } from 'GameConfig';
 
 /**
  * SHARED ACCESS CONTROL
@@ -105,6 +106,23 @@ export const AccessControl = {
     if (!resolved) return false;
     try {
       return this.hasAccess(resolved, entity);
+    } catch {
+      return false;
+    }
+  },
+
+  /**
+   * In-game Admin Menu and the admin commands it fires.
+   * Same people who can open the old joke menu: access lists or GameConfig moderators.
+   */
+  canRunAdminTools(world: hz.World, player: hz.Player | undefined | null): boolean {
+    const resolved = this.resolvePlayer(world, player);
+    if (!resolved) return false;
+    try {
+      if (this.hasAccess(resolved)) return true;
+    } catch {}
+    try {
+      return GameConfig.isModerator(resolved.name.get());
     } catch {
       return false;
     }

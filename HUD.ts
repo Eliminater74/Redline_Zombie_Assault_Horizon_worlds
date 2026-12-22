@@ -10,7 +10,7 @@ import { HUD_PlayerList } from './HUD_PlayerList';
 import { HUD_PlayerStats } from './HUD_PlayerStats';
 import { showCallout } from 'Callouts';
 import { getBossTrait } from 'BossTraits';
-import { HUD_JokeMenu, JokeMenuRow } from 'HUD_JokeMenu';
+import { HUD_AdminMenu, AdminMenuRow, AdminMenuTab } from 'HUD_AdminMenu';
 import { AccessControl } from 'AccessControl';
 import { bossNameForWave } from 'WaveManager';
 
@@ -85,7 +85,7 @@ export class HUD extends ui.UIComponent<typeof HUD> {
   zombieTextColor = new ui.Binding<string>('#ff6b6b');
   adminDebugText = new ui.Binding<string>('');
   adminDebugVisible = new ui.Binding<boolean>(false);
-  /** Mods who turned the spawn overlay on from the joke menu. Default is off. */
+  /** Mods who turned the spawn overlay on from the admin menu. Default is off. */
   private adminDebugOnIds = new Set<number>();
   private adminCounts = { active: 0, loading: 0, pending: 0, toSpawn: 0 };
   // HEADSHOT INDICATOR - Shows "HEADSHOT! 3x" when landing a headshot
@@ -140,15 +140,17 @@ export class HUD extends ui.UIComponent<typeof HUD> {
   private lastClockTick = 0;
   private clockWatchdog: number | null = null;
 
-  // JOKE LIST ADMIN MENU: opened by putting the left hand behind the head.
-  private jokeMenu: HUD_JokeMenu | null = null;
+  // ADMIN MENU: opened by putting the left hand behind the head.
+  private jokeMenu: HUD_AdminMenu | null = null;
   private jokeGestureInterval: number | null = null;
   /** Last hand-up state per player id, for edge detection. */
   private jokeGestureWasActive = new Map<number, boolean>();
   /** Last hand-up toggle time per player id (1 s debounce). */
   private lastJokeGestureToggle = new Map<number, number>();
-  /** Player ids that have the joke menu open on their headset. */
+  /** Player ids that have the admin menu open on their headset. */
   private jokeMenuOpenIds: number[] = [];
+  /** First tap of a dangerous admin button, waiting for a confirm tap. */
+  private adminMenuConfirm = new Map<number, { action: string, until: number }>();
   /** Last saved joke names from the server (lowercase). */
   private jokeSavedNames: string[] = [];
 
@@ -180,7 +182,7 @@ export class HUD extends ui.UIComponent<typeof HUD> {
     if (!this.killFeed) this.killFeed = new HUD_KillFeed(this);
     if (!this.playerList) this.playerList = new HUD_PlayerList(this);
     if (!this.playerStats) this.playerStats = new HUD_PlayerStats(this);
-    if (!this.jokeMenu) this.jokeMenu = new HUD_JokeMenu(this);
+    if (!this.jokeMenu) this.jokeMenu = new HUD_AdminMenu(this);
 
     // Global Events (Not player-specific)
     this.connectCodeBlockEvent(
@@ -211,6 +213,7 @@ export class HUD extends ui.UIComponent<typeof HUD> {
     this.connectLocalBroadcastEvent(Events.zombieProximity, this.onZombieProximity.bind(this));
     this.connectLocalBroadcastEvent(Events.playerHeadshot, (data) => this.onPlayerHeadshot(data.player));
     this.connectLocalBroadcastEvent(Events.cycleClockZone, (data) => this.cycleTimeZone(data.player));
+    this.connectLocalBroadcastEvent(Events.adminMenuResult, this.onAdminMenuResult.bind(this));
 
     // HUD HEALTH: Listen for a refresh request (from player trigger, admin, or server watchdog).
     // Re-requests current state from the server to unstick stale HUD data without the
@@ -346,6 +349,20 @@ export class HUD extends ui.UIComponent<typeof HUD> {
 
   onUpdatePlayerList(data: { players: Array<{ name: string, status: string }> }) {
     this.playerList.onUpdatePlayerList(data);
+    if (this.jokeMenuOpenIds.length === 0) return;
+    let players: hz.Player[] = [];
+    try { players = this.world.getPlayers(); } catch { return; }
+    for (let i = 0; i < this.jokeMenuOpenIds.length; i++) {
+      const id = this.jokeMenuOpenIds[i];
+      for (let j = 0; j < players.length; j++) {
+        try {
+          if (players[j].id === id) {
+            this.refreshJokeOnline(players[j]);
+            break;
+          }
+        } catch {}
+      }
+    }
   }
 
   // ---------------------------------------------------------
@@ -497,7 +514,9 @@ export class HUD extends ui.UIComponent<typeof HUD> {
     this.lastJokeGestureToggle.delete(player.id);
     this.adminDebugOnIds.delete(player.id);
     const jokeIdx = this.jokeMenuOpenIds.indexOf(player.id);
-    if (jokeIdx !== -1) this.jokeMenuClose(player);
+    if (jokeIdx !== -1) this.closeAdminMenu(player);
+    this.adminMenuConfirm.delete(player.id);
+    this.lastJokeMenuPress.delete(player.id);
     const subs = this.playerSubs.get(player.id);
     if (subs) {
         subs.forEach(s => s.disconnect());
@@ -611,6 +630,7 @@ export class HUD extends ui.UIComponent<typeof HUD> {
     this.bossTrait.set(boss ? getBossTrait(boss).label : '');
     this.waveLabel.set(boss ? 'BOSS' : 'WAVE');
     this.refreshAdminOverlay();
+    this.refreshOpenAdminMatchLines();
     this.waveBorder.set(boss ? '#ff4444' : '#00e5ff');
     if (!boss) this.bossBarVisible.set(false);
     this.waveScale.set(1.5);
@@ -752,11 +772,12 @@ export class HUD extends ui.UIComponent<typeof HUD> {
     
     // Progress bar shows zombies left vs wave total
     this.zombiePercent.set(Math.max(0, Math.min(1, totalLeft / waveSize)));
+    this.refreshOpenAdminMatchLines();
   }
 
   private pushAdminOverlay(player: hz.Player): void {
     let allowed = false;
-    try { allowed = AccessControl.isModOrHigher(player); } catch { allowed = false; }
+    try { allowed = this.canUseAdminMenu(player); } catch { allowed = false; }
     const show = allowed && this.adminDebugOnIds.has(player.id);
     this.adminDebugVisible.set(show, [player]);
     if (!show) {
@@ -781,11 +802,11 @@ export class HUD extends ui.UIComponent<typeof HUD> {
     return true;
   }
 
-  /** Joke menu DEBUG button. Only mods can turn the spawn overlay on or off. */
+  /** Admin menu DEBUG button. Only admins and mods can turn the spawn overlay on or off. */
   jokeMenuToggleDebug(player: hz.Player): void {
     if (!this.jokeMenuPressOnce(player)) return;
     let allowed = false;
-    try { allowed = AccessControl.isModOrHigher(player); } catch { allowed = false; }
+    try { allowed = this.canUseAdminMenu(player); } catch { allowed = false; }
     if (!allowed) return;
     if (this.adminDebugOnIds.has(player.id)) this.adminDebugOnIds.delete(player.id);
     else this.adminDebugOnIds.add(player.id);
@@ -913,7 +934,7 @@ export class HUD extends ui.UIComponent<typeof HUD> {
     if (!this.killFeed) this.killFeed = new HUD_KillFeed(this);
     if (!this.playerList) this.playerList = new HUD_PlayerList(this);
     if (!this.playerStats) this.playerStats = new HUD_PlayerStats(this);
-    if (!this.jokeMenu) this.jokeMenu = new HUD_JokeMenu(this);
+    if (!this.jokeMenu) this.jokeMenu = new HUD_AdminMenu(this);
 
     // Phone clients draw a joystick on the bottom left and action buttons on
     // the bottom right, on top of this panel. Lift those HUD pieces.
@@ -948,8 +969,19 @@ export class HUD extends ui.UIComponent<typeof HUD> {
   }
 
   // =========================================================
-  // JOKE LIST ADMIN MENU (admins and mods only)
+  // ADMIN MENU (admins and mods only)
   // =========================================================
+
+  private canUseAdminMenu(player: hz.Player): boolean {
+    try {
+      if (AccessControl.hasAccess(player)) return true;
+    } catch {}
+    try {
+      return GameConfig.isModerator(player.name.get());
+    } catch {
+      return false;
+    }
+  }
 
   /**
    * Polls every player's left hand.
@@ -967,9 +999,7 @@ export class HUD extends ui.UIComponent<typeof HUD> {
       const p = players[i];
       try { if (!p || p.id === serverId || !p.isValidReference.get()) continue; } catch { continue; }
       let allowed = false;
-      try {
-        allowed = AccessControl.isModOrHigher(p) || GameConfig.isModerator(p.name.get());
-      } catch { allowed = false; }
+      try { allowed = this.canUseAdminMenu(p); } catch { allowed = false; }
       if (!allowed) { this.jokeGestureWasActive.delete(p.id); continue; }
       let active = false;
       try { active = this.isJokeMenuGesture(p); } catch { active = false; }
@@ -1028,18 +1058,20 @@ export class HUD extends ui.UIComponent<typeof HUD> {
   private toggleJokeMenu(player: hz.Player): void {
     if (!this.jokeMenu) return;
     if (this.jokeMenuOpenIds.indexOf(player.id) !== -1) {
-      this.jokeMenuClose(player);
+      this.closeAdminMenu(player);
       return;
     }
     this.jokeMenuOpenIds.push(player.id);
     this.playerStats.statsVisible.set(false, [player]);
     this.jokeMenu.visible.set(true, [player]);
+    this.jokeMenu.tab.set('match', [player]);
     this.jokeMenu.status.set('', [player]);
     this.jokeMenu.debugLabel.set(this.adminDebugOnIds.has(player.id) ? 'DEBUG ON' : 'DEBUG OFF', [player]);
     this.jokeMenu.saved.set([], [player]);
     this.jokeMenu.online.set([], [player]);
+    this.refreshAdminMatchLine(player);
     this.refreshJokeOnline(player);
-    try { showCallout(this.world, player, "JOKE LIST", 2, 'info'); } catch {}
+    try { showCallout(this.world, player, "ADMIN MENU", 2, 'info'); } catch {}
     try { this.sendLocalBroadcastEvent(Events.jokeMenuOpen, { player, open: true }); } catch {}
     try { this.sendLocalBroadcastEvent(Events.jokeListEdit, { action: 'refresh', name: '', player }); } catch {}
   }
@@ -1047,8 +1079,13 @@ export class HUD extends ui.UIComponent<typeof HUD> {
   /** Called by the menu CLOSE button. */
   jokeMenuClose(player: hz.Player): void {
     if (!this.jokeMenuPressOnce(player)) return;
+    this.closeAdminMenu(player);
+  }
+
+  private closeAdminMenu(player: hz.Player): void {
     const idx = this.jokeMenuOpenIds.indexOf(player.id);
     if (idx !== -1) this.jokeMenuOpenIds.splice(idx, 1);
+    this.adminMenuConfirm.delete(player.id);
     if (!this.jokeMenu) return;
     this.jokeMenu.visible.set(false, [player]);
     this.playerStats.statsVisible.set(true, [player]);
@@ -1058,11 +1095,80 @@ export class HUD extends ui.UIComponent<typeof HUD> {
     try { this.sendLocalBroadcastEvent(Events.jokeMenuOpen, { player, open: false }); } catch {}
   }
 
+  /** Called by the MATCH / ME / PLAYERS / JOKES / TOOLS tabs. */
+  adminMenuSetTab(player: hz.Player, tab: AdminMenuTab): void {
+    if (!this.jokeMenuPressOnce(player)) return;
+    if (!this.canUseAdminMenu(player) || !this.jokeMenu) return;
+    if (this.jokeMenuOpenIds.indexOf(player.id) === -1) return;
+    this.jokeMenu.tab.set(tab, [player]);
+    this.jokeMenu.status.set('', [player]);
+    if (tab === 'players' || tab === 'jokes') this.refreshJokeOnline(player);
+    if (tab === 'match') this.refreshAdminMatchLine(player);
+  }
+
+  /** Called by the admin action buttons. Dangerous actions need a second tap. */
+  adminMenuAction(player: hz.Player, action: string, targetWave: number = 0): void {
+    if (!this.jokeMenuPressOnce(player)) return;
+    if (!this.canUseAdminMenu(player) || !this.jokeMenu) return;
+    if (this.jokeMenuOpenIds.indexOf(player.id) === -1) return;
+
+    const needsConfirm = action === 'endGame' || action === 'resetMatch' || action === 'globalReset'
+      || action === 'resetSavedWave' || action === 'resetKills' || action === 'resetHeadshots';
+    if (needsConfirm) {
+      const pending = this.adminMenuConfirm.get(player.id);
+      const now = Date.now();
+      if (!pending || pending.action !== action || now > pending.until) {
+        this.adminMenuConfirm.set(player.id, { action, until: now + 4000 });
+        this.jokeMenu.status.set('Tap again to confirm', [player]);
+        return;
+      }
+      this.adminMenuConfirm.delete(player.id);
+    }
+
+    this.jokeMenu.status.set('Working...', [player]);
+    try {
+      this.sendLocalBroadcastEvent(Events.adminMenuAction, { player, action, targetWave });
+    } catch {}
+  }
+
+  private onAdminMenuResult(data: { player: hz.Player, text: string }): void {
+    if (!this.jokeMenu || !data || !data.player) return;
+    if (this.jokeMenuOpenIds.indexOf(data.player.id) === -1) return;
+    this.jokeMenu.status.set(data.text || '', [data.player]);
+    this.refreshAdminMatchLine(data.player);
+  }
+
+  private refreshAdminMatchLine(player: hz.Player): void {
+    if (!this.jokeMenu) return;
+    const c = this.adminCounts;
+    this.jokeMenu.matchLine.set(
+      `Wave ${this.currentWave}   Zombies ${c.active} live, ${c.toSpawn} left to spawn`,
+      [player]
+    );
+  }
+
+  private refreshOpenAdminMatchLines(): void {
+    if (!this.jokeMenu || this.jokeMenuOpenIds.length === 0) return;
+    let players: hz.Player[] = [];
+    try { players = this.world.getPlayers(); } catch { return; }
+    for (let i = 0; i < this.jokeMenuOpenIds.length; i++) {
+      const id = this.jokeMenuOpenIds[i];
+      for (let j = 0; j < players.length; j++) {
+        try {
+          if (players[j].id === id) {
+            this.refreshAdminMatchLine(players[j]);
+            break;
+          }
+        } catch {}
+      }
+    }
+  }
+
   /** Called by the menu ADD / REMOVE buttons. */
   jokeMenuRequest(player: hz.Player, action: string, name: string): void {
     if (!this.jokeMenuPressOnce(player)) return;
     let allowed = false;
-    try { allowed = AccessControl.isModOrHigher(player); } catch { allowed = false; }
+    try { allowed = this.canUseAdminMenu(player); } catch { allowed = false; }
     if (!allowed) return;
     if (this.jokeMenu) {
       let status = 'Removing ' + name + '...';
@@ -1076,7 +1182,7 @@ export class HUD extends ui.UIComponent<typeof HUD> {
 
   private refreshJokeOnline(player: hz.Player): void {
     if (!this.jokeMenu) return;
-    const rows: JokeMenuRow[] = [];
+    const rows: AdminMenuRow[] = [];
     let serverId = -1;
     try { serverId = this.world.getServerPlayer().id; } catch {}
     try {
@@ -1107,7 +1213,6 @@ export class HUD extends ui.UIComponent<typeof HUD> {
       }
       if (!p) continue;
       this.jokeMenu.saved.set(this.jokeSavedNames.slice(), [p]);
-      this.jokeMenu.status.set('', [p]);
       this.refreshJokeOnline(p);
     }
   }

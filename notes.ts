@@ -37,6 +37,7 @@ class Notes extends hz.Component<typeof Notes> {
     "• The clock starts on Eastern time. Step on the lobby clock pad to change your zone.",
     "• Gold speed balls sit just above the zombie floor. Walk into one the same way you pick up ammo.",
     "• A speed ball lasts 2 minutes. Grabbing another refreshes it. It disappears for everyone.",
+    "• Admins and mods open the Admin Menu with the left hand behind the head.",
     "• Build v27.1.1. TypeScript 4.7.4. These are known Horizon bugs being worked around.",
   ];
 

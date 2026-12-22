@@ -695,7 +695,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     const admin = AccessControl.resolvePlayer(this.world, data.player);
     if (!admin) return;
     let allowed = false;
-    try { allowed = AccessControl.isModOrHigher(admin); } catch { allowed = false; }
+    try { allowed = AccessControl.canRunAdminTools(this.world, admin); } catch { allowed = false; }
     if (!allowed) {
       this.jokeMenuOpenIds.delete(admin.id);
       return;
@@ -709,7 +709,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     const admin = AccessControl.resolvePlayer(this.world, data.player);
     if (!admin) return;
     let allowed = false;
-    try { allowed = AccessControl.isModOrHigher(admin); } catch { allowed = false; }
+    try { allowed = AccessControl.canRunAdminTools(this.world, admin); } catch { allowed = false; }
     if (!allowed) return;
     if (!this.jokeMenuOpenIds.has(admin.id)) return;
 
@@ -874,8 +874,9 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
    */
   private onAdminSpeedArm(data: { player: hz.Player }): void {
       if (!this.isServer()) return;
-      const player = data.player;
-      try { if (!player.isValidReference.get()) return; } catch { return; }
+      if (!AccessControl.canRunAdminTools(this.world, data.player)) return;
+      const player = AccessControl.resolvePlayer(this.world, data.player);
+      if (!player) return;
       this.clearSpeedArm(player.id);
       let left = 10;
       showCallout(this.world, player, "SPEED IN 10", 1, 'info');
@@ -1029,8 +1030,9 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     }
   }
 
-  onRequestGameReset(data: { playerName: string }) {
+  onRequestGameReset(data: { player: hz.Player, playerName: string }) {
       if (!this.isServer()) return;
+      if (!AccessControl.canRunAdminTools(this.world, data.player)) return;
 
       if (this.forceEndTimer) {
           this.async.clearInterval(this.forceEndTimer);
@@ -1172,8 +1174,9 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
   /** Admin panel button. Fills the person who pressed it to 100% while they are alive. */
   onAdminHeal(data: { player: hz.Player }): void {
     if (!this.isServer()) return;
-    const player = data.player;
-    try { if (!player.isValidReference.get()) return; } catch { return; }
+    if (!AccessControl.canRunAdminTools(this.world, data.player)) return;
+    const player = AccessControl.resolvePlayer(this.world, data.player);
+    if (!player) return;
     const hp = this.getPlayerHealth(player);
     if (hp === undefined || hp <= 0) {
       console.log(`[PlayerManager] Admin heal skipped for ${player.name.get()}`);
@@ -1294,8 +1297,9 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     this.checkForEnd();
   }
 
-  onRequestForceEnd(data: { playerName: string }) {
+  onRequestForceEnd(data: { player: hz.Player, playerName: string }) {
       if (!this.isServer()) return;
+      if (!AccessControl.canRunAdminTools(this.world, data.player)) return;
       if (!this.playing) return;
       if (this.forceEndTimer) return; // Already ending
 
@@ -1419,8 +1423,9 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
   /** Wipes one player's stored best wave and keeps this session from writing that number back. */
   private onClearSavedWaves(data: { player: hz.Player }): void {
     if (!this.isServer()) return;
-    const player = data.player;
-    if (!player || !player.isValidReference.get()) return;
+    if (!AccessControl.canRunAdminTools(this.world, data.player)) return;
+    const player = AccessControl.resolvePlayer(this.world, data.player);
+    if (!player) return;
     if (player.id === this.world.getServerPlayer().id) return;
     PersistenceManager.resetWaveOnly(this.world, player);
     PersistenceManager.blockWaveSave(player.id);
