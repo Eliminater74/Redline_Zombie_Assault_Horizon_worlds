@@ -16,7 +16,7 @@ This release adds the match-flow and HUD work after v27.1.0: wave intro and reca
 - **Best kill streak leaderboard.** The saved `bestStreak` value now also writes a `BestStreak` leaderboard. A new personal best updates the board during the match, and a returning player syncs their saved streak on join.
 
 ### Bug Fixes
-- **Lobby spawn hold** no longer pulls a starter or a next-wave joiner back onto the lobby deck. Match start cancels those join retries.
+- **Lobby hold removed.** The lobby no longer freezes for 12 seconds, and a joining player is placed once. The old retries kept yanking people back onto the deck and made walking feel stuck.
 - **Wave recap counts** snapshot if the next wave starts before the clear event is handled. Skip and reset do not reuse that snapshot for a later clear.
 - **Wave spawn stall.** The later-wave mix rebuild was disposing the preloaded pool, so waves could sit at 0/0 while zombies downloaded again. The loaded pool now stays, and a start that arrives before WaveManager is ready waits and then begins.
 - **Zombie appear hold.** A new zombie no longer stands still for 3 seconds. It can walk after a short 0.4 second mesh wait.

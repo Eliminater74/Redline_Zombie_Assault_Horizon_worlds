@@ -1,27 +1,21 @@
 import * as hz from 'horizon/core';
 import { AccessControl } from 'AccessControl';
-import { Events } from 'Events';
 import { matchPlaying } from 'GameState';
-import { holdMovingDecks, movingDecks } from 'MovingPlatform';
+import { movingDecks } from 'MovingPlatform';
 
 /**
  * LOBBY SPAWN GUARD
- * Ensures players spawn on the lobby platform correctly.
+ * Places a joining player on the lobby once.
  *
- * The moving lobby can leave its start position before a joining avatar
- * has collision. Horizon then drops them on the roof under the platform,
- * and it does that again several seconds later. This script holds the
- * deck still and places them on it through that whole window.
- * A spawn gizmo parented to the deck is left alone. Moving one by hand
- * throws it off the platform.
+ * The deck is not frozen, and the player is not teleported again after
+ * that first placement. A spawn gizmo parented to the deck is left alone.
+ * Moving one by hand throws it off the platform.
  *
  * Editors are still placed on join. The catch zone below the platform
  * does not pull editors back, so they can walk the lower world.
  *
- * Join placement is for the lobby only. A match start cancels those
- * retries so a player who already spawned into the fight is not pulled
- * back onto the deck. A player who joins during a match is left for
- * PlayerManager, which holds them at dead spawn until the next wave.
+ * Join placement is for the lobby only. A player who joins during a match
+ * is left for PlayerManager, which holds them at dead spawn until the next wave.
  */
 class LobbySpawnGuard extends hz.Component<typeof LobbySpawnGuard> {
   static propsDefinition = {
@@ -48,11 +42,8 @@ class LobbySpawnGuard extends hz.Component<typeof LobbySpawnGuard> {
   /** Where each lobby spawn was when the world opened. */
   private spawnHome: hz.Vec3[] = [];
   private spawnIndex = 0; // Round-robin counter
-  /** Spawn chosen for this player. Retries use the same one. */
+  /** Spawn chosen for this player. */
   private assignedSpawn = new Map<number, hz.Entity>();
-  // BUG FIX: Track per-player spawn-delay timers so cleanup() can cancel them
-  // and players who leave during the delay window don't get teleported.
-  private pendingSpawns = new Map<number, number[]>();
 
   start(): void {}
 
@@ -76,19 +67,13 @@ class LobbySpawnGuard extends hz.Component<typeof LobbySpawnGuard> {
       (player: hz.Player) => this.onPlayerJoin(player)
     );
 
-    // Track players leaving so we can cancel their pending spawn timer.
     this.connectCodeBlockEvent(
       this.entity,
       hz.CodeBlockEvents.OnPlayerExitWorld,
       (player: hz.Player) => {
-        this.clearPending(player.id);
         this.assignedSpawn.delete(player.id);
       }
     );
-
-    // Match start moves everyone into the arena. Stop lobby retries first.
-    this.connectNetworkBroadcastEvent(Events.startGame, () => this.clearAllPending());
-    this.connectNetworkBroadcastEvent(Events.endGame, () => this.clearAllPending());
 
     // 2. Catch zone for fallen players
     if (this.props.catchZone) {
@@ -101,10 +86,7 @@ class LobbySpawnGuard extends hz.Component<typeof LobbySpawnGuard> {
 
   }
 
-  // HORIZON BUG WORKAROUND: Timer/Interval race conditions after destroy — cancel all timers in cleanup().
   cleanup(): void {
-    this.pendingSpawns.forEach((_timers, playerId) => this.clearPending(playerId));
-    this.pendingSpawns.clear();
     this.assignedSpawn.clear();
   }
 
@@ -119,41 +101,9 @@ class LobbySpawnGuard extends hz.Component<typeof LobbySpawnGuard> {
     } catch { return; }
 
     // Mid-match joiners wait at dead spawn and enter on the next wave.
-    // Lobby retries would yank them off that wait spot, and would also
-    // yank a starter back out of the arena if they began within 11 seconds.
     if (matchPlaying) return;
 
-    // The engine places the body again after the first teleport, onto the
-    // roof, once the deck has already moved. Hold the floor and keep
-    // putting them back until that second drop is over.
-    holdMovingDecks();
-    this.clearPending(player.id);
-    const delays = [0, 1500, 3000, 5000, 8000, 11000];
-    const timers: number[] = [];
-    for (let i = 0; i < delays.length; i++) {
-      const pick = i === 0;
-      const timer = this.async.setTimeout(() => {
-        if (matchPlaying) return;
-        try { if (!player.isValidReference.get()) return; } catch { return; }
-        this.teleportToLobby(player, pick);
-      }, delays[i]);
-      timers.push(timer);
-    }
-    this.pendingSpawns.set(player.id, timers);
-    console.log(`[LobbySpawnGuard] Holding the lobby under ${player.name.get()}`);
-  }
-
-  private clearPending(playerId: number) {
-    const timers = this.pendingSpawns.get(playerId);
-    if (!timers) return;
-    for (const timer of timers) this.async.clearTimeout(timer);
-    this.pendingSpawns.delete(playerId);
-  }
-
-  private clearAllPending() {
-    const ids: number[] = [];
-    this.pendingSpawns.forEach((_timers, playerId) => ids.push(playerId));
-    for (let i = 0; i < ids.length; i++) this.clearPending(ids[i]);
+    this.teleportToLobby(player, true);
   }
 
   private rescuePlayer(player: hz.Player) {

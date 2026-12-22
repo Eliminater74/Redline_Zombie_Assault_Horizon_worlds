@@ -22,6 +22,7 @@ A wave-based zombie survival game built in [Meta Horizon Worlds](https://www.met
 - **Wave intro card** — each wave opens with WAVE N. Boss waves also show the boss name and trait.
 - **Wave recap** — a cleared wave shows time, your kills, and your headshots, plus the small heal.
 - **Start and late join** — any player can step on the start pad to begin. A player who joins during a match enters on the next wave.
+- **Lobby** — the moving lobby keeps moving. A join is placed on it once, with no freeze and no repeat teleports.
 - **Second wind rules** — downed players return next wave. The last living player gets one second wind.
 - **Zombie mix** — every wave can spawn male, female, skeleton, lich, henchman, and samurai.
 - **Wave start** — waves no longer sit at 0 / 0. A new zombie starts walking shortly after it appears.

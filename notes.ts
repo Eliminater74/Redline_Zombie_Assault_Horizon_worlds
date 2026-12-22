@@ -24,7 +24,7 @@ class Notes extends hz.Component<typeof Notes> {
 
   /** One player note per line. The sign groups these into pages. */
   private readonly notes: string[] = [
-    "• When you join, you are placed on the moving lobby.",
+    "• When you join, you are placed on the moving lobby. The lobby keeps moving.",
     "• Weapons can take up to 30 seconds to spawn. Please wait.",
     "• If weapons disappear or float away, wait. Watchdog gives new ones in about 5 seconds.",
     "• On a phone, aim with the camera. The main button fires. The second button reloads.",

@@ -11,17 +11,9 @@ export type MovingDeck = {
 
 export const movingDecks: MovingDeck[] = [];
 
-const deckHolders: Array<() => void> = [];
-
-/** Keep every moving deck still. Used while someone is being placed on the lobby. */
-export function holdMovingDecks(): void {
-  for (let i = 0; i < deckHolders.length; i++) deckHolders[i]();
-}
-
 /**
  * MOVING PLATFORM
  * Moves an entity between waypoints or randomly.
- * Stays still when someone is spawning so the floor is still under them.
  */
 class MovingPlatform extends hz.Component<typeof MovingPlatform> {
   static propsDefinition = {
@@ -45,9 +37,8 @@ class MovingPlatform extends hz.Component<typeof MovingPlatform> {
     randomMinHeight: { type: hz.PropTypes.Number, default: 5 },
     randomMaxHeight: { type: hz.PropTypes.Number, default: 15 },
 
-    // How long to stay still after the world opens and after each join.
-    // Meta drops the body onto the roof well after the first teleport, so
-    // the floor stays put for at least 12 seconds even if this is set lower.
+    // Left on the script so an old editor value does not break the object.
+    // The lobby no longer freezes after a join.
     spawnHold: { type: hz.PropTypes.Number, default: 12 },
   };
 
@@ -58,27 +49,13 @@ class MovingPlatform extends hz.Component<typeof MovingPlatform> {
   private pauseTimer: number | null = null;
   private startPos: hz.Vec3 = hz.Vec3.zero;
   private targetPos: hz.Vec3 | null = null; // Fix: Allow null for safety check
-  /** World time (ms) before the platform is allowed to move. */
-  private holdUntil = 0;
-  private holdFn: (() => void) | null = null;
 
-  preStart() {
-    this.holdFn = () => this.extendHold();
-    deckHolders.push(this.holdFn);
-    // A join during play stops the deck until that player has collision.
-    this.connectCodeBlockEvent(
-      this.entity,
-      hz.CodeBlockEvents.OnPlayerEnterWorld,
-      () => this.extendHold()
-    );
-  }
+  preStart() {}
 
   start() {
     const here = this.entity.position.get();
     this.startPos = new hz.Vec3(here.x, here.y, here.z);
     this.rememberDeck(this.startPos);
-    // Cover players already in the world when this script starts.
-    this.extendHold();
 
     // 1. Collect Valid Waypoints
     const wps = [
@@ -97,9 +74,7 @@ class MovingPlatform extends hz.Component<typeof MovingPlatform> {
 
     // 2. Initialize State
     if (this.waypoints.length > 0) {
-        // Stay where the world placed the platform. Snapping to waypoint 0
-        // on the first frame is what slides the floor away before a player
-        // finishes spawning. The first trip starts after the hold.
+        // Stay where the world placed the platform. The first trip starts from here.
         this.currentTargetIndex = 0;
         this.targetPos = this.waypoints[this.currentTargetIndex];
     } else {
@@ -117,7 +92,6 @@ class MovingPlatform extends hz.Component<typeof MovingPlatform> {
   }
 
   onUpdate() {
-    if (Date.now() < this.holdUntil) return;
     if (this.isPaused || !this.targetPos) return;
 
     const currentPos = this.entity.position.get();
@@ -146,16 +120,6 @@ class MovingPlatform extends hz.Component<typeof MovingPlatform> {
         const newPos = currentPos.add(direction.mul(moveStep));
         this.entity.position.set(newPos);
     }
-  }
-
-  holdMs(): number {
-    const seconds = this.props.spawnHold ?? 12;
-    return Math.max(12, seconds) * 1000;
-  }
-
-  extendHold() {
-    const until = Date.now() + this.holdMs();
-    if (until > this.holdUntil) this.holdUntil = until;
   }
 
   rememberDeck(home: hz.Vec3) {
@@ -214,11 +178,6 @@ class MovingPlatform extends hz.Component<typeof MovingPlatform> {
   // BUG FIX: Was named dispose() — Horizon calls cleanup(), not dispose().
   // The 50ms update interval was running forever because dispose() was never invoked.
   cleanup() {
-    if (this.holdFn) {
-      const holdIndex = deckHolders.indexOf(this.holdFn);
-      if (holdIndex >= 0) deckHolders.splice(holdIndex, 1);
-      this.holdFn = null;
-    }
     const deckIndex = movingDecks.findIndex(deck => deck.entity.id === this.entity.id);
     if (deckIndex >= 0) movingDecks.splice(deckIndex, 1);
     if (this.updateInterval !== null) {

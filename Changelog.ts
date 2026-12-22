@@ -28,6 +28,7 @@ class Changelog extends hz.Component<typeof Changelog> {
     "• Each wave starts with a WAVE card. Boss waves also show the name and trait.",
     "• A cleared wave shows the time, your kills, and your headshots.",
     "• Any player can step on the start pad to begin. Join during a match and you enter next wave.",
+    "• The lobby keeps moving. A join is placed on it once.",
     "• Downed players return next wave. The last living player gets one second wind.",
     "• Every wave can spawn male, female, skeleton, lich, henchman, and samurai zombies.",
     "• Waves no longer sit at 0 / 0. Zombies start walking shortly after they appear.",
