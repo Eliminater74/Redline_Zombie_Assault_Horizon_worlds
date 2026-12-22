@@ -161,7 +161,7 @@ export class PersistenceManager {
   // RESET OPERATIONS (Admin Tools)
   // ===========================================================================
 
-  /** World variables are JSON objects. Accept a bare number too, in case an older save used one. */
+  /** World Number is the editor default. Accept `{ epoch }` too if an Object save was used. */
   private static readEpochValue(value: unknown): number {
     if (typeof value === 'number' && value > 0) return value;
     if (value && typeof value === 'object') {
@@ -174,7 +174,7 @@ export class PersistenceManager {
 
   static getWorldStatsEpoch(world: hz.World): number {
     try {
-      const value = world.persistentStorageWorld.getWorldVariable<{ epoch: number }>(GameConfig.WORLD_STATS_EPOCH_KEY);
+      const value = world.persistentStorageWorld.getWorldVariable<number | { epoch: number }>(GameConfig.WORLD_STATS_EPOCH_KEY);
       return this.readEpochValue(value);
     } catch {
       return 0;
@@ -184,7 +184,7 @@ export class PersistenceManager {
   static bumpWorldStatsEpoch(world: hz.World): number {
     const next = this.getWorldStatsEpoch(world) + 1;
     try {
-      world.persistentStorageWorld.setWorldVariableAcrossAllInstancesAsync<{ epoch: number }>(GameConfig.WORLD_STATS_EPOCH_KEY, { epoch: next })
+      world.persistentStorageWorld.setWorldVariableAcrossAllInstancesAsync<number>(GameConfig.WORLD_STATS_EPOCH_KEY, next)
         .catch(e => console.error('[Persistence] Failed to bump stats epoch', e));
     } catch (e) {
       console.error('[Persistence] Failed to bump stats epoch', e);
