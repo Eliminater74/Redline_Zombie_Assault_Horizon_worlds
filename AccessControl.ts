@@ -63,7 +63,9 @@ export const AccessControl = {
    * Check if a player is an admin
    */
   isAdmin(player: hz.Player): boolean {
-    const name = player.name.get().toLowerCase();
+    let name = '';
+    try { name = player.name.get().trim().toLowerCase(); } catch { return false; }
+    if (!name) return false;
     return ADMINS.some(u => u.trim().length > 0 && u.toLowerCase() === name);
   },
 
@@ -130,15 +132,23 @@ export const AccessControl = {
 
   /** Full admin commands: boosts, stat edits, jump wave, end/reset match, global wipe. */
   canRunAdminCommands(world: hz.World, player: hz.Player | undefined | null, entity?: hz.Entity): boolean {
-    const resolved = this.resolvePlayer(world, player);
-    if (!resolved) return false;
+    if (!player) return false;
     try {
-      if (this.isAdmin(resolved)) return true;
+      if (this.isAdmin(player)) return true;
     } catch {}
+    const resolved = this.resolvePlayer(world, player);
+    if (resolved) {
+      try {
+        if (this.isAdmin(resolved)) return true;
+      } catch {}
+    }
+    const live = resolved ?? player;
     if (entity) {
       try {
         const owner = entity.owner.get();
-        if (owner && resolved.id === owner.id) return true;
+        let serverId = -1;
+        try { serverId = world.getServerPlayer().id; } catch {}
+        if (owner && owner.id !== serverId && live.id === owner.id) return true;
       } catch {}
     }
     return false;

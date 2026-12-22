@@ -16,6 +16,7 @@ export class HUD_AdminMenu {
   visible = new ui.Binding<boolean>(false);
   tab = new ui.Binding<string>('match');
   role = new ui.Binding<string>('mod');
+  admin = new ui.Binding<boolean>(false);
   online = new ui.Binding<AdminMenuRow[]>([]);
   saved = new ui.Binding<string[]>([]);
   banned = new ui.Binding<string[]>([]);
@@ -62,7 +63,7 @@ export class HUD_AdminMenu {
       style: {
         paddingLeft: 8, paddingRight: 8, paddingTop: 8, paddingBottom: 8,
         minHeight: 32, borderRadius: 6, marginRight: 4, marginBottom: 4,
-        display: adminOnly ? this.role.derive(r => r === 'admin' ? 'flex' : 'none') : 'flex',
+        display: adminOnly ? this.admin.derive(v => v ? 'flex' : 'none') : 'flex',
         backgroundColor: this.tab.derive(t => t === id ? 'rgba(255,233,160,0.28)' : 'rgba(255,255,255,0.08)'),
       },
       children: [ui.Text({
@@ -78,7 +79,7 @@ export class HUD_AdminMenu {
 
   private actionButton(label: string, action: string, bg: string, color: string, adminOnly: boolean = false): ui.UINode {
     return ui.View({
-      style: { display: adminOnly ? this.role.derive(r => r === 'admin' ? 'flex' : 'none') : 'flex' },
+      style: { display: adminOnly ? this.admin.derive(v => v ? 'flex' : 'none') : 'flex' },
       children: [
         ui.Pressable({
           ...this.press((c: hz.Player) => this.parent.adminMenuAction(c, action)),
@@ -99,7 +100,7 @@ export class HUD_AdminMenu {
 
   private targetButton(label: string, action: string, bg: string, color: string, adminOnly: boolean = false): ui.UINode {
     return ui.View({
-      style: { display: adminOnly ? this.role.derive(r => r === 'admin' ? 'flex' : 'none') : 'flex' },
+      style: { display: adminOnly ? this.admin.derive(v => v ? 'flex' : 'none') : 'flex' },
       children: [
         ui.Pressable({
           ...this.press((c: hz.Player) => this.parent.adminMenuTargetAction(c, action)),
@@ -164,11 +165,19 @@ export class HUD_AdminMenu {
           style: { display: this.tab.derive(t => t === 'match' ? 'flex' : 'none'), flexDirection: 'column' },
           children: [
             ui.Text({ text: this.matchLine, style: { color: '#fff', fontSize: 13, marginBottom: 8 } }),
+            ui.View({
+              style: { display: this.admin.derive(v => v ? 'flex' : 'none'), flexDirection: 'column' },
+              children: [
+                this.targetWideButton('SPEED 2:00', 'speed', 'rgba(103,232,255,0.18)', '#67e8ff'),
+                this.targetWideButton('FULL HEALTH', 'heal', 'rgba(125,255,166,0.2)', '#7dffa6'),
+                this.targetWideButton('+1000 AMMO', 'ammo', 'rgba(125,255,166,0.2)', '#7dffa6'),
+              ],
+            }),
             this.actionButton('RESTART WAVE', 'restartWave', 'rgba(255,233,160,0.16)', '#ffe9a0'),
             this.actionButton('SKIP WAVE', 'skipWave', 'rgba(255,233,160,0.16)', '#ffe9a0'),
             this.actionButton('END GAME', 'endGame', 'rgba(255,107,107,0.22)', '#ff6b6b', true),
             ui.View({
-              style: { display: this.role.derive(r => r === 'admin' ? 'flex' : 'none') },
+              style: { display: this.admin.derive(v => v ? 'flex' : 'none') },
               children: [
                 ui.Text({ text: 'JUMP TO WAVE', style: { color: '#ffe9a0', fontSize: 12, fontWeight: 'bold', marginBottom: 4, marginTop: 4 } }),
                 ui.View({
@@ -204,7 +213,7 @@ export class HUD_AdminMenu {
             }),
             ui.View({
               style: {
-                display: this.role.derive(r => r === 'admin' ? 'flex' : 'none'),
+                display: this.admin.derive(v => v ? 'flex' : 'none'),
                 flexDirection: 'column',
                 marginBottom: 6,
               },

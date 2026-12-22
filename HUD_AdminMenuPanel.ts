@@ -40,6 +40,7 @@ class HUD_AdminMenuPanel extends ui.UIComponent<typeof HUD_AdminMenuPanel> {
 
     this.connectCodeBlockEvent(this.entity, hz.CodeBlockEvents.OnPlayerEnterWorld, (player) => {
       this.hideFromPlayer(player);
+      this.applyMenuRole(player);
     });
     this.connectCodeBlockEvent(this.entity, hz.CodeBlockEvents.OnPlayerExitWorld, (player) => {
       this.gestureWasActive.delete(player.id);
@@ -66,7 +67,10 @@ class HUD_AdminMenuPanel extends ui.UIComponent<typeof HUD_AdminMenuPanel> {
     this.matchGameplayHudScale();
     this.hideFromEveryone();
     try {
-      this.world.getPlayers().forEach(p => this.hideFromPlayer(p));
+      this.world.getPlayers().forEach(p => {
+        this.hideFromPlayer(p);
+        this.applyMenuRole(p);
+      });
     } catch {}
   }
 
@@ -108,10 +112,21 @@ class HUD_AdminMenuPanel extends ui.UIComponent<typeof HUD_AdminMenuPanel> {
 
   private isAdminPlayer(player: hz.Player): boolean {
     try {
+      if (AccessControl.isAdmin(player)) return true;
+    } catch {}
+    try {
       return AccessControl.canRunAdminCommands(this.world, player, this.entity);
     } catch {
       return false;
     }
+  }
+
+  private applyMenuRole(player: hz.Player): void {
+    if (!this.menu) return;
+    const admin = this.isAdminPlayer(player);
+    this.menu.admin.set(admin, [player]);
+    this.menu.role.set(admin ? 'admin' : 'mod', [player]);
+    this.menu.title.set(admin ? 'ADMIN MENU' : 'MOD MENU', [player]);
   }
 
   private pressOnce(player: hz.Player): boolean {
@@ -189,17 +204,18 @@ class HUD_AdminMenuPanel extends ui.UIComponent<typeof HUD_AdminMenuPanel> {
     }
     this.openIds.push(player.id);
     const admin = this.isAdminPlayer(player);
-    this.menu.visible.set(true, [player]);
+    this.applyMenuRole(player);
     this.menu.tab.set('match', [player]);
-    this.menu.role.set(admin ? 'admin' : 'mod', [player]);
-    this.menu.title.set(admin ? 'ADMIN MENU' : 'MOD MENU', [player]);
+    this.menu.visible.set(true, [player]);
     this.menu.status.set('', [player]);
     this.menu.debugLabel.set(this.debugOnIds.has(player.id) ? 'DEBUG ON' : 'DEBUG OFF', [player]);
     this.menu.saved.set([], [player]);
     this.menu.banned.set(this.bannedNames.slice(), [player]);
     this.menu.online.set([], [player]);
-    this.selectedNames.set(player.id, player.name.get());
-    this.menu.selectedName.set(player.name.get(), [player]);
+    try {
+      this.selectedNames.set(player.id, player.name.get());
+      this.menu.selectedName.set(player.name.get(), [player]);
+    } catch {}
     this.refreshMatchLine(player);
     this.refreshOnline(player);
     this.showForOpenPlayers();

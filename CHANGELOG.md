@@ -26,6 +26,7 @@ This release adds the match-flow and HUD work after v27.1.0: wave intro and reca
 - **Proximity heartbeat.** The pulse now plays on the player, so a world AudioGizmo can be heard. Volume rises as the zombie closes in and drops as it moves away. The console warns if HUD `heartbeatSFX` is empty.
 - **Staff menu split.** Mods get restart wave, skip wave, lobby, down, kick, and ban. Admins also get player boosts, including speed, health, and ammo, for any online player including themselves.
 - **Speed button visible again.** Admin ME has SPEED 2:00. PLAYERS shows SPEED 2:00 at the top for the selected player.
+- **Speed on the first menu screen.** Admin MATCH now starts with SPEED 2:00, FULL HEALTH, and +1000 AMMO for the selected player, including yourself.
 
 ### Other
 - **Noesis HUD notes** are saved in `NOESIS_HUD.md`. The current Custom UI HUD stays in place.
