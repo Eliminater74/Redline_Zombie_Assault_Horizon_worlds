@@ -108,6 +108,10 @@ export class GameConfig {
     return "MostAmmo";
   }
 
+  static get LEADERBOARD_STREAK(): string {
+    return "BestStreak";
+  }
+
   // ========================================================================
   // MODERATION
   // ========================================================================

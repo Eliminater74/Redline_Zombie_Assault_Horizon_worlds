@@ -9,7 +9,7 @@
 [![Platform](https://img.shields.io/badge/Platform-Meta%20Horizon%20Worlds-blueviolet?style=flat&logo=meta)](https://www.meta.com/horizon-worlds/)
 [![Version](https://img.shields.io/badge/Version-v27.1.1-red?style=flat)](CHANGELOG.md)
 
-A wave-based zombie survival game built in [Meta Horizon Worlds](https://www.meta.com/horizon-worlds/). Fight through endless waves of increasingly aggressive zombies, earn XP, level up, and compete on five separate leaderboards.
+A wave-based zombie survival game built in [Meta Horizon Worlds](https://www.meta.com/horizon-worlds/). Fight through endless waves of increasingly aggressive zombies, earn XP, level up, and compete on six separate leaderboards.
 
 **Current Version:** v27.1.1 (December 21, 2026)
 
@@ -26,6 +26,7 @@ A wave-based zombie survival game built in [Meta Horizon Worlds](https://www.met
 - **Zombie mix** — every wave can spawn male, female, skeleton, lich, henchman, and samurai.
 - **Wave start** — waves no longer sit at 0 / 0. A new zombie starts walking shortly after it appears.
 - **Proximity heartbeat** — optional HUD `heartbeatSFX` plays when a zombie is within 20 m.
+- **Best kill streak leaderboard** — the saved best combo now also ranks on a `BestStreak` board.
 - **Changelog sign** — v27.1.1 notes play page by page, 5 notes at a time.
 
 ## What's New — v27.1.0
@@ -336,7 +337,7 @@ See [CHANGELOG.md](CHANGELOG.md) for full version history.
 - Collect ammo boxes and health pickups scattered across the map.
 - Defend safe zones — marked areas that zombies cannot spawn inside.
 - Earn XP for every kill, headshot, wave clear, and survival bonus — level up to show your rank.
-- Compete for high scores on five persistent leaderboards: Waves, Kills, Headshots, Level, and Ammo Collected.
+- Compete for high scores on six persistent leaderboards: Waves, Kills, Headshots, Level, Ammo Collected, and Best Kill Streak.
 - Solo or multiplayer — zombie targeting spreads across all players so no single player gets overwhelmed.
 - Phones can play. Aim with the camera. The main button fires and the second button reloads. You do not have to grab the gun. VR still grabs the gun by hand.
 
@@ -381,7 +382,7 @@ See [CHANGELOG.md](CHANGELOG.md) for full version history.
 
 ### World Systems
 
-- **Five persistent leaderboards** — Highest Wave, Most Kills, Most Headshots, Experience Level, Most Ammo
+- **Six persistent leaderboards** — Highest Wave, Most Kills, Most Headshots, Experience Level, Most Ammo, Best Streak
 - **3-stage AFK watchdog** — popup warning at 20s, freeze recovery teleport at 35s, hard kick at 90s. Head, hand, shots, and damage count as activity.
 - **Freeze recovery** — server-side position and rotation staleness detection; recovery fires a native engine teleport that can unstick a frozen Horizon client without a rejoin
 - **Portal system** — random and fixed spawn point routing

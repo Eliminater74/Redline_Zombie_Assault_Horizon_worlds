@@ -32,6 +32,7 @@ class Changelog extends hz.Component<typeof Changelog> {
     "• Every wave can spawn male, female, skeleton, lich, henchman, and samurai zombies.",
     "• Waves no longer sit at 0 / 0. Zombies start walking shortly after they appear.",
     "• A heartbeat plays when a zombie is close, if that sound is assigned on the HUD.",
+    "• Best kill streaks can now show on a Best Streak leaderboard.",
     "• This sign plays in pages, so every note gets time to read.",
   ];
 

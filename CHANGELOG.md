@@ -13,6 +13,7 @@ This release adds the match-flow and HUD work after v27.1.0: wave intro and reca
 - **Clearer co-op second-wind rules.** At match start everyone sees that downed players return next wave and the last one standing gets one second wind. Downed players are told they return next wave. The last standing player sees `SECOND WIND READY`, then `SECOND WIND USED` after the half-health save.
 - **Full zombie mix.** Every assigned type can spawn on every wave again: male, female, skeleton, lich, henchman, and samurai. Boss waves still pick one boss separately.
 - **Proximity heartbeat.** HUD has an optional `heartbeatSFX` AudioGizmo. While a zombie is within 20 m, that player hears a pulse that gets faster and louder as the zombie closes in. Friendly players nearby do not trigger it. If `heartbeatSFX` is unassigned, the sensor stays visual only.
+- **Best kill streak leaderboard.** The saved `bestStreak` value now also writes a `BestStreak` leaderboard. A new personal best updates the board during the match, and a returning player syncs their saved streak on join.
 
 ### Bug Fixes
 - **Lobby spawn hold** no longer pulls a starter or a next-wave joiner back onto the lobby deck. Match start cancels those join retries.
@@ -28,6 +29,7 @@ This release adds the match-flow and HUD work after v27.1.0: wave intro and reca
 
 ### Editor setup
 - Assign an AudioGizmo to HUD `heartbeatSFX` if you want the proximity heartbeat. Leave it empty to keep the sensor visual only.
+- Create a leaderboard in World Settings named `BestStreak`. Place a Leaderboard Gizmo and point it at that board. `PlayerData:bestStreak` is already the saved value.
 
 ### In-world changelog sign
 - `Changelog.ts` lists one player note per line for v27.1.1.

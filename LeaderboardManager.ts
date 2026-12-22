@@ -32,6 +32,9 @@ class LeaderboardManager extends hz.Component<typeof LeaderboardManager> {
     /** Name of the Ammo Leaderboard (e.g. "MostAmmo") */
     ammoLeaderboardName: { type: hz.PropTypes.String, default: "MostAmmo" },
 
+    /** Name of the Best Kill Streak Leaderboard (e.g. "BestStreak") */
+    streakLeaderboardName: { type: hz.PropTypes.String, default: "BestStreak" },
+
     /** Optional Reference to Wave Visual Gizmo */
     waveGizmo: { type: hz.PropTypes.Entity },
     /** Optional Reference to Kills Visual Gizmo */
@@ -43,10 +46,10 @@ class LeaderboardManager extends hz.Component<typeof LeaderboardManager> {
   start() {
     this.connectLocalBroadcastEvent(Events.updateLeaderboard, this.onUpdateLeaderboard.bind(this));
     console.log(`[LeaderboardManager] Initialized. Listening for updates...`);
-    console.log(`[LeaderboardManager] Configured Boards: Wave='${this.props.waveLeaderboardName}', Kills='${this.props.killsLeaderboardName}', Headshots='${this.props.headshotsLeaderboardName}', Level='${this.props.levelLeaderboardName}'`);
+    console.log(`[LeaderboardManager] Configured Boards: Wave='${this.props.waveLeaderboardName}', Kills='${this.props.killsLeaderboardName}', Headshots='${this.props.headshotsLeaderboardName}', Level='${this.props.levelLeaderboardName}', Streak='${this.props.streakLeaderboardName}'`);
   }
 
-  onUpdateLeaderboard(data: { player: hz.Player, stat: 'kills' | 'headshots' | 'wave' | 'level' | 'ammo', value: number }) {
+  onUpdateLeaderboard(data: { player: hz.Player, stat: 'kills' | 'headshots' | 'wave' | 'level' | 'ammo' | 'streak', value: number }) {
       if (!this.world.leaderboards) {
           console.error("[LeaderboardManager] CRITICAL: Leaderboard API unavailable!");
           return;
@@ -77,6 +80,10 @@ class LeaderboardManager extends hz.Component<typeof LeaderboardManager> {
           case 'wave':
               boardName = this.props.waveLeaderboardName;
               forceUpdate = false; // For waves, only update if higher (though PlayerManager usually checks too)
+              break;
+          case 'streak':
+              boardName = this.props.streakLeaderboardName;
+              forceUpdate = false; // Best streak only moves up, except a reset that writes 0 with force.
               break;
       }
 

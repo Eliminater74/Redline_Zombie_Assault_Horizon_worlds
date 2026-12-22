@@ -163,7 +163,7 @@ export const Events = {
   // --- LEADERBOARD EVENTS ---
   updateLeaderboard: new hz.LocalEvent<{
       player: hz.Player,
-      stat: 'kills' | 'headshots' | 'wave' | 'level' | 'ammo',
+      stat: 'kills' | 'headshots' | 'wave' | 'level' | 'ammo' | 'streak',
       value: number
   }>('updateLeaderboard'),
 

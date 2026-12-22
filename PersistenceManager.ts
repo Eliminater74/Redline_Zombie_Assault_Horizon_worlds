@@ -83,13 +83,16 @@ export class PersistenceManager {
     }
   }
 
-  /** Saves the best kill streak. A lower value is ignored. */
+  /** Saves the best kill streak. A lower value is ignored. Also writes the BestStreak leaderboard. */
   static saveBestStreak(world: hz.World, player: hz.Player, streak: number) {
     if (!player || !player.isValidReference.get()) return;
     try {
       const stored = world.persistentStorage.getPlayerVariable<number>(player, GameConfig.STREAK_KEY) ?? 0;
       if (streak < stored) return;
       world.persistentStorage.setPlayerVariable(player, GameConfig.STREAK_KEY, streak);
+      if (world.leaderboards) {
+        world.leaderboards.setScoreForPlayer(GameConfig.LEADERBOARD_STREAK, player, streak, false);
+      }
     } catch (e) {
       console.error(`[Persistence] Error saving streak for ${player.name.get()}:`, e);
     }
@@ -226,6 +229,7 @@ export class PersistenceManager {
         world.leaderboards.setScoreForPlayer(GameConfig.LEADERBOARD_HEADSHOTS, player, 0, true);
         world.leaderboards.setScoreForPlayer(GameConfig.LEADERBOARD_LEVEL, player, 0, true);
         world.leaderboards.setScoreForPlayer(GameConfig.LEADERBOARD_AMMO, player, 0, true);
+        world.leaderboards.setScoreForPlayer(GameConfig.LEADERBOARD_STREAK, player, 0, true);
       }
     } catch (e) {
       console.error(`[Persistence] Error resetting stats for ${player.name.get()}:`, e);

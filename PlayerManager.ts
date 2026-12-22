@@ -420,6 +420,13 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
           });
           // this.world.leaderboards.setScoreForPlayer(GameConfig.LEADERBOARD_WAVE, player, highestWave, false);
       }
+      if (bestStreak > 0) {
+          this.sendLocalBroadcastEvent(Events.updateLeaderboard, {
+              player,
+              stat: 'streak',
+              value: bestStreak
+          });
+      }
 
       // console.log(`[PlayerManager] Sending Stats to ${player.name.get()}: Visits=${visits}, Wave=${highestWave}, Kills=${kills}, HS=${headshots}`);
 
@@ -481,6 +488,11 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
       if (combo > best) {
           this.playerBestStreak.set(pid, combo);
           this.markStatsDirty(data.killer);
+          this.sendLocalBroadcastEvent(Events.updateLeaderboard, {
+              player: data.killer,
+              stat: 'streak',
+              value: combo
+          });
       }
   
       // Calculate Multiplier (2x, 3x, 4x)
@@ -1598,6 +1610,13 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
             const savedStreak = this.world.persistentStorage.getPlayerVariable<number>(player, GameConfig.STREAK_KEY);
             if (savedStreak !== undefined && savedStreak !== null) {
                 this.playerBestStreak.set(player.id, savedStreak);
+                this.pendingTimers.push(this.async.setTimeout(() => {
+                    this.sendLocalBroadcastEvent(Events.updateLeaderboard, {
+                        player,
+                        stat: 'streak',
+                        value: savedStreak
+                    });
+                }, 1600));
             }
         } catch(e) { console.warn("Failed to load streak", e); }
 
