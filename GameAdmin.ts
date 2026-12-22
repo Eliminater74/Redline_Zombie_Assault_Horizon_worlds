@@ -83,6 +83,9 @@ class GameAdmin extends hz.Component<typeof GameAdmin> {
     this.setupTriggers();
     this.connectNetworkBroadcastEvent(Events.statusReport, this.onStatusReport.bind(this));
     this.connectLocalBroadcastEvent(Events.adminMenuAction, this.onAdminMenuAction.bind(this));
+    this.connectLocalBroadcastEvent(Events.modListState, (data: { names: string[] }) => {
+      AccessControl.setSavedMods(Array.isArray(data.names) ? data.names : []);
+    });
   }
 
   /** HUD staff menu. Re-check access, then run the matching command. */

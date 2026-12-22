@@ -19,7 +19,7 @@ import {
 import { PersistenceManager } from 'PersistenceManager';
 import { getBossTrait } from 'BossTraits';
 import { showCallout, showCalloutEveryone, CalloutKind } from 'Callouts';
-import { AccessControl } from 'AccessControl';
+import { AccessControl, ADMINS } from 'AccessControl';
 import { bossNameForWave } from 'WaveManager';
 
 
@@ -202,6 +202,8 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
         this.startPlayerSnapshotPolling();
         this.startPlayerListBroadcast();
         this.startStatFlush();
+        this.loadModList();
+        this.async.setTimeout(() => this.sendModList(), 2000);
     }
     
     this.setupEvents();
@@ -354,6 +356,8 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     this.connectLocalBroadcastEvent(Events.jokeListEdit, this.onJokeListEdit.bind(this));
     this.connectLocalBroadcastEvent(Events.adminPlayerBlock, this.onAdminPlayerBlock.bind(this));
     this.connectLocalBroadcastEvent(Events.adminBanListRequest, this.onAdminBanListRequest.bind(this));
+    this.connectLocalBroadcastEvent(Events.adminModListRequest, this.onAdminModListRequest.bind(this));
+    this.connectLocalBroadcastEvent(Events.adminModListEdit, this.onAdminModListEdit.bind(this));
     
     // NEW: Listen for zombie moans (ambient sounds)
     this.connectLocalBroadcastEvent(Events.zombieMoan, this.onZombieMoan.bind(this));
@@ -858,6 +862,93 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
   private sendBanList(): void {
     const names = this.readBanList();
     try { this.sendLocalBroadcastEvent(Events.adminBanListState, { names }); } catch {}
+  }
+
+  private readModList(): string[] {
+    try {
+      const raw = this.world.persistentStorageWorld.getWorldVariable<string[] | { names?: string[] }>(GameConfig.MOD_LIST_KEY);
+      const list = Array.isArray(raw) ? raw : (raw && Array.isArray(raw.names) ? raw.names : []);
+      const out: string[] = [];
+      list.forEach(n => {
+        const s = String(n).trim().toLowerCase();
+        if (s.length > 0 && out.indexOf(s) === -1) out.push(s);
+      });
+      return out;
+    } catch { return []; }
+  }
+
+  private saveModList(list: string[]): void {
+    try {
+      this.world.persistentStorageWorld.setWorldVariableAcrossAllInstancesAsync<{ names: string[] }>(GameConfig.MOD_LIST_KEY, { names: list })
+        .catch(e => console.warn("[PlayerManager] Could not save mod list: " + e));
+    } catch (e) {
+      console.warn("[PlayerManager] Could not save mod list: " + e);
+    }
+  }
+
+  private loadModList(): void {
+    const names = this.readModList();
+    AccessControl.setSavedMods(names);
+    this.sendModList(names);
+  }
+
+  private sendModList(names?: string[]): void {
+    const list = names ?? this.readModList();
+    AccessControl.setSavedMods(list);
+    try { this.sendLocalBroadcastEvent(Events.modListState, { names: list }); } catch {}
+  }
+
+  private onAdminModListRequest(data: { player: hz.Player }): void {
+    if (!this.isServer()) return;
+    const actor = AccessControl.resolvePlayer(this.world, data.player);
+    if (!actor || !AccessControl.canRunModCommands(this.world, actor)) return;
+    this.sendModList();
+  }
+
+  private onAdminModListEdit(data: { player: hz.Player, action: string, name: string }): void {
+    if (!this.isServer()) return;
+    const actor = AccessControl.resolvePlayer(this.world, data.player);
+    if (!actor || !AccessControl.canRunAdminCommands(this.world, actor)) return;
+    if (!this.jokeMenuOpenIds.has(actor.id)) return;
+    const shownName = (data.name ?? '').trim();
+    const key = shownName.toLowerCase();
+    if (!key) return;
+
+    let targetIsAdmin = ADMINS.some(u => u.trim().toLowerCase() === key);
+    try {
+      const target = this.findPlayerByName(shownName);
+      if (target && AccessControl.isAdmin(target)) targetIsAdmin = true;
+    } catch {}
+    if (targetIsAdmin) {
+      showCallout(this.world, actor, shownName + " IS ALREADY AN ADMIN", 2, 'warn');
+      try { this.sendLocalBroadcastEvent(Events.adminMenuResult, { player: actor, text: shownName + ' is already an admin' }); } catch {}
+      return;
+    }
+
+    const list = this.readModList();
+    if (data.action === 'add') {
+      if (AccessControl.isBuiltInModName(shownName) || list.indexOf(key) !== -1) {
+        showCallout(this.world, actor, shownName + " IS ALREADY A MOD", 2, 'warn');
+        try { this.sendLocalBroadcastEvent(Events.adminMenuResult, { player: actor, text: shownName + ' is already a mod' }); } catch {}
+      } else {
+        list.push(key);
+        this.saveModList(list);
+        showCallout(this.world, actor, "ADDED MOD " + shownName, 2, 'info');
+        try { this.sendLocalBroadcastEvent(Events.adminMenuResult, { player: actor, text: 'Added mod ' + shownName }); } catch {}
+      }
+    } else if (data.action === 'remove') {
+      const idx = list.indexOf(key);
+      if (idx === -1) {
+        showCallout(this.world, actor, shownName + " IS NOT A SAVED MOD", 2, 'warn');
+        try { this.sendLocalBroadcastEvent(Events.adminMenuResult, { player: actor, text: shownName + ' is not a saved mod' }); } catch {}
+      } else {
+        list.splice(idx, 1);
+        this.saveModList(list);
+        showCallout(this.world, actor, "REMOVED MOD " + shownName, 2, 'info');
+        try { this.sendLocalBroadcastEvent(Events.adminMenuResult, { player: actor, text: 'Removed mod ' + shownName }); } catch {}
+      }
+    }
+    this.sendModList(list);
   }
 
   private isBlockedFromMatch(player: hz.Player): boolean {
@@ -1704,6 +1795,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
         
         // Notify HUD of new player
         this.sendNetworkBroadcastEvent(Events.playerJoined, { name: player.name.get() });
+        this.sendModList();
 
         if (this.isBlockedFromMatch(player)) {
             this.sendBlockedPlayerToLobby(player, this.kickedIds.has(player.id) ? "YOU WERE KICKED FROM THE MATCH" : "YOU ARE BANNED FROM THIS WORLD");

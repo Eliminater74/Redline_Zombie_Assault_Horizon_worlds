@@ -32,6 +32,9 @@ export const EDITORS: string[] = [
 /** Testers (limited access for testing) */
 export const TESTERS: string[] = [];
 
+/** Extra mods added from the admin menu. Lowercase names. */
+let savedMods: string[] = [];
+
 // --- ACCESS CHECK FUNCTIONS ---
 
 export const AccessControl = {
@@ -55,8 +58,63 @@ export const AccessControl = {
     if (listed(MODS)) return true;
     if (listed(EDITORS)) return true;
     if (listed(TESTERS)) return true;
+    if (listed(savedMods)) return true;
 
     return false;
+  },
+
+  setSavedMods(names: string[]): void {
+    const out: string[] = [];
+    (names ?? []).forEach(n => {
+      const s = String(n).trim().toLowerCase();
+      if (s.length > 0 && out.indexOf(s) === -1) out.push(s);
+    });
+    savedMods = out;
+  },
+
+  getSavedMods(): string[] {
+    return savedMods.slice();
+  },
+
+  isSavedModName(name: string): boolean {
+    const key = (name ?? '').trim().toLowerCase();
+    return key.length > 0 && savedMods.indexOf(key) !== -1;
+  },
+
+  isBuiltInModName(name: string): boolean {
+    const key = (name ?? '').trim().toLowerCase();
+    if (!key) return false;
+    if (ADMINS.some(u => u.trim().toLowerCase() === key)) return false;
+    if (MODS.some(u => u.trim().length > 0 && u.toLowerCase() === key)) return true;
+    try {
+      return GameConfig.isModerator(name) && !ADMINS.some(u => u.trim().toLowerCase() === key);
+    } catch {
+      return false;
+    }
+  },
+
+  isModName(name: string): boolean {
+    return this.isBuiltInModName(name) || this.isSavedModName(name);
+  },
+
+  listedModNames(): string[] {
+    const out: string[] = [];
+    const seen: string[] = [];
+    const add = (name: string) => {
+      const shown = name.trim();
+      const key = shown.toLowerCase();
+      if (!key) return;
+      if (ADMINS.some(u => u.trim().toLowerCase() === key)) return;
+      if (seen.indexOf(key) === -1) {
+        seen.push(key);
+        out.push(shown);
+      }
+    };
+    MODS.forEach(add);
+    try { GameConfig.MODERATOR_LIST.forEach(add); } catch {}
+    savedMods.forEach(add);
+    out.sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()));
+    return out;
   },
 
   /**
@@ -75,7 +133,7 @@ export const AccessControl = {
   isModOrHigher(player: hz.Player): boolean {
     const name = player.name.get().toLowerCase();
     const listed = (list: string[]) => list.some(u => u.trim().length > 0 && u.toLowerCase() === name);
-    return listed(ADMINS) || listed(MODS);
+    return listed(ADMINS) || listed(MODS) || listed(savedMods);
   },
 
   /**
@@ -84,7 +142,7 @@ export const AccessControl = {
   isEditorOrHigher(player: hz.Player): boolean {
     const name = player.name.get().toLowerCase();
     const listed = (list: string[]) => list.some(u => u.trim().length > 0 && u.toLowerCase() === name);
-    return listed(ADMINS) || listed(MODS) || listed(EDITORS);
+    return listed(ADMINS) || listed(MODS) || listed(EDITORS) || listed(savedMods);
   },
 
   /** Resolve a live world player by id. Packet wrappers can be stale or forged. */

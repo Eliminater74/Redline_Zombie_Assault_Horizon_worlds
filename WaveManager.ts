@@ -255,6 +255,9 @@ class WaveManager extends hz.Component<typeof WaveManager> {
     // NEW: Wave Control Events (from GameAdmin)
     this.connectLocalBroadcastEvent(Events.requestWaveReset, this.onWaveReset.bind(this));
     this.connectLocalBroadcastEvent(Events.requestWaveSkip, this.onWaveSkip.bind(this));
+    this.connectLocalBroadcastEvent(Events.modListState, (data: { names: string[] }) => {
+      AccessControl.setSavedMods(Array.isArray(data.names) ? data.names : []);
+    });
     this.connectNetworkBroadcastEvent(Events.despawnSpeed, this.onDespawnSpeed.bind(this));
     this.connectNetworkBroadcastEvent(Events.despawnAmmo, this.onDespawnAmmo.bind(this));
   }

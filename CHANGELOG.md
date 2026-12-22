@@ -29,6 +29,7 @@ This release adds the match-flow and HUD work after v27.1.0: wave intro and reca
 - **Speed on the first menu screen.** Admin MATCH now starts with SPEED 2:00, FULL HEALTH, and +1000 AMMO for the selected player, including yourself.
 - **Staff menu scroll.** The command list now scrolls. The admin Custom UI panel stays 500 by 500, and the scroll area is 340 pixels so the title, tabs, and buttons stay on screen.
 - **bummertownbum is an admin.** He gets ADMIN MENU, including SPEED 2:00. `EliminatorPK` stays a mod.
+- **Add mods from the admin menu.** Admins get a MODS tab. ADD MOD gives that player mod commands. REMOVE takes away a mod added from the menu. Admin names stay manual.
 
 ### Other
 - **Noesis HUD notes** are saved in `NOESIS_HUD.md`. The current Custom UI HUD stays in place.
@@ -40,7 +41,7 @@ This release adds the match-flow and HUD work after v27.1.0: wave intro and reca
 - Create a leaderboard in World Settings named `BestStreak`. Place a Leaderboard Gizmo and point it at that board. `PlayerData:bestStreak` is already the saved value.
 - Keep the gameplay HUD Custom UI on Screen Overlay. No Interaction is fine, because that HUD has no buttons. Interactive, Non Blocking also works.
 - Add a second Custom UI for the admin tools. Set it to Screen Overlay, Interactive, Blocking. Attach `HUD_AdminMenuPanel`. Assign that entity to HUD `adminMenuPanel` and PlayerManager `adminMenuPanel`. Match the gameplay HUD scale, currently `0.53, 0.50, 0.39`. Leave that Custom UI Width and Height at 500. The panel stays hidden until an admin or mod opens it.
-- Create a Variable Group named `WorldData` and add it to this world. Inside it, create World Persistent Variable `statsEpoch` as Number, initial value 0. Create World Persistent Variable `jokeTargetList` as Object and leave it empty. Create World Persistent Variable `banList` as Object and leave it empty. `PlayerData:statsEpoch` is a Number on each player, also start at 0.
+- Create a Variable Group named `WorldData` and add it to this world. Inside it, create World Persistent Variable `statsEpoch` as Number, initial value 0. Create World Persistent Variable `jokeTargetList` as Object and leave it empty. Create World Persistent Variable `banList` as Object and leave it empty. Create World Persistent Variable `modList` as Object and leave it empty. `PlayerData:statsEpoch` is a Number on each player, also start at 0.
 
 ### In-world changelog sign
 - `Changelog.ts` lists one player note per line for v27.1.1.

@@ -195,6 +195,9 @@ export class HUD extends ui.UIComponent<typeof HUD> {
     this.connectNetworkBroadcastEvent(Events.updateZombieCount, this.onUpdateZombieCount.bind(this));
     this.connectNetworkBroadcastEvent(Events.updatePlayerList, this.onUpdatePlayerList.bind(this));
     this.connectNetworkEvent(this.entity, Events.jokeListState, this.onJokeListState.bind(this));
+    this.connectLocalBroadcastEvent(Events.modListState, (data: { names: string[] }) => {
+      AccessControl.setSavedMods(Array.isArray(data.names) ? data.names : []);
+    });
     this.connectNetworkBroadcastEvent(Events.syncState, this.onSyncState.bind(this));
     this.connectNetworkEvent(this.entity, Events.viewSecondWind, this.viewSecondWind.bind(this));
     
@@ -946,7 +949,10 @@ export class HUD extends ui.UIComponent<typeof HUD> {
       if (AccessControl.hasAccess(player)) return true;
     } catch {}
     try {
-      return GameConfig.isModerator(player.name.get());
+      if (GameConfig.isModerator(player.name.get())) return true;
+    } catch {}
+    try {
+      return AccessControl.isSavedModName(player.name.get());
     } catch {
       return false;
     }

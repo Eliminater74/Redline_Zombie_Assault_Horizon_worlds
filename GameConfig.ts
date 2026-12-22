@@ -36,6 +36,8 @@ export class GameConfig {
   private static readonly BASE_JOKE_LIST_KEY = "WorldData:jokeTargetList";
   // Shared world list of banned player names (lowercase).
   private static readonly BASE_BAN_LIST_KEY = "WorldData:banList";
+  // Extra mods added from the admin menu. World Object.
+  private static readonly BASE_MOD_LIST_KEY = "WorldData:modList";
 
   private static withVersion(baseKey: string): string {
     if (this.DATA_VERSION <= 1) return baseKey;
@@ -92,6 +94,11 @@ export class GameConfig {
   /** World variable with banned player names. */
   static get BAN_LIST_KEY(): string {
     return this.BASE_BAN_LIST_KEY;
+  }
+
+  /** World variable with extra mod names added from the admin menu. */
+  static get MOD_LIST_KEY(): string {
+    return this.BASE_MOD_LIST_KEY;
   }
 
   // Leaderboard Names (Match these in the World Editor!)

@@ -93,6 +93,12 @@ export const Events = {
   // Server-only. Staff menu asks for the saved ban list.
   adminBanListRequest: new hz.LocalEvent<{ player: hz.Player }>('adminBanListRequest'),
   adminBanListState: new hz.LocalEvent<{ names: string[] }>('adminBanListState'),
+  // Server-only. Admin menu asks to add or remove a saved mod.
+  adminModListEdit: new hz.LocalEvent<{ player: hz.Player, action: string, name: string }>('adminModListEdit'),
+  // Server-only. Staff menu asks for the saved mod list.
+  adminModListRequest: new hz.LocalEvent<{ player: hz.Player }>('adminModListRequest'),
+  // Saved extra mods. Scripts use this to refresh AccessControl.
+  modListState: new hz.LocalEvent<{ names: string[] }>('modListState'),
   // Sent to the player who picked it up. Their client applies the move speed.
   // seconds is the full boost length when boosted is true, so the HUD can count down.
   applySpeedBoost: new hz.NetworkEvent<{ boosted: boolean, seconds?: number }>('applySpeedBoost'),

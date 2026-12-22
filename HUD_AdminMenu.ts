@@ -1,8 +1,9 @@
 import * as hz from 'horizon/core';
 import * as ui from 'horizon/ui';
 
-export type AdminMenuRow = { name: string; onList: boolean; selected: boolean };
-export type AdminMenuTab = 'match' | 'self' | 'players' | 'jokes' | 'tools';
+export type AdminMenuRow = { name: string; onList: boolean; selected: boolean; isMod: boolean };
+export type AdminModRow = { name: string; saved: boolean };
+export type AdminMenuTab = 'match' | 'self' | 'players' | 'jokes' | 'mods' | 'tools';
 
 /**
  * In-game staff menu.
@@ -20,6 +21,7 @@ export class HUD_AdminMenu {
   online = new ui.Binding<AdminMenuRow[]>([]);
   saved = new ui.Binding<string[]>([]);
   banned = new ui.Binding<string[]>([]);
+  mods = new ui.Binding<AdminModRow[]>([]);
   selectedName = new ui.Binding<string>('');
   status = new ui.Binding<string>('');
   matchLine = new ui.Binding<string>('Wave 1');
@@ -154,6 +156,7 @@ export class HUD_AdminMenu {
             this.tabButton('self', 'ME', true),
             this.tabButton('players', 'PLAYERS'),
             this.tabButton('jokes', 'JOKES'),
+            this.tabButton('mods', 'MODS', true),
             this.tabButton('tools', 'TOOLS', true),
           ],
         }),
@@ -315,6 +318,41 @@ export class HUD_AdminMenu {
           ],
         }),
         ui.View({
+          style: { display: this.tab.derive(t => t === 'mods' ? 'flex' : 'none'), flexDirection: 'column' },
+          children: [
+            ui.Text({
+              text: 'PLAYERS ONLINE',
+              style: { color: '#ffe9a0', fontSize: 14, fontWeight: 'bold', marginBottom: 4 },
+            }),
+            ui.ScrollView({
+              style: { height: 140, marginBottom: 8 },
+              children: [
+                ui.DynamicList({
+                  data: this.online,
+                  renderItem: (row: AdminMenuRow) => this.modOnlineRow(row),
+                }),
+              ],
+            }),
+            ui.Text({
+              text: 'MODS',
+              style: { color: '#ffe9a0', fontSize: 14, fontWeight: 'bold', marginBottom: 4 },
+            }),
+            ui.Text({
+              text: this.mods.derive(list => list.length === 0 ? '(none)' : ''),
+              style: { color: 'rgba(255,255,255,0.5)', fontSize: 12, marginBottom: 4 },
+            }),
+            ui.ScrollView({
+              style: { height: 120 },
+              children: [
+                ui.DynamicList({
+                  data: this.mods,
+                  renderItem: (row: AdminModRow) => this.modRow(row),
+                }),
+              ],
+            }),
+          ],
+        }),
+        ui.View({
           style: {
             display: this.tab.derive(t => t === 'tools' ? 'flex' : 'none'),
             flexDirection: 'column',
@@ -391,6 +429,44 @@ export class HUD_AdminMenu {
     return ui.View({
       style: this.rowStyle(),
       children: top,
+    });
+  }
+
+  private modOnlineRow(row: AdminMenuRow): ui.UINode {
+    const top: ui.UINode[] = [
+      ui.Text({ text: row.name, style: { color: '#fff', fontSize: 13, flexGrow: 1 } }),
+    ];
+    if (row.isMod) {
+      top.push(ui.Text({ text: 'STAFF', style: { color: '#7dffa6', fontSize: 11, marginLeft: 4 } }));
+    } else {
+      top.push(ui.Pressable({
+        ...this.press((c: hz.Player) => this.parent.adminModListEdit(c, 'add', row.name)),
+        style: this.buttonStyle('rgba(125,255,166,0.25)'),
+        children: [ui.Text({ text: 'ADD MOD', style: { color: '#7dffa6', fontSize: 12, fontWeight: 'bold' } })],
+      }));
+    }
+    return ui.View({
+      style: this.rowStyle(),
+      children: top,
+    });
+  }
+
+  private modRow(row: AdminModRow): ui.UINode {
+    const children: ui.UINode[] = [
+      ui.Text({ text: row.name, style: { color: '#fff', fontSize: 13, flexGrow: 1 } }),
+    ];
+    if (row.saved) {
+      children.push(ui.Pressable({
+        ...this.press((c: hz.Player) => this.parent.adminModListEdit(c, 'remove', row.name)),
+        style: this.buttonStyle('rgba(255,107,107,0.25)'),
+        children: [ui.Text({ text: 'REMOVE', style: { color: '#ff6b6b', fontSize: 12, fontWeight: 'bold' } })],
+      }));
+    } else {
+      children.push(ui.Text({ text: 'BUILT-IN', style: { color: 'rgba(255,255,255,0.5)', fontSize: 11 } }));
+    }
+    return ui.View({
+      style: this.rowStyle(),
+      children,
     });
   }
 

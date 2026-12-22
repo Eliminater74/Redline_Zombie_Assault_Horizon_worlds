@@ -4,7 +4,7 @@ import { Events } from 'Events';
 import { GameConfig } from 'GameConfig';
 import { AccessControl } from 'AccessControl';
 import { showCallout } from 'Callouts';
-import { HUD_AdminMenu, AdminMenuRow, AdminMenuTab } from 'HUD_AdminMenu';
+import { HUD_AdminMenu, AdminMenuRow, AdminMenuTab, AdminModRow } from 'HUD_AdminMenu';
 
 /**
  * ADMIN MENU PANEL
@@ -37,6 +37,7 @@ class HUD_AdminMenuPanel extends ui.UIComponent<typeof HUD_AdminMenuPanel> {
   private adminCounts = { active: 0, toSpawn: 0 };
   private selectedNames = new Map<number, string>();
   private bannedNames: string[] = [];
+  private savedModNames: string[] = [];
 
   preStart(): void {
     if (!this.menu) this.menu = new HUD_AdminMenu(this);
@@ -62,6 +63,7 @@ class HUD_AdminMenuPanel extends ui.UIComponent<typeof HUD_AdminMenuPanel> {
     this.connectNetworkBroadcastEvent(Events.syncState, this.onSyncState.bind(this));
     this.connectLocalBroadcastEvent(Events.adminMenuResult, this.onAdminMenuResult.bind(this));
     this.connectLocalBroadcastEvent(Events.adminBanListState, this.onBanListState.bind(this));
+    this.connectLocalBroadcastEvent(Events.modListState, this.onModListState.bind(this));
     this.connectNetworkBroadcastEvent(Events.updatePlayerList, () => this.refreshOpenLists());
 
     this.startGesturePoll();
@@ -109,7 +111,10 @@ class HUD_AdminMenuPanel extends ui.UIComponent<typeof HUD_AdminMenuPanel> {
       if (AccessControl.hasAccess(player, this.entity)) return true;
     } catch {}
     try {
-      return GameConfig.isModerator(player.name.get());
+      if (GameConfig.isModerator(player.name.get())) return true;
+    } catch {}
+    try {
+      return AccessControl.isSavedModName(player.name.get());
     } catch {
       return false;
     }
@@ -234,6 +239,7 @@ class HUD_AdminMenuPanel extends ui.UIComponent<typeof HUD_AdminMenuPanel> {
     try { this.sendLocalBroadcastEvent(Events.jokeMenuOpen, { player, open: true }); } catch {}
     try { this.sendLocalBroadcastEvent(Events.jokeListEdit, { action: 'refresh', name: '', player }); } catch {}
     try { this.sendLocalBroadcastEvent(Events.adminBanListRequest, { player }); } catch {}
+    try { this.sendLocalBroadcastEvent(Events.adminModListRequest, { player }); } catch {}
   }
 
   jokeMenuClose(player: hz.Player): void {
@@ -251,6 +257,7 @@ class HUD_AdminMenuPanel extends ui.UIComponent<typeof HUD_AdminMenuPanel> {
       this.menu.online.set([], [player]);
       this.menu.saved.set([], [player]);
       this.menu.banned.set([], [player]);
+      this.menu.mods.set([], [player]);
       this.menu.selectedName.set('', [player]);
       this.menu.status.set('', [player]);
     }
@@ -262,10 +269,10 @@ class HUD_AdminMenuPanel extends ui.UIComponent<typeof HUD_AdminMenuPanel> {
     if (!this.pressOnce(player)) return;
     if (!this.canUseAdminMenu(player) || !this.menu) return;
     if (this.openIds.indexOf(player.id) === -1) return;
-    if ((tab === 'tools' || tab === 'self') && !this.isAdminPlayer(player)) return;
+    if ((tab === 'tools' || tab === 'self' || tab === 'mods') && !this.isAdminPlayer(player)) return;
     this.menu.tab.set(tab, [player]);
     this.menu.status.set('', [player]);
-    if (tab === 'players' || tab === 'jokes') this.refreshOnline(player);
+    if (tab === 'players' || tab === 'jokes' || tab === 'mods') this.refreshOnline(player);
     if (tab === 'match') this.refreshMatchLine(player);
   }
 
@@ -368,6 +375,31 @@ class HUD_AdminMenuPanel extends ui.UIComponent<typeof HUD_AdminMenuPanel> {
     this.refreshOpenLists();
   }
 
+  private onModListState(data: { names: string[] }): void {
+    this.savedModNames = Array.isArray(data.names) ? data.names.slice() : [];
+    AccessControl.setSavedMods(this.savedModNames);
+    this.refreshOpenLists();
+  }
+
+  adminModListEdit(player: hz.Player, action: string, name: string): void {
+    if (!this.pressOnce(player)) return;
+    if (!this.isAdminPlayer(player) || !this.menu) return;
+    if (this.openIds.indexOf(player.id) === -1) return;
+    if (action === 'remove') {
+      const pending = this.confirm.get(player.id);
+      const now = Date.now();
+      const key = 'removeMod:' + name;
+      if (!pending || pending.action !== key || now > pending.until) {
+        this.confirm.set(player.id, { action: key, until: now + 4000 });
+        this.menu.status.set('Tap again to confirm', [player]);
+        return;
+      }
+      this.confirm.delete(player.id);
+    }
+    this.menu.status.set(action === 'add' ? 'Adding mod ' + name + '...' : 'Removing mod ' + name + '...', [player]);
+    try { this.sendLocalBroadcastEvent(Events.adminModListEdit, { player, action, name }); } catch {}
+  }
+
   private onViewWave(data: { wave: number, bossName: string }): void {
     this.currentWave = data.wave;
     this.refreshOpenMatchLines();
@@ -408,7 +440,9 @@ class HUD_AdminMenuPanel extends ui.UIComponent<typeof HUD_AdminMenuPanel> {
           const name = p.name.get();
           if (!name) return;
           const selected = (this.selectedNames.get(player.id) ?? '').toLowerCase() === name.toLowerCase();
-          rows.push({ name, onList: this.savedNames.indexOf(name.toLowerCase()) !== -1, selected });
+          let isMod = false;
+          try { isMod = AccessControl.isAdmin(p) || AccessControl.isModName(name); } catch {}
+          rows.push({ name, onList: this.savedNames.indexOf(name.toLowerCase()) !== -1, selected, isMod });
         } catch {}
       });
     } catch {}
@@ -416,6 +450,11 @@ class HUD_AdminMenuPanel extends ui.UIComponent<typeof HUD_AdminMenuPanel> {
     this.menu.online.set(rows, [player]);
     this.menu.saved.set(this.savedNames.slice(), [player]);
     this.menu.banned.set(this.bannedNames.slice(), [player]);
+    const modRows: AdminModRow[] = AccessControl.listedModNames().map(name => ({
+      name,
+      saved: this.savedModNames.indexOf(name.toLowerCase()) !== -1 && !AccessControl.isBuiltInModName(name),
+    }));
+    this.menu.mods.set(modRows, [player]);
   }
 
   private refreshOpenLists(): void {

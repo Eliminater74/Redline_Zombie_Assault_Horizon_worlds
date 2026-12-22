@@ -37,6 +37,9 @@ class AFKWatchdog extends hz.Component<typeof AFKWatchdog> {
 
     this.connectNetworkBroadcastEvent(Events.gunshot, this.onGunshot.bind(this));
     this.connectLocalBroadcastEvent(Events.playerActivity, this.onPlayerActivity.bind(this));
+    this.connectLocalBroadcastEvent(Events.modListState, (data: { names: string[] }) => {
+      AccessControl.setSavedMods(Array.isArray(data.names) ? data.names : []);
+    });
     this.startWatchdog();
   }
 
@@ -88,6 +91,9 @@ class AFKWatchdog extends hz.Component<typeof AFKWatchdog> {
     alivePlayers.forEach(p => {
         // Moderator check
         if (GameConfig.isModerator(p.name.get())) return;
+        try {
+          if (AccessControl.isAdmin(p) || AccessControl.isSavedModName(p.name.get()) || AccessControl.hasAccess(p)) return;
+        } catch {}
 
         const currentPos = p.position.get();
         const currentRot = p.rotation.get();
