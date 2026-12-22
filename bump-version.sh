@@ -172,6 +172,10 @@ fi
 echo "[6/6] notes.ts"
 replace_in_file \
     "$SCRIPT_DIR/notes.ts" \
+    "private readonly version = 'v${CURRENT_VERSION}';" \
+    "private readonly version = 'v${NEW_VERSION}';"
+replace_in_file \
+    "$SCRIPT_DIR/notes.ts" \
     "Build v${CURRENT_VERSION}" \
     "Build v${NEW_VERSION}"
 

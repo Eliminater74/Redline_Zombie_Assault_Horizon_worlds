@@ -2,50 +2,115 @@ import * as hz from 'horizon/core';
 
 /**
  * NOTES DISPLAY
- * Attaches to a Text Gizmo to show important info to players.
+ * Attach this script to the backboard. Then put the Text Gizmo in the
+ * textGizmo slot on the script.
+ * (If textGizmo is empty, it still works when the script is on the Text Gizmo itself.)
+ *
+ * The sign shows a few notes at a time: hold, next page, hold, next page,
+ * then back to the first page. It loops like a short video.
+ *
+ * TO ADD A NOTE: add one string to the notes list below. Lines are grouped
+ * into pages automatically. Keep one note per line.
  */
 class Notes extends hz.Component<typeof Notes> {
-  static propsDefinition = {};
+  static propsDefinition = {
+    /** The Text Gizmo that shows the notes. Assign it on the backboard. */
+    textGizmo: { type: hz.PropTypes.Entity },
+    /** Seconds each page stays on the sign. */
+    holdSeconds: { type: hz.PropTypes.Number, default: 8 },
+  };
+
+  private readonly version = 'v27.1.1';
+
+  /** One player note per line. The sign groups these into pages. */
+  private readonly notes: string[] = [
+    "• When you join, you are placed on the moving lobby.",
+    "• Weapons can take up to 30 seconds to spawn. Please wait.",
+    "• If weapons disappear or float away, wait. Watchdog gives new ones in about 5 seconds.",
+    "• On a phone, aim with the camera. The main button fires. The second button reloads.",
+    "• Every 5th wave has one giant boss. The body is a random zombie each time.",
+    "• Wave 5 is still named THE BUTCHER. The kill restores full health, 3 minutes of speed, and 1,500 XP.",
+    "• If you go down, you come back next wave. The last living player gets one second wind.",
+    "• Clearing a wave gives a bit more health. Step on the start pad to ready up.",
+    "• Zombies stuck on a door or wall are pulled back onto the floor. They walk toward you.",
+    "• A new zombie stands still for 3 seconds, then the fight is on. A few come in at a time.",
+    "• The clock starts on Eastern time. Step on the lobby clock pad to change your zone.",
+    "• Gold speed balls sit just above the zombie floor. Walk into one the same way you pick up ammo.",
+    "• A speed ball lasts 2 minutes. Grabbing another refreshes it. It disappears for everyone.",
+    "• Build v27.1.1. TypeScript 4.7.4. These are known Horizon bugs being worked around.",
+  ];
+
+  /** How many notes fit on one page. */
+  private readonly linesPerPage = 5;
+  /** Shown at the end of every page. */
+  private readonly footer = "HOLD THE LINE.";
+
+  private textGizmo: hz.TextGizmo | null = null;
+  private pages: string[] = [];
+  private pageIndex = 0;
+  // HORIZON BUG WORKAROUND: store the interval handle and clear it in cleanup().
+  private pageTimer: number | null = null;
 
   start() {
-    const textGizmo = this.entity.as(hz.TextGizmo);
-    if (textGizmo) {
-        textGizmo.text.set(
-            "⚠️ IMPORTANT NOTES ⚠️\n\n" +
-            "1. When you join, you are placed on the moving lobby.\n" +
-            "   Weapons can take up to 30 seconds to spawn. Please wait!\n\n" +
-            "2. If your weapons disappear or float away, DON'T PANIC!\n" +
-            "   Our 'Watchdog' system will detect it and give you new ones in about 5 seconds.\n\n" +
-            "3. On a phone, aim with the camera.\n" +
-            "   The main button fires. The second button reloads.\n" +
-            "   You do not need to grab the gun.\n\n" +
-            "4. Every 5th wave has one giant boss.\n" +
-            "   The body is a random zombie each time.\n" +
-            "   Wave 5 is still named THE BUTCHER.\n" +
-            "   Killing it restores full health,\n" +
-            "   gives a 3 minute speed boost,\n" +
-            "   and adds 1,500 XP.\n" +
-            "   If you go down, you come back on the next wave.\n" +
-            "   The last living player gets one second wind.\n" +
-            "   Clearing a wave gives you a bit more health back.\n" +
-            "   Step on the start pad to ready up.\n\n" +
-            "5. Zombies that catch on a door or wall are pulled back onto the floor.\n" +
-            "   They walk toward you.\n" +
-            "   A new one stands still for 3 seconds,\n" +
-            "   then the fight is on.\n" +
-            "   A few come in at a time, not the whole wave.\n\n" +
-            "6. The clock starts on Eastern time.\n" +
-            "   Step into the lobby clock pad to change your zone.\n" +
-            "   It stays on your profile.\n\n" +
-            "7. Gold speed balls sit just above the zombie floor.\n" +
-            "   Walk into one the same way you pick up ammo.\n" +
-            "   You move faster for 2 minutes. Popup says SPEED 2:00.\n" +
-            "   Grabbing another one refreshes the 2 minutes.\n" +
-            "   When someone grabs one, it disappears for everyone.\n\n" +
-            "Build v27.1.1 — TypeScript 4.7.4\n" +
-            "(The Horizon desktop editor compiles with 4.7.4.)\n\n" +
-            "(These are known Horizon bugs being worked around. Thanks for your patience!)"
-        );
+    // Prefer the Text Gizmo from the slot. Fall back to the entity this script sits on.
+    let gizmo: hz.TextGizmo | null = null;
+    if (this.props.textGizmo) {
+      try { gizmo = this.props.textGizmo.as(hz.TextGizmo); } catch (e) { gizmo = null; }
+      if (!gizmo) console.warn("[Notes] The textGizmo slot is not a Text Gizmo.");
+    }
+    if (!gizmo) gizmo = this.entity.as(hz.TextGizmo);
+    if (!gizmo) {
+      console.warn("[Notes] Assign a Text Gizmo to the textGizmo slot on this script.");
+      return;
+    }
+    this.textGizmo = gizmo;
+    this.pages = this.buildPages();
+    if (this.pages.length === 0) return;
+
+    this.showPage(0);
+
+    // One page: no timer needed.
+    if (this.pages.length > 1) {
+      const hold = Math.max(2, this.props.holdSeconds ?? 8) * 1000;
+      this.pageTimer = this.async.setInterval(() => this.nextPage(), hold);
+    }
+  }
+
+  cleanup(): void {
+    if (this.pageTimer !== null) {
+      this.async.clearInterval(this.pageTimer);
+      this.pageTimer = null;
+    }
+  }
+
+  /** Groups the notes into pages. Each page repeats the header and page number. */
+  private buildPages(): string[] {
+    const pages: string[] = [];
+    const total = Math.ceil(this.notes.length / this.linesPerPage);
+    if (total === 0) return pages;
+
+    const header = "=== IMPORTANT NOTES " + this.version + " ===";
+    for (let p = 0; p < total; p++) {
+      const chunk = this.notes.slice(p * this.linesPerPage, (p + 1) * this.linesPerPage);
+      let end = this.footer;
+      if (total > 1) end = "PAGE " + (p + 1) + "/" + total + "   -   " + this.footer;
+      pages.push(header + "\n\n" + chunk.join("\n") + "\n\n" + end);
+    }
+    return pages;
+  }
+
+  private nextPage(): void {
+    if (this.pages.length === 0) return;
+    this.pageIndex = (this.pageIndex + 1) % this.pages.length;
+    this.showPage(this.pageIndex);
+  }
+
+  private showPage(index: number): void {
+    if (!this.textGizmo) return;
+    try {
+      this.textGizmo.text.set(this.pages[index] ?? '');
+    } catch (e) {
+      console.warn("[Notes] Could not update the sign text", e);
     }
   }
 }
