@@ -19,6 +19,10 @@ import { HUD_AdminMenu, AdminMenuRow, AdminMenuTab } from 'HUD_AdminMenu';
 class HUD_AdminMenuPanel extends ui.UIComponent<typeof HUD_AdminMenuPanel> {
   static propsDefinition = {};
 
+  // Default Custom UI panels are 500x500. That clips the staff menu with no way to scroll.
+  readonly panelWidth = 960;
+  readonly panelHeight = 900;
+
   private menu: HUD_AdminMenu | null = null;
   private gestureInterval: number | null = null;
   private gestureWasActive = new Map<number, boolean>();
@@ -101,7 +105,7 @@ class HUD_AdminMenuPanel extends ui.UIComponent<typeof HUD_AdminMenuPanel> {
 
   private canUseAdminMenu(player: hz.Player): boolean {
     try {
-      if (AccessControl.hasAccess(player)) return true;
+      if (AccessControl.hasAccess(player, this.entity)) return true;
     } catch {}
     try {
       return GameConfig.isModerator(player.name.get());
@@ -113,6 +117,12 @@ class HUD_AdminMenuPanel extends ui.UIComponent<typeof HUD_AdminMenuPanel> {
   private isAdminPlayer(player: hz.Player): boolean {
     try {
       if (AccessControl.isAdmin(player)) return true;
+    } catch {}
+    try {
+      const owner = this.entity.owner.get();
+      let serverId = -1;
+      try { serverId = this.world.getServerPlayer().id; } catch {}
+      if (owner && owner.id !== serverId && owner.id === player.id) return true;
     } catch {}
     try {
       return AccessControl.canRunAdminCommands(this.world, player, this.entity);

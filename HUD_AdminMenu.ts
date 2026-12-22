@@ -116,8 +116,9 @@ export class HUD_AdminMenu {
       style: {
         position: 'absolute',
         right: 16,
-        top: 88,
-        width: 500,
+        top: 36,
+        width: 520,
+        maxHeight: 840,
         display: this.visible.derive(v => v ? 'flex' : 'none'),
         opacity: this.visible.derive(v => v ? 1 : 0),
         flexDirection: 'column',
@@ -161,6 +162,9 @@ export class HUD_AdminMenu {
           text: this.status,
           style: { color: '#ffe08a', fontSize: 12, minHeight: 16, marginBottom: 6 },
         }),
+        ui.ScrollView({
+          style: { height: 700 },
+          children: [
         ui.View({
           style: { display: this.tab.derive(t => t === 'match' ? 'flex' : 'none'), flexDirection: 'column' },
           children: [
@@ -319,9 +323,11 @@ export class HUD_AdminMenu {
           children: [
             this.actionButton('GLOBAL STATS RESET', 'globalReset', 'rgba(255,107,107,0.22)', '#ff6b6b', true),
             ui.Text({
-              text: 'Dangerous buttons ask for a second tap.',
+              text: 'Dangerous buttons ask for a second tap. Scroll for more commands.',
               style: { color: 'rgba(255,255,255,0.55)', fontSize: 11, marginTop: 4 },
             }),
+          ],
+        }),
           ],
         }),
       ],
