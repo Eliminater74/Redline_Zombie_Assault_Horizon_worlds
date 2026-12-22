@@ -19,9 +19,10 @@ import { HUD_AdminMenu, AdminMenuRow, AdminMenuTab } from 'HUD_AdminMenu';
 class HUD_AdminMenuPanel extends ui.UIComponent<typeof HUD_AdminMenuPanel> {
   static propsDefinition = {};
 
-  // Default Custom UI panels are 500x500. That clips the staff menu with no way to scroll.
-  readonly panelWidth = 960;
-  readonly panelHeight = 900;
+  // Keep the panel on the default Custom UI size. A taller ScrollView than the panel
+  // leaves only the black title bar on screen.
+  readonly panelWidth = 500;
+  readonly panelHeight = 500;
 
   private menu: HUD_AdminMenu | null = null;
   private gestureInterval: number | null = null;

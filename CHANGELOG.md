@@ -27,7 +27,7 @@ This release adds the match-flow and HUD work after v27.1.0: wave intro and reca
 - **Staff menu split.** Mods get restart wave, skip wave, lobby, down, kick, and ban. Admins also get player boosts, including speed, health, and ammo, for any online player including themselves.
 - **Speed button visible again.** Admin ME has SPEED 2:00. PLAYERS shows SPEED 2:00 at the top for the selected player.
 - **Speed on the first menu screen.** Admin MATCH now starts with SPEED 2:00, FULL HEALTH, and +1000 AMMO for the selected player, including yourself.
-- **Staff menu scroll.** The command list now scrolls. The admin Custom UI panel is 960 by 900 so the buttons are not clipped by the default 500 by 500 panel.
+- **Staff menu scroll.** The command list now scrolls. The admin Custom UI panel stays 500 by 500, and the scroll area is 340 pixels so the title, tabs, and buttons stay on screen.
 
 ### Other
 - **Noesis HUD notes** are saved in `NOESIS_HUD.md`. The current Custom UI HUD stays in place.
@@ -38,7 +38,7 @@ This release adds the match-flow and HUD work after v27.1.0: wave intro and reca
 - Assign an AudioGizmo to HUD `heartbeatSFX` if you want the proximity heartbeat. Leave it empty to keep the sensor visual only.
 - Create a leaderboard in World Settings named `BestStreak`. Place a Leaderboard Gizmo and point it at that board. `PlayerData:bestStreak` is already the saved value.
 - Keep the gameplay HUD Custom UI on Screen Overlay. No Interaction is fine, because that HUD has no buttons. Interactive, Non Blocking also works.
-- Add a second Custom UI for the admin tools. Set it to Screen Overlay, Interactive, Blocking. Attach `HUD_AdminMenuPanel`. Assign that entity to HUD `adminMenuPanel` and PlayerManager `adminMenuPanel`. Match the gameplay HUD scale, currently `0.53, 0.50, 0.39`. Set that Custom UI Width to 960 and Height to 900 if the editor still shows 500 by 500. The panel stays hidden until an admin or mod opens it.
+- Add a second Custom UI for the admin tools. Set it to Screen Overlay, Interactive, Blocking. Attach `HUD_AdminMenuPanel`. Assign that entity to HUD `adminMenuPanel` and PlayerManager `adminMenuPanel`. Match the gameplay HUD scale, currently `0.53, 0.50, 0.39`. Leave that Custom UI Width and Height at 500. The panel stays hidden until an admin or mod opens it.
 - Create a Variable Group named `WorldData` and add it to this world. Inside it, create World Persistent Variable `statsEpoch` as Number, initial value 0. Create World Persistent Variable `jokeTargetList` as Object and leave it empty. Create World Persistent Variable `banList` as Object and leave it empty. `PlayerData:statsEpoch` is a Number on each player, also start at 0.
 
 ### In-world changelog sign

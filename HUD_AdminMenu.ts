@@ -115,10 +115,9 @@ export class HUD_AdminMenu {
     return ui.View({
       style: {
         position: 'absolute',
-        right: 16,
-        top: 36,
-        width: 520,
-        maxHeight: 840,
+        right: 8,
+        top: 12,
+        width: 480,
         display: this.visible.derive(v => v ? 'flex' : 'none'),
         opacity: this.visible.derive(v => v ? 1 : 0),
         flexDirection: 'column',
@@ -163,7 +162,7 @@ export class HUD_AdminMenu {
           style: { color: '#ffe08a', fontSize: 12, minHeight: 16, marginBottom: 6 },
         }),
         ui.ScrollView({
-          style: { height: 700 },
+          style: { height: 340 },
           children: [
         ui.View({
           style: { display: this.tab.derive(t => t === 'match' ? 'flex' : 'none'), flexDirection: 'column' },
