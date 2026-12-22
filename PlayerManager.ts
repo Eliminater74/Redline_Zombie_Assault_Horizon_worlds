@@ -594,13 +594,10 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
       .filter(s => s.length > 0);
     // Merge the saved world list that admins and mods edit with the joke tool.
     try {
-      const saved = this.world.persistentStorageWorld.getWorldVariable<string[]>(GameConfig.JOKE_LIST_KEY);
-      if (Array.isArray(saved)) {
-        saved.forEach(n => {
-          const s = String(n).trim().toLowerCase();
-          if (s.length > 0 && wantedNames.indexOf(s) === -1) wantedNames.push(s);
-        });
-      }
+      const saved = this.readJokeList();
+      saved.forEach(n => {
+        if (wantedNames.indexOf(n) === -1) wantedNames.push(n);
+      });
     } catch {}
     if (wantedNames.length === 0) return;
     const shooterLive = AccessControl.resolvePlayer(this.world, data.shooter);
@@ -677,13 +674,13 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     this.jokeHp.delete(targetLive.id);
   }
 
-  /** Saved world joke list (lowercase, no duplicates). */
+  /** Saved world joke list (lowercase, no duplicates). World variables are JSON objects. */
   private readJokeList(): string[] {
     try {
-      const raw = this.world.persistentStorageWorld.getWorldVariable<string[]>(GameConfig.JOKE_LIST_KEY);
-      if (!Array.isArray(raw)) return [];
+      const raw = this.world.persistentStorageWorld.getWorldVariable<string[] | { names?: string[] }>(GameConfig.JOKE_LIST_KEY);
+      const list = Array.isArray(raw) ? raw : (raw && Array.isArray(raw.names) ? raw.names : []);
       const out: string[] = [];
-      raw.forEach(n => {
+      list.forEach(n => {
         const s = String(n).trim().toLowerCase();
         if (s.length > 0 && out.indexOf(s) === -1) out.push(s);
       });
@@ -693,7 +690,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
 
   private saveJokeList(list: string[]): void {
     try {
-      this.world.persistentStorageWorld.setWorldVariableAcrossAllInstancesAsync<string[]>(GameConfig.JOKE_LIST_KEY, list)
+      this.world.persistentStorageWorld.setWorldVariableAcrossAllInstancesAsync<{ names: string[] }>(GameConfig.JOKE_LIST_KEY, { names: list })
         .catch(e => console.warn("[PlayerManager] Could not save joke list: " + e));
     } catch (e) {
       console.warn("[PlayerManager] Could not save joke list: " + e);

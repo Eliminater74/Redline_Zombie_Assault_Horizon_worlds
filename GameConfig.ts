@@ -30,9 +30,9 @@ export class GameConfig {
   private static readonly BASE_AMMO_KEY = "PlayerData:ammo";
   private static readonly BASE_TZ_KEY = "PlayerData:tz";
   private static readonly BASE_STATS_EPOCH_KEY = "PlayerData:statsEpoch";
-  /** World number bumped by a global reset so offline players wipe on next join. */
+  /** World Object `{ epoch: number }`, bumped by a global reset so offline players wipe on next join. */
   static readonly WORLD_STATS_EPOCH_KEY = "WorldData:statsEpoch";
-  // Shared world list of joke target names, edited by the admin tool.
+  // Shared world list of joke target names, edited by the admin tool. World Object (string list).
   private static readonly BASE_JOKE_LIST_KEY = "WorldData:jokeTargetList";
 
   private static withVersion(baseKey: string): string {
