@@ -222,6 +222,7 @@ export class HUD extends ui.UIComponent<typeof HUD> {
     // This fixes edge cases where script reloads or players join before script is ready.
     const players = this.world.getPlayers();
     players.forEach(p => this.onPlayerJoin(p));
+    this.matchAdminPanelScale();
 
     // HUD FREEZE DETECTION: Tick callback that tracks the last update time.
     // If the watchdog detects no tick for >3s it restarts the interval.
@@ -768,6 +769,13 @@ export class HUD extends ui.UIComponent<typeof HUD> {
       if (idx !== -1) this.jokeMenuOpenIds.splice(idx, 1);
       try { this.playerStats?.statsVisible.set(true, [data.player]); } catch {}
     }
+  }
+
+  /** Keep the admin overlay the same size as this HUD so it does not cover the other panels. */
+  private matchAdminPanelScale(): void {
+    const panel = this.props.adminMenuPanel;
+    if (!panel) return;
+    try { panel.scale.set(this.entity.scale.get()); } catch {}
   }
 
   /** Wave updates are sent to this HUD. Pass them on to the menu panel. */

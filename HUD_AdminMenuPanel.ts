@@ -33,6 +33,7 @@ class HUD_AdminMenuPanel extends ui.UIComponent<typeof HUD_AdminMenuPanel> {
 
   preStart(): void {
     if (!this.menu) this.menu = new HUD_AdminMenu(this);
+    this.matchGameplayHudScale();
     this.hideFromEveryone();
 
     this.connectCodeBlockEvent(this.entity, hz.CodeBlockEvents.OnPlayerEnterWorld, (player) => {
@@ -59,10 +60,16 @@ class HUD_AdminMenuPanel extends ui.UIComponent<typeof HUD_AdminMenuPanel> {
 
   start(): void {
     this.startGesturePoll();
+    this.matchGameplayHudScale();
     this.hideFromEveryone();
     try {
       this.world.getPlayers().forEach(p => this.hideFromPlayer(p));
     } catch {}
+  }
+
+  /** Gameplay HUD in this world is scaled to 0.53, 0.50, 0.39. Match that so the overlay does not cover the other panels. */
+  private matchGameplayHudScale(): void {
+    try { this.entity.scale.set(new hz.Vec3(0.53, 0.50, 0.39)); } catch {}
   }
 
   dispose(): void {
@@ -356,9 +363,9 @@ class HUD_AdminMenuPanel extends ui.UIComponent<typeof HUD_AdminMenuPanel> {
   }
 
   private hideFromEveryone(): void {
-    // Keep the entity itself visible so this script keeps polling the gesture.
-    // Hide the Blocking overlay from every player until someone opens the menu.
-    try { this.entity.visible.set(true); } catch {}
+    // Hide the whole overlay while the menu is closed so it cannot sit on top of the gameplay HUD.
+    // The script still polls the gesture while the entity is hidden.
+    try { this.entity.visible.set(false); } catch {}
     try { this.entity.resetVisibilityForPlayers(); } catch {}
     let players: hz.Player[] = [];
     try { players = this.world.getPlayers(); } catch { return; }

@@ -32,7 +32,7 @@ This release adds the match-flow and HUD work after v27.1.0: wave intro and reca
 - Assign an AudioGizmo to HUD `heartbeatSFX` if you want the proximity heartbeat. Leave it empty to keep the sensor visual only.
 - Create a leaderboard in World Settings named `BestStreak`. Place a Leaderboard Gizmo and point it at that board. `PlayerData:bestStreak` is already the saved value.
 - Keep the gameplay HUD Custom UI on Screen Overlay, Interactive, Non Blocking.
-- Add a second Custom UI for the admin tools. Set it to Screen Overlay, Interactive, Blocking. Attach `HUD_AdminMenuPanel`. Assign that entity to HUD `adminMenuPanel` and PlayerManager `adminMenuPanel`. The panel stays hidden until an admin or mod opens it.
+- Add a second Custom UI for the admin tools. Set it to Screen Overlay, Interactive, Blocking. Attach `HUD_AdminMenuPanel`. Assign that entity to HUD `adminMenuPanel` and PlayerManager `adminMenuPanel`. Match the gameplay HUD scale, currently `0.53, 0.50, 0.39`. The panel stays hidden until an admin or mod opens it.
 
 ### In-world changelog sign
 - `Changelog.ts` lists one player note per line for v27.1.1.
