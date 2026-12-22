@@ -3,13 +3,13 @@ import * as ui from 'horizon/ui';
 
 export type AdminMenuRow = { name: string; onList: boolean; selected: boolean; isMod: boolean };
 export type AdminModRow = { name: string; saved: boolean };
-export type AdminMenuTab = 'match' | 'self' | 'players' | 'jokes' | 'mods' | 'tools';
+export type AdminMenuTab = 'match' | 'self' | 'players' | 'jokes' | 'mods' | 'move' | 'tools';
 
 /**
  * In-game staff menu.
  *
  * Opened by putting the left hand behind the head.
- * Mods get match flow and moderation. Admins also get player boosts and stat tools.
+ * Mods get match flow and moderation. Admins also get player boosts, move tools, and stat tools.
  * Every binding is per player. Button presses call back into the panel script.
  */
 export class HUD_AdminMenu {
@@ -157,6 +157,7 @@ export class HUD_AdminMenu {
             this.tabButton('players', 'PLAYERS'),
             this.tabButton('jokes', 'JOKES'),
             this.tabButton('mods', 'MODS', true),
+            this.tabButton('move', 'MOVE', true),
             this.tabButton('tools', 'TOOLS', true),
           ],
         }),
@@ -347,6 +348,56 @@ export class HUD_AdminMenu {
                 ui.DynamicList({
                   data: this.mods,
                   renderItem: (row: AdminModRow) => this.modRow(row),
+                }),
+              ],
+            }),
+          ],
+        }),
+        ui.View({
+          style: { display: this.tab.derive(t => t === 'move' ? 'flex' : 'none'), flexDirection: 'column' },
+          children: [
+            ui.Text({
+              text: this.selectedName.derive(n => n ? 'SELECTED: ' + n : 'Tap a player, or use RAY PICK'),
+              style: { color: '#fff', fontSize: 12, marginBottom: 6 },
+            }),
+            this.targetWideButton('BRING HERE', 'bringHere', 'rgba(103,232,255,0.18)', '#67e8ff'),
+            ui.View({
+              style: { flexDirection: 'row', flexWrap: 'wrap', marginBottom: 4 },
+              children: [
+                this.targetButton('SHRINK', 'shrink', 'rgba(255,233,160,0.16)', '#ffe9a0', true),
+                this.targetButton('GROW', 'grow', 'rgba(255,233,160,0.16)', '#ffe9a0', true),
+                this.targetButton('RESET SIZE', 'resetSize', 'rgba(255,255,255,0.12)', '#fff', true),
+              ],
+            }),
+            ui.View({
+              style: { flexDirection: 'row', flexWrap: 'wrap', marginBottom: 4 },
+              children: [
+                this.targetButton('UP', 'nudgeUp', 'rgba(125,255,166,0.2)', '#7dffa6', true),
+                this.targetButton('DOWN', 'nudgeDown', 'rgba(125,255,166,0.2)', '#7dffa6', true),
+                this.targetButton('LEFT', 'nudgeLeft', 'rgba(125,255,166,0.2)', '#7dffa6', true),
+                this.targetButton('RIGHT', 'nudgeRight', 'rgba(125,255,166,0.2)', '#7dffa6', true),
+                this.targetButton('FORWARD', 'nudgeForward', 'rgba(125,255,166,0.2)', '#7dffa6', true),
+                this.targetButton('BACK', 'nudgeBack', 'rgba(125,255,166,0.2)', '#7dffa6', true),
+              ],
+            }),
+            this.actionButton('RAY PICK', 'rayPick', 'rgba(103,232,255,0.18)', '#67e8ff', true),
+            this.targetWideButton('GRAB', 'grab', 'rgba(255,176,32,0.2)', '#ffb020'),
+            this.actionButton('RAY GRAB', 'rayGrab', 'rgba(255,176,32,0.2)', '#ffb020', true),
+            this.actionButton('DROP', 'dropGrab', 'rgba(255,107,107,0.22)', '#ff6b6b', true),
+            ui.Text({
+              text: 'GRAB sticks the selected player to your right hand. RAY GRAB picks whoever you point at. Open the menu to drop.',
+              style: { color: 'rgba(255,255,255,0.55)', fontSize: 11, marginBottom: 6 },
+            }),
+            ui.Text({
+              text: 'PLAYERS ONLINE',
+              style: { color: '#ffe9a0', fontSize: 14, fontWeight: 'bold', marginBottom: 4 },
+            }),
+            ui.ScrollView({
+              style: { height: 100 },
+              children: [
+                ui.DynamicList({
+                  data: this.online,
+                  renderItem: (row: AdminMenuRow) => this.playerRow(row),
                 }),
               ],
             }),

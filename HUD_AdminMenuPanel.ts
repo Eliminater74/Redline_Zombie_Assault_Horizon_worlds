@@ -62,6 +62,7 @@ class HUD_AdminMenuPanel extends ui.UIComponent<typeof HUD_AdminMenuPanel> {
     this.connectNetworkBroadcastEvent(Events.viewWave, this.onViewWave.bind(this));
     this.connectNetworkBroadcastEvent(Events.syncState, this.onSyncState.bind(this));
     this.connectLocalBroadcastEvent(Events.adminMenuResult, this.onAdminMenuResult.bind(this));
+    this.connectLocalBroadcastEvent(Events.adminMenuPicked, this.onAdminMenuPicked.bind(this));
     this.connectLocalBroadcastEvent(Events.adminBanListState, this.onBanListState.bind(this));
     this.connectLocalBroadcastEvent(Events.modListState, this.onModListState.bind(this));
     this.connectNetworkBroadcastEvent(Events.updatePlayerList, () => this.refreshOpenLists());
@@ -269,10 +270,10 @@ class HUD_AdminMenuPanel extends ui.UIComponent<typeof HUD_AdminMenuPanel> {
     if (!this.pressOnce(player)) return;
     if (!this.canUseAdminMenu(player) || !this.menu) return;
     if (this.openIds.indexOf(player.id) === -1) return;
-    if ((tab === 'tools' || tab === 'self' || tab === 'mods') && !this.isAdminPlayer(player)) return;
+    if ((tab === 'tools' || tab === 'self' || tab === 'mods' || tab === 'move') && !this.isAdminPlayer(player)) return;
     this.menu.tab.set(tab, [player]);
     this.menu.status.set('', [player]);
-    if (tab === 'players' || tab === 'jokes' || tab === 'mods') this.refreshOnline(player);
+    if (tab === 'players' || tab === 'jokes' || tab === 'mods' || tab === 'move') this.refreshOnline(player);
     if (tab === 'match') this.refreshMatchLine(player);
   }
 
@@ -307,7 +308,11 @@ class HUD_AdminMenuPanel extends ui.UIComponent<typeof HUD_AdminMenuPanel> {
     const adminOnly = action === 'endGame' || action === 'resetMatch' || action === 'globalReset'
       || action === 'skipToWave' || action === 'heal' || action === 'ammo' || action === 'speed'
       || action === 'boostKills' || action === 'boostHeadshots' || action === 'resetSavedWave'
-      || action === 'resetKills' || action === 'resetHeadshots' || action === 'goLobby' || action === 'goGame';
+      || action === 'resetKills' || action === 'resetHeadshots' || action === 'goLobby' || action === 'goGame'
+      || action === 'bringHere' || action === 'shrink' || action === 'grow' || action === 'resetSize'
+      || action === 'nudgeUp' || action === 'nudgeDown' || action === 'nudgeLeft' || action === 'nudgeRight'
+      || action === 'nudgeForward' || action === 'nudgeBack' || action === 'grab' || action === 'rayGrab'
+      || action === 'rayPick' || action === 'dropGrab';
     if (adminOnly && !this.isAdminPlayer(player)) {
       this.menu.status.set('ADMIN ONLY', [player]);
       return;
@@ -360,9 +365,22 @@ class HUD_AdminMenuPanel extends ui.UIComponent<typeof HUD_AdminMenuPanel> {
 
   private onAdminMenuResult(data: { player: hz.Player, text: string }): void {
     if (!this.menu || !data || !data.player) return;
+    const text = data.text || '';
+    if (text.indexOf('GRABBING ') === 0) {
+      this.closeAdminMenu(data.player);
+      return;
+    }
     if (this.openIds.indexOf(data.player.id) === -1) return;
-    this.menu.status.set(data.text || '', [data.player]);
+    this.menu.status.set(text, [data.player]);
     this.refreshMatchLine(data.player);
+  }
+
+  private onAdminMenuPicked(data: { player: hz.Player, name: string }): void {
+    if (!data || !data.player || !data.name || !this.menu) return;
+    if (this.openIds.indexOf(data.player.id) === -1) return;
+    this.selectedNames.set(data.player.id, data.name);
+    this.menu.selectedName.set(data.name, [data.player]);
+    this.refreshOnline(data.player);
   }
 
   private onJokeListState(data: { names: string[] }): void {

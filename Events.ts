@@ -17,6 +17,8 @@ export const Events = {
   adminMenuAction: new hz.LocalEvent<{ player: hz.Player, action: string, targetWave: number, targetName: string }>('adminMenuAction'),
   // Server-only. GameAdmin tells the menu panel what the command did.
   adminMenuResult: new hz.LocalEvent<{ player: hz.Player, text: string }>('adminMenuResult'),
+  // Server-only. Ray pick tells the admin menu which player was hit.
+  adminMenuPicked: new hz.LocalEvent<{ player: hz.Player, name: string }>('adminMenuPicked'),
   // Server-only. Admin menu DEBUG button. HUD shows or hides the spawn overlay.
   adminDebugSet: new hz.LocalEvent<{ player: hz.Player, on: boolean }>('adminDebugSet'),
   // Server-only. HUD asks to add/remove/refresh a name. PlayerManager checks the open-menu flag.

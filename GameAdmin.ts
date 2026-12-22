@@ -3,6 +3,7 @@ import { Events } from 'Events';
 import { AccessControl } from 'AccessControl';
 import { GameConfig } from 'GameConfig';
 import { PersistenceManager } from 'PersistenceManager';
+import { showCallout } from 'Callouts';
 
 /**
  * GAME ADMIN
@@ -49,6 +50,8 @@ class GameAdmin extends hz.Component<typeof GameAdmin> {
     lobbySpawn: { type: hz.PropTypes.Entity },
     deniedSFX: { type: hz.PropTypes.Entity },
     grantedSFX: { type: hz.PropTypes.Entity },
+    // Optional Raycast Gizmo. Collide With Players or Both. Used by MOVE ray grab.
+    grabRay: { type: hz.PropTypes.Entity },
   };
 
   private isHolding = false;
@@ -57,6 +60,15 @@ class GameAdmin extends hz.Component<typeof GameAdmin> {
   private holdTimer: number | null = null;
   private statusClearTimer: number | null = null;
   private holdPlayer: hz.Player | null = null;
+  private grabActorId = -1;
+  private grabTargetId = -1;
+  private grabOffset = new hz.Vec3(0, 0, 0);
+  private grabTimer: number | null = null;
+  private readonly moveActions = [
+    'bringHere', 'shrink', 'grow', 'resetSize',
+    'nudgeUp', 'nudgeDown', 'nudgeLeft', 'nudgeRight', 'nudgeForward', 'nudgeBack',
+    'grab', 'rayGrab', 'rayPick', 'dropGrab',
+  ];
 
   private isServer(): boolean {
     try {
@@ -77,6 +89,7 @@ class GameAdmin extends hz.Component<typeof GameAdmin> {
       this.async.clearTimeout(this.statusClearTimer);
       this.statusClearTimer = null;
     }
+    this.stopGrab();
   }
 
   preStart() {
@@ -85,6 +98,14 @@ class GameAdmin extends hz.Component<typeof GameAdmin> {
     this.connectLocalBroadcastEvent(Events.adminMenuAction, this.onAdminMenuAction.bind(this));
     this.connectLocalBroadcastEvent(Events.modListState, (data: { names: string[] }) => {
       AccessControl.setSavedMods(Array.isArray(data.names) ? data.names : []);
+    });
+    this.connectCodeBlockEvent(this.entity, hz.CodeBlockEvents.OnPlayerExitWorld, (player) => {
+      if (player.id === this.grabActorId || player.id === this.grabTargetId) this.stopGrab();
+      this.resetAvatarScale(player);
+    });
+    this.connectLocalBroadcastEvent(Events.jokeMenuOpen, (data: { player: hz.Player, open: boolean }) => {
+      if (!data || !data.open || !data.player) return;
+      if (data.player.id === this.grabActorId) this.stopGrab();
     });
   }
 
@@ -100,9 +121,14 @@ class GameAdmin extends hz.Component<typeof GameAdmin> {
     const adminOnly = action === 'endGame' || action === 'resetMatch' || action === 'globalReset'
       || action === 'skipToWave' || action === 'heal' || action === 'ammo' || action === 'speed'
       || action === 'boostKills' || action === 'boostHeadshots' || action === 'resetSavedWave'
-      || action === 'resetKills' || action === 'resetHeadshots' || action === 'goLobby' || action === 'goGame';
+      || action === 'resetKills' || action === 'resetHeadshots' || action === 'goLobby' || action === 'goGame'
+      || this.moveActions.indexOf(action) !== -1;
     if (adminOnly && !AccessControl.canRunAdminCommands(this.world, player, this.entity)) {
       this.report(player, 'ADMIN ONLY');
+      return;
+    }
+    if (this.moveActions.indexOf(action) !== -1) {
+      this.runMoveAction(player, action, data.targetName || '');
       return;
     }
     if (action === 'endGame') {
@@ -159,6 +185,242 @@ class GameAdmin extends hz.Component<typeof GameAdmin> {
     if (action === 'goGame') {
       this.tryTeleport(target!, this.props.gameSpawn, false);
       this.report(player, this.props.gameSpawn ? 'SENT ' + target!.name.get() + ' TO GAME' : 'Game spawn is not assigned');
+    }
+  }
+
+  private runMoveAction(actor: hz.Player, action: string, targetName: string): void {
+    if (action === 'dropGrab') {
+      this.stopGrab();
+      this.report(actor, 'Dropped');
+      return;
+    }
+    if (action === 'rayPick' || action === 'rayGrab') {
+      const hit = this.raycastPlayer(actor);
+      if (!hit) {
+        this.report(actor, this.props.grabRay ? 'No player in the ray' : 'Point at a player, or assign GameAdmin grabRay');
+        return;
+      }
+      try { this.sendLocalBroadcastEvent(Events.adminMenuPicked, { player: actor, name: hit.name.get() }); } catch {}
+      if (action === 'rayPick') {
+        this.report(actor, 'Selected ' + hit.name.get());
+        return;
+      }
+      this.startGrab(actor, hit);
+      return;
+    }
+
+    const target = this.resolveTarget(actor, targetName);
+    if (!target) {
+      this.report(actor, (targetName || 'Player') + ' is not in the world');
+      return;
+    }
+    if (action === 'bringHere') {
+      this.bringHere(actor, target);
+      return;
+    }
+    if (action === 'shrink') { this.changeAvatarScale(actor, target, 0.5); return; }
+    if (action === 'grow') { this.changeAvatarScale(actor, target, 2); return; }
+    if (action === 'resetSize') { this.setAvatarScale(actor, target, 1); return; }
+    if (action === 'nudgeUp') { this.nudgeTarget(actor, target, 0, 0.8, 0); return; }
+    if (action === 'nudgeDown') { this.nudgeTarget(actor, target, 0, -0.8, 0); return; }
+    if (action === 'nudgeLeft') { this.nudgeRelative(actor, target, -0.8, 0); return; }
+    if (action === 'nudgeRight') { this.nudgeRelative(actor, target, 0.8, 0); return; }
+    if (action === 'nudgeForward') { this.nudgeRelative(actor, target, 0, 0.8); return; }
+    if (action === 'nudgeBack') { this.nudgeRelative(actor, target, 0, -0.8); return; }
+    if (action === 'grab') {
+      this.startGrab(actor, target);
+    }
+  }
+
+  private bringHere(actor: hz.Player, target: hz.Player): void {
+    if (target.id === actor.id) {
+      this.report(actor, 'Pick another player to bring here');
+      return;
+    }
+    try {
+      const pos = actor.position.get();
+      const fwd = actor.forward.get();
+      const dest = new hz.Vec3(pos.x + fwd.x * 1.6, pos.y, pos.z + fwd.z * 1.6);
+      this.movePlayer(target, dest);
+      this.report(actor, 'Brought ' + target.name.get() + ' here');
+    } catch {
+      this.report(actor, 'Could not bring that player');
+    }
+  }
+
+  private nudgeTarget(actor: hz.Player, target: hz.Player, dx: number, dy: number, dz: number): void {
+    try {
+      const pos = target.position.get();
+      this.movePlayer(target, new hz.Vec3(pos.x + dx, pos.y + dy, pos.z + dz));
+      this.report(actor, 'Moved ' + target.name.get());
+    } catch {
+      this.report(actor, 'Could not move that player');
+    }
+  }
+
+  private nudgeRelative(actor: hz.Player, target: hz.Player, side: number, ahead: number): void {
+    try {
+      const fwd = actor.forward.get();
+      const flatLen = Math.sqrt(fwd.x * fwd.x + fwd.z * fwd.z);
+      const fx = flatLen > 0.001 ? fwd.x / flatLen : 0;
+      const fz = flatLen > 0.001 ? fwd.z / flatLen : 1;
+      const rx = fz;
+      const rz = -fx;
+      this.nudgeTarget(actor, target, rx * side + fx * ahead, 0, rz * side + fz * ahead);
+    } catch {
+      this.report(actor, 'Could not move that player');
+    }
+  }
+
+  private changeAvatarScale(actor: hz.Player, target: hz.Player, factor: number): void {
+    const current = this.readAvatarScale(target);
+    this.setAvatarScale(actor, target, current * factor);
+  }
+
+  private readAvatarScale(player: hz.Player): number {
+    try {
+      const scaled = player as hz.Player & { avatarScale?: { get(): number } };
+      const value = scaled.avatarScale?.get();
+      if (typeof value === 'number' && value > 0) return value;
+    } catch {}
+    return 1;
+  }
+
+  private setAvatarScale(actor: hz.Player, target: hz.Player, scale: number): void {
+    const next = Math.max(0.25, Math.min(4, scale));
+    try {
+      const scaled = target as hz.Player & { avatarScale?: { set(value: number): void } };
+      if (!scaled.avatarScale) {
+        this.report(actor, 'Avatar scale is not available');
+        return;
+      }
+      scaled.avatarScale.set(next);
+      this.report(actor, target.name.get() + ' size ' + next.toFixed(2));
+    } catch {
+      this.report(actor, 'Could not change size');
+    }
+  }
+
+  private resetAvatarScale(player: hz.Player): void {
+    try {
+      const scaled = player as hz.Player & { avatarScale?: { set(value: number): void } };
+      scaled.avatarScale?.set(1);
+    } catch {}
+  }
+
+  private raycastPlayer(actor: hz.Player): hz.Player | null {
+    let origin = actor.position.get();
+    let dir = actor.forward.get();
+    try {
+      origin = actor.rightHand.position.get();
+      const handFwd = actor.rightHand.forward.get();
+      const lenSq = handFwd.x * handFwd.x + handFwd.y * handFwd.y + handFwd.z * handFwd.z;
+      if (lenSq > 0.0001) dir = handFwd;
+    } catch {}
+    const dirLenSq = dir.x * dir.x + dir.y * dir.y + dir.z * dir.z;
+    if (dirLenSq > 0.0001) dir = dir.normalize();
+
+    try {
+      const ray = this.props.grabRay?.as(hz.RaycastGizmo);
+      if (ray) {
+        const hit = ray.raycast(origin, dir, { layerType: hz.LayerType.Player, maxDistance: 40, stopOnFirstHit: false });
+        if (hit && hit.targetType === hz.RaycastTargetType.Player && hit.target && hit.target.id !== actor.id) {
+          return AccessControl.resolvePlayer(this.world, hit.target);
+        }
+      }
+    } catch {}
+
+    return this.playerInLookCone(actor, origin, dir);
+  }
+
+  private playerInLookCone(actor: hz.Player, origin: hz.Vec3, dir: hz.Vec3): hz.Player | null {
+    let best: hz.Player | null = null;
+    let bestScore = 0.92;
+    let serverId = -1;
+    try { serverId = this.world.getServerPlayer().id; } catch {}
+    try {
+      this.world.getPlayers().forEach(p => {
+        try {
+          if (!p || p.id === serverId || p.id === actor.id) return;
+          const pos = p.position.get();
+          const dx = pos.x - origin.x, dy = (pos.y + 1.2) - origin.y, dz = pos.z - origin.z;
+          const distSq = dx * dx + dy * dy + dz * dz;
+          if (distSq < 0.25 || distSq > 1600) return;
+          const dist = Math.sqrt(distSq);
+          const dot = (dx * dir.x + dy * dir.y + dz * dir.z) / dist;
+          if (dot > bestScore) {
+            bestScore = dot;
+            best = p;
+          }
+        } catch {}
+      });
+    } catch {}
+    return best;
+  }
+
+  private startGrab(actor: hz.Player, target: hz.Player): void {
+    if (target.id === actor.id) {
+      this.report(actor, 'Pick another player to grab');
+      return;
+    }
+    this.stopGrab();
+    try {
+      const hand = actor.rightHand.position.get();
+      const pos = target.position.get();
+      this.grabOffset = new hz.Vec3(pos.x - hand.x, pos.y - hand.y, pos.z - hand.z);
+    } catch {
+      this.grabOffset = new hz.Vec3(0, 0, 0);
+    }
+    this.grabActorId = actor.id;
+    this.grabTargetId = target.id;
+    this.grabTimer = this.async.setInterval(() => this.tickGrab(), 50);
+    this.report(actor, 'GRABBING ' + target.name.get() + '. Move your right hand. Open the menu to drop.');
+    try { showCallout(this.world, actor, 'GRABBING ' + target.name.get().toUpperCase(), 2, 'info'); } catch {}
+  }
+
+  private tickGrab(): void {
+    if (!this.isServer() || this.grabActorId < 0 || this.grabTargetId < 0) {
+      this.stopGrab();
+      return;
+    }
+    const actor = this.playerById(this.grabActorId);
+    const target = this.playerById(this.grabTargetId);
+    if (!actor || !target) {
+      this.stopGrab();
+      return;
+    }
+    if (!AccessControl.canRunAdminCommands(this.world, actor, this.entity)) {
+      this.stopGrab();
+      return;
+    }
+    try {
+      const hand = actor.rightHand.position.get();
+      this.movePlayer(target, new hz.Vec3(
+        hand.x + this.grabOffset.x,
+        hand.y + this.grabOffset.y,
+        hand.z + this.grabOffset.z
+      ));
+    } catch {}
+  }
+
+  private stopGrab(): void {
+    if (this.grabTimer !== null) {
+      this.async.clearInterval(this.grabTimer);
+      this.grabTimer = null;
+    }
+    this.grabActorId = -1;
+    this.grabTargetId = -1;
+  }
+
+  private movePlayer(player: hz.Player, dest: hz.Vec3): void {
+    try { player.position.set(dest); } catch {}
+  }
+
+  private playerById(id: number): hz.Player | null {
+    try {
+      return this.world.getPlayers().find(p => p.id === id) ?? null;
+    } catch {
+      return null;
     }
   }
 

@@ -30,6 +30,7 @@ This release adds the match-flow and HUD work after v27.1.0: wave intro and reca
 - **Staff menu scroll.** The command list now scrolls. The admin Custom UI panel stays 500 by 500, and the scroll area is 340 pixels so the title, tabs, and buttons stay on screen.
 - **bummertownbum is an admin.** He gets ADMIN MENU, including SPEED 2:00. `EliminatorPK` stays a mod.
 - **Add mods from the admin menu.** Admins get a MODS tab. ADD MOD gives that player mod commands. REMOVE takes away a mod added from the menu. Admin names stay manual.
+- **Admin MOVE tab.** Admins can bring a player over, shrink or grow them, nudge them, and grab them with a right-hand ray. The grabbed player follows the admin's hand until the menu is opened again. Mods do not get this tab.
 
 ### Other
 - **Noesis HUD notes** are saved in `NOESIS_HUD.md`. The current Custom UI HUD stays in place.
@@ -42,6 +43,7 @@ This release adds the match-flow and HUD work after v27.1.0: wave intro and reca
 - Keep the gameplay HUD Custom UI on Screen Overlay. No Interaction is fine, because that HUD has no buttons. Interactive, Non Blocking also works.
 - Add a second Custom UI for the admin tools. Set it to Screen Overlay, Interactive, Blocking. Attach `HUD_AdminMenuPanel`. Assign that entity to HUD `adminMenuPanel` and PlayerManager `adminMenuPanel`. Match the gameplay HUD scale, currently `0.53, 0.50, 0.39`. Leave that Custom UI Width and Height at 500. The panel stays hidden until an admin or mod opens it.
 - Create a Variable Group named `WorldData` and add it to this world. Inside it, create World Persistent Variable `statsEpoch` as Number, initial value 0. Create World Persistent Variable `jokeTargetList` as Object and leave it empty. Create World Persistent Variable `banList` as Object and leave it empty. Create World Persistent Variable `modList` as Object and leave it empty. `PlayerData:statsEpoch` is a Number on each player, also start at 0.
+- Place a Raycast Gizmo for admin grab. Set Collide With to Players or Both. Assign that gizmo to GameAdmin `grabRay`. RAY PICK and RAY GRAB still try a look-cone fallback if the gizmo is empty.
 
 ### In-world changelog sign
 - `Changelog.ts` lists one player note per line for v27.1.1.
