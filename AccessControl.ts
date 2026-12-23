@@ -19,10 +19,8 @@ export const ADMINS: string[] = [
   "bummertownbum",
 ];
 
-/** Creators and moderators. Keep this in sync with GameConfig.MODERATOR_LIST. */
-export const MODS: string[] = [
-  "EliminatorPK",
-];
+/** Permanent mods. Leave this empty. Extra mods are added from the admin menu. */
+export const MODS: string[] = [];
 
 /** World editors (can edit but limited powers) */
 export const EDITORS: string[] = [

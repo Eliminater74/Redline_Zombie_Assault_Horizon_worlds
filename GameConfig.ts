@@ -124,15 +124,9 @@ export class GameConfig {
   // ========================================================================
   // MODERATION
   // ========================================================================
-  // List of player names who have Moderator privileges (Kick, Ban, AFK Exempt)
-  // Add new moderators here.
-  public static readonly MODERATOR_LIST = [
-    "Eliminater74", 
-    "EliminatorPK", 
-    "bummertownbum",
-    "SouthernRebelTX",
-    "Crowe.775"
-  ];
+  // Permanent moderator names. Leave this empty. Extra mods are added from the admin menu.
+  // Admins stay on AccessControl.ADMINS.
+  public static readonly MODERATOR_LIST: string[] = [];
 
   /** Every 4th wave that is not a boss wave is a DOUBLE XP round. */
   static isDoubleXpWave(waveNum: number): boolean {

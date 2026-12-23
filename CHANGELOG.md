@@ -48,7 +48,7 @@ This release adds the match-flow and HUD work after v27.1.0: wave intro and reca
 - **Speed button visible again.** Admin ME has SPEED 2:00. PLAYERS shows SPEED 2:00 at the top for the selected player.
 - **Speed on the first menu screen.** Admin MATCH now starts with SPEED 2:00, FULL HEALTH, and +1000 AMMO for the selected player, including yourself.
 - **Staff menu scroll.** The command list now scrolls. The admin Custom UI panel stays 500 by 500, and the scroll area is 340 pixels so the title, tabs, and buttons stay on screen.
-- **bummertownbum is an admin.** He gets ADMIN MENU, including SPEED 2:00. `EliminatorPK` stays a mod.
+- **bummertownbum is an admin.** He gets ADMIN MENU, including SPEED 2:00.
 - **Add mods from the admin menu.** Admins get a MODS tab. ADD MOD gives that player mod commands. REMOVE takes away a mod added from the menu. Admin names stay manual.
 - **Admin MOVE tab.** Admins can bring a player over, shrink or grow them, nudge them, and grab them with a right-hand ray. The grabbed player follows the admin's hand until the menu is opened again. Mods do not get this tab.
 - **Send a brought player back.** BRING HERE remembers the spot that player was standing on. SEND BACK puts them there. A second bring keeps the first saved spot. Mods do not get this tab.
@@ -57,7 +57,7 @@ This release adds the match-flow and HUD work after v27.1.0: wave intro and reca
 ### Other
 - **Noesis HUD notes** are saved in `NOESIS_HUD.md`. The current Custom UI HUD stays in place.
 - **LevelManager** dropped unused global-reset and previous-wave death-sequence tracking.
-- **GameConfig.MODERATOR_LIST** again lists `SouthernRebelTX` and `Crowe.775`. `AccessControl.MODS` lists `EliminatorPK`. Admins are `Eliminater74` and `bummertownbum`.
+- **Permanent mods list is empty.** `SouthernRebelTX`, `Crowe.775`, and `EliminatorPK` are off the built-in lists. Admins are `Eliminater74` and `bummertownbum`. Extra mods are added from the admin menu.
 
 ### Editor setup
 - Assign an AudioGizmo to HUD `heartbeatSFX` if you want the proximity heartbeat. Leave it empty to keep the sensor visual only.
