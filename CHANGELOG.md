@@ -51,6 +51,7 @@ This release adds the match-flow and HUD work after v27.1.0: wave intro and reca
 - **bummertownbum is an admin.** He gets ADMIN MENU, including SPEED 2:00. `EliminatorPK` stays a mod.
 - **Add mods from the admin menu.** Admins get a MODS tab. ADD MOD gives that player mod commands. REMOVE takes away a mod added from the menu. Admin names stay manual.
 - **Admin MOVE tab.** Admins can bring a player over, shrink or grow them, nudge them, and grab them with a right-hand ray. The grabbed player follows the admin's hand until the menu is opened again. Mods do not get this tab.
+- **Admin gravity.** Admins can lower, raise, or reset gravity and jump height for any online player, including themselves. Lower gravity helps a shrunk player jump onto a safe zone. Mods do not get these buttons.
 
 ### Other
 - **Noesis HUD notes** are saved in `NOESIS_HUD.md`. The current Custom UI HUD stays in place.

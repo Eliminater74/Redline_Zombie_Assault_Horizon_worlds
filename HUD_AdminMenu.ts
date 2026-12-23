@@ -9,7 +9,7 @@ export type AdminMenuTab = 'match' | 'self' | 'players' | 'jokes' | 'mods' | 'mo
  * In-game staff menu.
  *
  * Opened by putting the left hand behind the head.
- * Mods get match flow and moderation. Admins also get player boosts, move tools, and stat tools.
+ * Mods get match flow and moderation. Admins also get player boosts, gravity, move tools, and stat tools.
  * Every binding is per player. Button presses call back into the panel script.
  */
 export class HUD_AdminMenu {
@@ -178,6 +178,14 @@ export class HUD_AdminMenu {
                 this.targetWideButton('SPEED 2:00', 'speed', 'rgba(103,232,255,0.18)', '#67e8ff'),
                 this.targetWideButton('FULL HEALTH', 'heal', 'rgba(125,255,166,0.2)', '#7dffa6'),
                 this.targetWideButton('+1000 AMMO', 'ammo', 'rgba(125,255,166,0.2)', '#7dffa6'),
+                ui.View({
+                  style: { flexDirection: 'row', flexWrap: 'wrap' },
+                  children: [
+                    this.targetButton('LOW GRAV', 'gravLow', 'rgba(103,232,255,0.18)', '#67e8ff', true),
+                    this.targetButton('HIGH GRAV', 'gravHigh', 'rgba(103,232,255,0.18)', '#67e8ff', true),
+                    this.targetButton('RESET GRAV', 'gravReset', 'rgba(255,255,255,0.12)', '#fff', true),
+                  ],
+                }),
               ],
             }),
             this.actionButton('RESTART WAVE', 'restartWave', 'rgba(255,233,160,0.16)', '#ffe9a0'),
@@ -205,6 +213,9 @@ export class HUD_AdminMenu {
             this.actionButton('FULL HEALTH', 'heal', 'rgba(125,255,166,0.2)', '#7dffa6', true),
             this.actionButton('+1000 AMMO', 'ammo', 'rgba(125,255,166,0.2)', '#7dffa6', true),
             this.actionButton('SPEED 2:00', 'speed', 'rgba(103,232,255,0.18)', '#67e8ff', true),
+            this.actionButton('LOW GRAV', 'gravLow', 'rgba(103,232,255,0.18)', '#67e8ff', true),
+            this.actionButton('HIGH GRAV', 'gravHigh', 'rgba(103,232,255,0.18)', '#67e8ff', true),
+            this.actionButton('RESET GRAV', 'gravReset', 'rgba(255,255,255,0.12)', '#fff', true),
             this.actionButton('+1000 KILLS', 'boostKills', 'rgba(255,233,160,0.16)', '#ffe9a0', true),
             this.actionButton('+1000 HEADSHOTS', 'boostHeadshots', 'rgba(255,233,160,0.16)', '#ffe9a0', true),
             this.actionButton('GO TO LOBBY', 'goLobby', 'rgba(103,232,255,0.18)', '#67e8ff', true),
@@ -228,6 +239,14 @@ export class HUD_AdminMenu {
                 this.targetWideButton('SPEED 2:00', 'speed', 'rgba(103,232,255,0.18)', '#67e8ff'),
                 this.targetWideButton('FULL HEALTH', 'heal', 'rgba(125,255,166,0.2)', '#7dffa6'),
                 this.targetWideButton('+1000 AMMO', 'ammo', 'rgba(125,255,166,0.2)', '#7dffa6'),
+                ui.View({
+                  style: { flexDirection: 'row', flexWrap: 'wrap' },
+                  children: [
+                    this.targetButton('LOW GRAV', 'gravLow', 'rgba(103,232,255,0.18)', '#67e8ff', true),
+                    this.targetButton('HIGH GRAV', 'gravHigh', 'rgba(103,232,255,0.18)', '#67e8ff', true),
+                    this.targetButton('RESET GRAV', 'gravReset', 'rgba(255,255,255,0.12)', '#fff', true),
+                  ],
+                }),
                 ui.View({
                   style: { flexDirection: 'row', flexWrap: 'wrap' },
                   children: [
@@ -367,6 +386,15 @@ export class HUD_AdminMenu {
                 this.targetButton('SHRINK', 'shrink', 'rgba(255,233,160,0.16)', '#ffe9a0', true),
                 this.targetButton('GROW', 'grow', 'rgba(255,233,160,0.16)', '#ffe9a0', true),
                 this.targetButton('RESET SIZE', 'resetSize', 'rgba(255,255,255,0.12)', '#fff', true),
+              ],
+            }),
+            this.targetWideButton('SPEED 2:00', 'speed', 'rgba(103,232,255,0.18)', '#67e8ff'),
+            ui.View({
+              style: { flexDirection: 'row', flexWrap: 'wrap', marginBottom: 4 },
+              children: [
+                this.targetButton('LOW GRAV', 'gravLow', 'rgba(103,232,255,0.18)', '#67e8ff', true),
+                this.targetButton('HIGH GRAV', 'gravHigh', 'rgba(103,232,255,0.18)', '#67e8ff', true),
+                this.targetButton('RESET GRAV', 'gravReset', 'rgba(255,255,255,0.12)', '#fff', true),
               ],
             }),
             ui.View({

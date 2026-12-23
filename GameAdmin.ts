@@ -64,6 +64,13 @@ class GameAdmin extends hz.Component<typeof GameAdmin> {
   private grabTargetId = -1;
   private grabOffset = new hz.Vec3(0, 0, 0);
   private grabTimer: number | null = null;
+  private playerGravity = new Map<number, number>();
+  private playerJumpSpeed = new Map<number, number>();
+  private readonly defaultGravity = 9.81;
+  private readonly minGravity = 1.5;
+  private readonly maxGravity = 19.62;
+  private readonly defaultJumpSpeed = 4.3;
+  private readonly maxJumpSpeed = 10;
   private readonly moveActions = [
     'bringHere', 'shrink', 'grow', 'resetSize',
     'nudgeUp', 'nudgeDown', 'nudgeLeft', 'nudgeRight', 'nudgeForward', 'nudgeBack',
@@ -102,6 +109,7 @@ class GameAdmin extends hz.Component<typeof GameAdmin> {
     this.connectCodeBlockEvent(this.entity, hz.CodeBlockEvents.OnPlayerExitWorld, (player) => {
       if (player.id === this.grabActorId || player.id === this.grabTargetId) this.stopGrab();
       this.resetAvatarScale(player);
+      this.resetPlayerGravity(player);
     });
     this.connectLocalBroadcastEvent(Events.jokeMenuOpen, (data: { player: hz.Player, open: boolean }) => {
       if (!data || !data.open || !data.player) return;
@@ -120,6 +128,7 @@ class GameAdmin extends hz.Component<typeof GameAdmin> {
     const action = data.action;
     const adminOnly = action === 'endGame' || action === 'resetMatch' || action === 'globalReset'
       || action === 'skipToWave' || action === 'heal' || action === 'ammo' || action === 'speed'
+      || action === 'gravLow' || action === 'gravHigh' || action === 'gravReset'
       || action === 'boostKills' || action === 'boostHeadshots' || action === 'resetSavedWave'
       || action === 'resetKills' || action === 'resetHeadshots' || action === 'goLobby' || action === 'goGame'
       || this.moveActions.indexOf(action) !== -1;
@@ -164,13 +173,17 @@ class GameAdmin extends hz.Component<typeof GameAdmin> {
     const target = this.resolveTarget(player, data.targetName);
     if (!target && (action === 'heal' || action === 'ammo' || action === 'speed' || action === 'boostKills'
       || action === 'boostHeadshots' || action === 'resetSavedWave' || action === 'resetKills'
-      || action === 'resetHeadshots' || action === 'goLobby' || action === 'goGame')) {
+      || action === 'resetHeadshots' || action === 'goLobby' || action === 'goGame'
+      || action === 'gravLow' || action === 'gravHigh' || action === 'gravReset')) {
       this.report(player, (data.targetName || 'Player') + ' is not in the world');
       return;
     }
     if (action === 'heal') { this.boostHealth(target!, player); return; }
     if (action === 'ammo') { this.boostAmmo(target!, player); return; }
     if (action === 'speed') { this.boostSpeed(target!, player, true); return; }
+    if (action === 'gravLow') { this.changeGravity(target!, player, -2); return; }
+    if (action === 'gravHigh') { this.changeGravity(target!, player, 2); return; }
+    if (action === 'gravReset') { this.resetPlayerGravity(target!); this.report(player, 'Gravity reset for ' + target!.name.get()); return; }
     if (action === 'boostKills') { this.boostKills(target!, player); return; }
     if (action === 'boostHeadshots') { this.boostHeadshots(target!, player); return; }
     if (action === 'resetSavedWave') { this.resetSavedWave(target!, player); return; }
@@ -665,6 +678,54 @@ class GameAdmin extends hz.Component<typeof GameAdmin> {
     } catch (e) {
       this.report(actor, "Error filling health");
     }
+  }
+
+  private readGravity(player: hz.Player): number {
+    const stored = this.playerGravity.get(player.id);
+    if (typeof stored === 'number' && stored > 0) return stored;
+    try {
+      const live = player.gravity.get();
+      if (typeof live === 'number' && live > 0) return live;
+    } catch {}
+    return this.defaultGravity;
+  }
+
+  private readJumpSpeed(player: hz.Player): number {
+    const stored = this.playerJumpSpeed.get(player.id);
+    if (typeof stored === 'number' && stored > 0) return stored;
+    return this.defaultJumpSpeed;
+  }
+
+  private changeGravity(player: hz.Player, actor: hz.Player, delta: number): void {
+    const current = this.readGravity(player);
+    const nextGrav = Math.max(this.minGravity, Math.min(this.maxGravity, current + delta));
+    let nextJump = this.defaultJumpSpeed;
+    if (nextGrav < this.defaultGravity - 0.05) {
+      const jumpDelta = delta < 0 ? 1.2 : -1.2;
+      nextJump = Math.max(this.defaultJumpSpeed, Math.min(this.maxJumpSpeed, this.readJumpSpeed(player) + jumpDelta));
+    }
+    if (Math.abs(nextGrav - current) < 0.05) {
+      this.report(actor, (delta < 0 ? 'Gravity already low for ' : 'Gravity already high for ') + player.name.get());
+      return;
+    }
+    try {
+      player.gravity.set(nextGrav);
+      player.jumpSpeed.set(nextJump);
+      this.playerGravity.set(player.id, nextGrav);
+      this.playerJumpSpeed.set(player.id, nextJump);
+      const label = delta < 0 ? 'Low gravity' : 'Higher gravity';
+      this.report(actor, label + ' for ' + player.name.get() + ' (' + nextGrav.toFixed(1) + ')');
+      try { showCallout(this.world, player, delta < 0 ? 'LOW GRAVITY' : 'GRAVITY UP', 2, 'info'); } catch {}
+    } catch {
+      this.report(actor, 'Could not change gravity');
+    }
+  }
+
+  private resetPlayerGravity(player: hz.Player): void {
+    try { player.gravity.set(this.defaultGravity); } catch {}
+    try { player.jumpSpeed.set(this.defaultJumpSpeed); } catch {}
+    this.playerGravity.delete(player.id);
+    this.playerJumpSpeed.delete(player.id);
   }
 
   private boostSpeed(player: hz.Player, actor: hz.Player = player, immediate: boolean = false) {

@@ -307,6 +307,7 @@ class HUD_AdminMenuPanel extends ui.UIComponent<typeof HUD_AdminMenuPanel> {
 
     const adminOnly = action === 'endGame' || action === 'resetMatch' || action === 'globalReset'
       || action === 'skipToWave' || action === 'heal' || action === 'ammo' || action === 'speed'
+      || action === 'gravLow' || action === 'gravHigh' || action === 'gravReset'
       || action === 'boostKills' || action === 'boostHeadshots' || action === 'resetSavedWave'
       || action === 'resetKills' || action === 'resetHeadshots' || action === 'goLobby' || action === 'goGame'
       || action === 'bringHere' || action === 'shrink' || action === 'grow' || action === 'resetSize'
