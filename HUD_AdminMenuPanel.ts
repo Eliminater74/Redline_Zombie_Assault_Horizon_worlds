@@ -5,6 +5,7 @@ import { GameConfig } from 'GameConfig';
 import { AccessControl } from 'AccessControl';
 import { showCallout } from 'Callouts';
 import { HUD_AdminMenu, AdminMenuRow, AdminMenuTab, AdminModRow, AdminHoldRow } from 'HUD_AdminMenu';
+import { playerLookupMap } from 'GameState';
 
 /**
  * ADMIN MENU PANEL
@@ -40,6 +41,8 @@ class HUD_AdminMenuPanel extends ui.UIComponent<typeof HUD_AdminMenuPanel> {
   private bannedNames: AdminHoldRow[] = [];
   private holdDurations = new Map<number, string>();
   private savedModNames: string[] = [];
+  /** Players who can open the staff menu. Gesture poll only checks these ids. */
+  private staffIds = new Set<number>();
 
   preStart(): void {
     if (!this.menu) this.menu = new HUD_AdminMenu(this);
@@ -49,12 +52,15 @@ class HUD_AdminMenuPanel extends ui.UIComponent<typeof HUD_AdminMenuPanel> {
     this.connectCodeBlockEvent(this.entity, hz.CodeBlockEvents.OnPlayerEnterWorld, (player) => {
       this.hideFromPlayer(player);
       this.applyMenuRole(player);
+      this.refreshStaffIds();
+      this.async.setTimeout(() => this.refreshStaffIds(), 1000);
     });
     this.connectCodeBlockEvent(this.entity, hz.CodeBlockEvents.OnPlayerExitWorld, (player) => {
       this.gestureWasActive.delete(player.id);
       this.lastGestureToggle.delete(player.id);
       this.debugOnIds.delete(player.id);
       this.lastPress.delete(player.id);
+      this.staffIds.delete(player.id);
       this.clearAim(player.id);
       if (this.openIds.indexOf(player.id) !== -1) this.closeAdminMenu(player);
     });
@@ -83,6 +89,7 @@ class HUD_AdminMenuPanel extends ui.UIComponent<typeof HUD_AdminMenuPanel> {
         this.applyMenuRole(p);
       });
     } catch {}
+    this.refreshStaffIds();
   }
 
   /** Gameplay HUD in this world is scaled to 0.53, 0.50, 0.39. Match that so the overlay does not cover the other panels. */
@@ -157,30 +164,53 @@ class HUD_AdminMenuPanel extends ui.UIComponent<typeof HUD_AdminMenuPanel> {
     return true;
   }
 
-  private checkGesture(): void {
-    if (!this.menu) return;
+  private refreshStaffIds(): void {
+    this.staffIds.clear();
     let players: hz.Player[] = [];
     try { players = this.world.getPlayers(); } catch { return; }
     let serverId = -1;
     try { serverId = this.world.getServerPlayer().id; } catch {}
-    const now = Date.now();
     for (let i = 0; i < players.length; i++) {
       const p = players[i];
       try { if (!p || p.id === serverId || !p.isValidReference.get()) continue; } catch { continue; }
+      if (this.canUseAdminMenu(p)) this.staffIds.add(p.id);
+    }
+  }
+
+  private staffPlayer(id: number): hz.Player | null {
+    const cached = playerLookupMap.get(id);
+    if (cached) {
+      try { if (cached.isValidReference.get()) return cached; } catch {}
+    }
+    try {
+      return this.world.getPlayers().find(p => p.id === id) ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  private checkGesture(): void {
+    if (!this.menu) return;
+    if (this.staffIds.size === 0) this.refreshStaffIds();
+    const now = Date.now();
+    this.staffIds.forEach(id => {
+      const p = this.staffPlayer(id);
+      if (!p) return;
       if (!this.canUseAdminMenu(p)) {
-        this.gestureWasActive.delete(p.id);
-        continue;
+        this.staffIds.delete(id);
+        this.gestureWasActive.delete(id);
+        return;
       }
       let active = false;
       try { active = this.isGesture(p); } catch { active = false; }
-      const wasActive = this.gestureWasActive.get(p.id) ?? false;
-      const lastToggle = this.lastGestureToggle.get(p.id) ?? 0;
+      const wasActive = this.gestureWasActive.get(id) ?? false;
+      const lastToggle = this.lastGestureToggle.get(id) ?? 0;
       if (active && !wasActive && now - lastToggle >= 800) {
-        this.lastGestureToggle.set(p.id, now);
+        this.lastGestureToggle.set(id, now);
         this.toggleMenu(p);
       }
-      this.gestureWasActive.set(p.id, active);
-    }
+      this.gestureWasActive.set(id, active);
+    });
   }
 
   private isGesture(p: hz.Player): boolean {
@@ -443,6 +473,7 @@ class HUD_AdminMenuPanel extends ui.UIComponent<typeof HUD_AdminMenuPanel> {
   private onModListState(data: { names: string[] }): void {
     this.savedModNames = Array.isArray(data.names) ? data.names.slice() : [];
     AccessControl.setSavedMods(this.savedModNames);
+    this.refreshStaffIds();
     this.refreshOpenLists();
   }
 
