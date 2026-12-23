@@ -1261,10 +1261,12 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
         this.lastAttackAnimTime = now;
       }
 
-      // Play attack sound
-      this.sendNetworkBroadcastEvent(Events.attackSFX, {
-        pos: this.entity.position.get(),
-      });
+      // Play attack sound from the server so clients do not send a second copy.
+      if (this.isServer()) {
+        this.sendNetworkBroadcastEvent(Events.attackSFX, {
+          pos: this.entity.position.get(),
+        });
+      }
 
       // Stop lunge after 300ms
       if (this.attackSpeedTimer !== null) this.async.clearTimeout(this.attackSpeedTimer);
