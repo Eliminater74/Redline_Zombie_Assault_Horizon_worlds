@@ -7,15 +7,21 @@
 [![Repo Size](https://img.shields.io/github/repo-size/Eliminater74/Redline_Zombie_Assault_Horizon_worlds?style=flat&color=orange)](https://github.com/Eliminater74/Redline_Zombie_Assault_Horizon_worlds)
 [![TypeScript](https://img.shields.io/badge/TypeScript-4.7.4-3178C6?style=flat&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Platform](https://img.shields.io/badge/Platform-Meta%20Horizon%20Worlds-blueviolet?style=flat&logo=meta)](https://www.meta.com/horizon-worlds/)
-[![Version](https://img.shields.io/badge/Version-v27.1.2-red?style=flat)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-v27.1.3-red?style=flat)](CHANGELOG.md)
 
 A wave-based zombie survival game built in [Meta Horizon Worlds](https://www.meta.com/horizon-worlds/). Fight through endless waves of increasingly aggressive zombies, earn XP, level up, and compete on six separate leaderboards.
 
-**Current Version:** v27.1.2 (December 22, 2026)
+**Current Version:** v27.1.3 (December 23, 2026)
 
 **TypeScript:** 4.7.4 — the Horizon desktop editor compiles the test build with this version. It was checked on December 13 and left unchanged.
 
 ---
+
+## What's New — v27.1.3
+
+- **Smoother later waves** — wave size, ammo drops, and the fight stay the same. Later waves should hitch less.
+- **Same radar** — the proximity sensor still points at nearby zombies and pulses the same way.
+- **Changelog and notes signs** — v27.1.3 notes play page by page, 5 notes at a time.
 
 ## What's New — v27.1.2
 

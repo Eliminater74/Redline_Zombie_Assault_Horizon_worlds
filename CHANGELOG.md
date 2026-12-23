@@ -1,6 +1,27 @@
 # Redline: Zombie Assault — Changelog
 
-**Current world version:** v27.1.2 (December 22, 2026)
+**Current world version:** v27.1.3 (December 23, 2026)
+
+## [27.1.3] — 2026-12-23
+
+This release bumps the world after v27.1.2. Later waves should run smoother. Wave size, ammo drops, and the fight stay the same.
+
+### Performance
+- **Zombie AI.** Chase, attacks, and gunshot hearing now run on the server. Clients still know which zombies are live, so shooting, knife hits, and phone aim stay the same.
+- **Ammo drops.** Drop chance and the 60-box ground cap stay the same. A small ready pool of fresh ammo controllers makes later-wave drops cheaper.
+- **Spawn doors.** Empty doors sleep until a zombie is queued. Spawn spacing and the short revive delay stay the same.
+- **HUD and boards.** The proximity radar still points and pulses. Repeat HUD writes, unused kill-count broadcasts, and unchanged wave/streak board writes are skipped.
+- **Hits.** Gun and knife hits look up the shooter from the cached player list first.
+
+### Cleanup
+- **Unused health drops.** Zombies no longer try to spawn health pickups. Wave clears, boss kills, and the small wave heal still restore health.
+
+### In-world signs
+- `Changelog.ts` lists one player note per line for v27.1.3.
+- `notes.ts` lists the smoother later waves and keeps the standing play notes for v27.1.3.
+- Both signs still show 5 notes per page, hold each page for `holdSeconds` (default 8), then loop.
+
+---
 
 ## [27.1.2] — 2026-12-22
 
