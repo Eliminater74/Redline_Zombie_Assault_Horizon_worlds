@@ -742,7 +742,6 @@ class GameAdmin extends hz.Component<typeof GameAdmin> {
   private resetKills(player: hz.Player, actor: hz.Player = player) {
     try {
       PersistenceManager.resetKillsOnly(this.world, player);
-      this.sendNetworkBroadcastEvent(Events.updateKillCount, { count: 0, player });
       this.report(actor, `Kills reset for ${player.name.get()}`);
     } catch (e) {
       this.report(actor, "Error resetting kills");
@@ -764,7 +763,6 @@ class GameAdmin extends hz.Component<typeof GameAdmin> {
       const newKills = current + 1000;
       this.world.persistentStorage.setPlayerVariable(player, GameConfig.KILLS_KEY, newKills);
       this.world.leaderboards.setScoreForPlayer(GameConfig.LEADERBOARD_KILLS, player, newKills, true);
-      this.sendNetworkBroadcastEvent(Events.updateKillCount, { count: newKills, player });
       this.report(actor, `+1000 Kills for ${player.name.get()}. Total: ${newKills}`);
     } catch (e) {
       this.report(actor, "Error adding kills");

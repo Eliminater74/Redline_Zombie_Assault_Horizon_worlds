@@ -69,9 +69,6 @@ export const Events = {
     toSpawn: number
   }>('updateZombieCount'),
   
-  // --- KILL COUNTER ---
-  updateKillCount: new hz.NetworkEvent<{ count: number, player: hz.Player }>('updateKillCount'),
-
   // 3. LATE JOINER SYNC (Server tells new player current stats)
   syncState: new hz.NetworkEvent<{ wave: number, isPlaying: boolean }>('syncState'),
 

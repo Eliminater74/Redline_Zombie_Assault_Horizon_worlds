@@ -300,7 +300,6 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
       if (player.id === serverId) return;
       this.savedStats.resetPlayer(player);
       this.sendPlayerStats(player);
-      this.sendNetworkBroadcastEvent(Events.updateKillCount, { count: 0, player });
     });
   }
 
@@ -564,13 +563,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
       // Reset AFK timer - player is actively playing!
       this.playerIdleTime.set(pid, 0);
       
-      // 2. Notify HUD (Private update logic is on HUD, but we broadcast the event)
-      this.sendNetworkBroadcastEvent(Events.updateKillCount, { 
-          count: newKills, 
-          player: data.killer 
-      });
-
-      // 3. Keep the kill board live. Persistence is batched.
+      // Keep the kill board live. Persistence is batched. HUD kills come from viewPlayerStats.
       this.sendLocalBroadcastEvent(Events.updateLeaderboard, {
           player: data.killer,
           stat: 'kills',
@@ -983,9 +976,6 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
         alivePlayers.forEach(player => {
             PersistenceManager.allowWaveSave(player.id);
             this.spawnPlayerAlive(player);
-            // Do NOT reset HUD kills to 0, keep them as is (or refresh from map)
-            const k = this.savedStats.kills.get(player.id) ?? 0;
-            this.sendNetworkBroadcastEvent(Events.updateKillCount, { count: k, player });
             // Refresh full stats panel so ammo (and all other values) are current.
             this.sendPlayerStats(player);
             this.popup(player, "WAVE 1", 2, 'wave');
@@ -1457,11 +1447,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
                 
                 // Update HUD for this player immediately
                 this.pendingTimers.push(this.async.setTimeout(() => {
-                    this.sendNetworkBroadcastEvent(Events.updateKillCount, {
-                        count: savedKills,
-                        player: player
-                    });
-
+                    this.sendPlayerStats(player);
                     // FORCE SYNC: Upload to leaderboard immediately on join
                     this.sendLocalBroadcastEvent(Events.updateLeaderboard, {
                         player,
