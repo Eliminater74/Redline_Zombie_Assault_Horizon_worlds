@@ -1,6 +1,6 @@
 import * as hz from 'horizon/core';
 import { WeaponConfig, DefaultWeapon } from 'WeaponConfig';
-import { alivePlayerIds } from 'GameState';
+import { alivePlayerIds, playerLookupMap } from 'GameState';
 
 /** Knife damage. The server uses this and ignores the client number. */
 export const KNIFE_DAMAGE = 100;
@@ -16,11 +16,18 @@ export function resolveShooter(world: hz.World, instigator: hz.Player | undefine
   } catch {
     return null;
   }
-  let player: hz.Player | null = null;
+  let player: hz.Player | null = playerLookupMap.get(instigator.id) ?? null;
   try {
-    player = world.getPlayers().find(p => p.id === instigator.id) ?? null;
+    if (player && !player.isValidReference.get()) player = null;
   } catch {
-    return null;
+    player = null;
+  }
+  if (!player) {
+    try {
+      player = world.getPlayers().find(p => p.id === instigator.id) ?? null;
+    } catch {
+      return null;
+    }
   }
   if (!player) return null;
   if (!alivePlayerIds.has(player.id)) return null;
