@@ -20,11 +20,15 @@ class Changelog extends hz.Component<typeof Changelog> {
     holdSeconds: { type: hz.PropTypes.Number, default: 8 },
   };
 
-  private readonly version = 'v27.1.1';
-  private readonly date = 'December 21, 2026';
+  private readonly version = 'v27.1.2';
+  private readonly date = 'December 22, 2026';
 
   /** One user-friendly note per line. The sign groups these into pages. */
   private readonly notes: string[] = [
+    "• The floor plan changed a little. Look around if a path feels different.",
+    "• The gun fires only while you hold it. Walking is free again.",
+    "• YOUR STATS and the clock sit clear of the lobby signs.",
+    "• A heartbeat plays when a zombie is close. It gets louder as the zombie gets nearer.",
     "• Each wave starts with a WAVE card. Boss waves also show the name and trait.",
     "• A cleared wave shows the time, your kills, and your headshots.",
     "• Any player can step on the start pad to begin. Join during a match and you enter next wave.",
@@ -32,9 +36,7 @@ class Changelog extends hz.Component<typeof Changelog> {
     "• Downed players return next wave. The last living player gets one second wind.",
     "• Every wave can spawn male, female, skeleton, lich, henchman, and samurai zombies.",
     "• Waves no longer sit at 0 / 0. Zombies start walking shortly after they appear.",
-    "• A heartbeat plays when a zombie is close. It gets louder as the zombie gets nearer.",
     "• Best kill streaks can now show on a Best Streak leaderboard.",
-    "• This sign plays in pages, so every note gets time to read.",
   ];
 
   /** How many notes fit on one page. */

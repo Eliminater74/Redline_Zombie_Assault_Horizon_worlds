@@ -7,15 +7,23 @@
 [![Repo Size](https://img.shields.io/github/repo-size/Eliminater74/Redline_Zombie_Assault_Horizon_worlds?style=flat&color=orange)](https://github.com/Eliminater74/Redline_Zombie_Assault_Horizon_worlds)
 [![TypeScript](https://img.shields.io/badge/TypeScript-4.7.4-3178C6?style=flat&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Platform](https://img.shields.io/badge/Platform-Meta%20Horizon%20Worlds-blueviolet?style=flat&logo=meta)](https://www.meta.com/horizon-worlds/)
-[![Version](https://img.shields.io/badge/Version-v27.1.1-red?style=flat)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-v27.1.2-red?style=flat)](CHANGELOG.md)
 
 A wave-based zombie survival game built in [Meta Horizon Worlds](https://www.meta.com/horizon-worlds/). Fight through endless waves of increasingly aggressive zombies, earn XP, level up, and compete on six separate leaderboards.
 
-**Current Version:** v27.1.1 (December 21, 2026)
+**Current Version:** v27.1.2 (December 22, 2026)
 
 **TypeScript:** 4.7.4 — the Horizon desktop editor compiles the test build with this version. It was checked on December 13 and left unchanged.
 
 ---
+
+## What's New — v27.1.2
+
+- **Floor plan** — the map changed a little. Look around if a path feels different.
+- **Gun and walking** — the gun fires only while it is held. Walking is free again.
+- **Lobby HUD** — YOUR STATS and the clock sit clear of the lobby signs.
+- **Proximity heartbeat** — the pulse plays on you and gets louder as a zombie closes in.
+- **Changelog and notes signs** — v27.1.2 notes play page by page, 5 notes at a time.
 
 ## What's New — v27.1.1
 

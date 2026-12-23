@@ -1,6 +1,25 @@
 # Redline: Zombie Assault — Changelog
 
-**Current world version:** v27.1.1 (December 21, 2026)
+**Current world version:** v27.1.2 (December 22, 2026)
+
+## [27.1.2] — 2026-12-22
+
+This release bumps the world after v27.1.1. Players get a small floor-plan change, gun and walking fixes, lobby HUD spacing, and the proximity heartbeat on the player.
+
+### Features
+- **Floor plan.** The map changed a little. Paths and rooms may sit a bit differently than before.
+
+### Bug Fixes
+- **Gun fire and movement.** The gameplay HUD no longer takes the trigger, so the gun only fires while it is held and walking is not taken by the overlay.
+- **Lobby HUD spacing.** YOUR STATS and the clock sit clear of the lobby signs.
+- **Proximity heartbeat.** The pulse plays on the player. Volume rises as the zombie closes in and drops as it moves away.
+
+### In-world signs
+- `Changelog.ts` lists one player note per line for v27.1.2.
+- `notes.ts` lists the floor plan change, gun hold, and lobby notes for v27.1.2.
+- Both signs still show 5 notes per page, hold each page for `holdSeconds` (default 8), then loop.
+
+---
 
 ## [27.1.1] — 2026-12-21
 
