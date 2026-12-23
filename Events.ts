@@ -14,7 +14,7 @@ export const Events = {
   // Server-only. The admin menu panel opens or closes the menu for one mod.
   jokeMenuOpen: new hz.LocalEvent<{ player: hz.Player, open: boolean }>('jokeMenuOpen'),
   // Server-only. The admin menu panel asks GameAdmin to run one command.
-  adminMenuAction: new hz.LocalEvent<{ player: hz.Player, action: string, targetWave: number, targetName: string }>('adminMenuAction'),
+  adminMenuAction: new hz.LocalEvent<{ player: hz.Player, action: string, targetWave: number, targetName: string, duration?: string }>('adminMenuAction'),
   // Server-only. GameAdmin tells the menu panel what the command did.
   adminMenuResult: new hz.LocalEvent<{ player: hz.Player, text: string }>('adminMenuResult'),
   // Server-only. Ray pick tells the admin menu which player was hit.
@@ -93,10 +93,10 @@ export const Events = {
   // Admin button. The server counts down on that player's headset, then starts the boost.
   adminSpeedArm: new hz.LocalEvent<{ player: hz.Player, actor?: hz.Player, immediate?: boolean }>('adminSpeedArm'),
   // Server-only. Staff menu kick or ban. PlayerManager enforces the match block.
-  adminPlayerBlock: new hz.LocalEvent<{ actor: hz.Player, name: string, action: string }>('adminPlayerBlock'),
-  // Server-only. Staff menu asks for the saved ban list.
+  adminPlayerBlock: new hz.LocalEvent<{ actor: hz.Player, name: string, action: string, duration?: string }>('adminPlayerBlock'),
+  // Server-only. Staff menu asks for the saved ban and jail list.
   adminBanListRequest: new hz.LocalEvent<{ player: hz.Player }>('adminBanListRequest'),
-  adminBanListState: new hz.LocalEvent<{ names: string[] }>('adminBanListState'),
+  adminBanListState: new hz.LocalEvent<{ holds: { name: string, kind: string, label: string }[] }>('adminBanListState'),
   // Server-only. Admin menu asks to add or remove a saved mod.
   adminModListEdit: new hz.LocalEvent<{ player: hz.Player, action: string, name: string }>('adminModListEdit'),
   // Server-only. Staff menu asks for the saved mod list.

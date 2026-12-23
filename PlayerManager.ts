@@ -38,6 +38,10 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     spawnPoint10: { type: hz.PropTypes.Entity },
     deadSpawn: { type: hz.PropTypes.Entity },
     lobbySpawn: { type: hz.PropTypes.Entity }, // New Lobby Spawn
+    // Jail Time room. Kick and jail go here. Assign Admin: Spawn_Jail.
+    jailSpawn: { type: hz.PropTypes.Entity },
+    // Banned room. Bans go here. Assign Admin: Spawn_Banned.
+    bannedSpawn: { type: hz.PropTypes.Entity },
     HUD: { type: hz.PropTypes.Entity },
     // Optional. The separate Admin Menu Custom UI. The joke list is sent here too.
     adminMenuPanel: { type: hz.PropTypes.Entity },
@@ -66,6 +70,8 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
   private secondWindUsed = new Set<number>();
   /** Session kick. Cleared when that player leaves the world. */
   private kickedIds = new Set<number>();
+  private holdTimer: number | null = null;
+  private warnedMissingHoldSpawn = false;
   private playerKills = new Map<number, number>(); // Track kills by ID
   private playerBestStreak = new Map<number, number>();
   private playerWavesSurvived = new Map<number, number>();
@@ -174,6 +180,10 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
       this.async.clearInterval(this.statFlushTimer);
       this.statFlushTimer = null;
     }
+    if (this.holdTimer !== null) {
+      this.async.clearInterval(this.holdTimer);
+      this.holdTimer = null;
+    }
     this.pendingTimers.forEach(t => this.async.clearTimeout(t));
     this.pendingTimers = [];
     this.speedArmTimers.forEach(timer => this.async.clearInterval(timer));
@@ -205,6 +215,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
         this.startStatFlush();
         this.loadModList();
         this.async.setTimeout(() => this.sendModList(), 2000);
+        this.startHoldTimer();
     }
     
     this.setupEvents();
@@ -305,7 +316,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
         hz.CodeBlockEvents.OnPlayerEnterTrigger,
         (player: hz.Player) => {
              if (this.isBlockedFromMatch(player)) {
-               this.sendBlockedPlayerToLobby(player, this.kickedIds.has(player.id) ? "YOU WERE KICKED FROM THE MATCH" : "YOU ARE BANNED FROM THIS WORLD");
+               this.sendBlockedPlayerToHold(player, this.blockedReason(player));
                return;
              }
              // Any player hitting start triggers game for everyone on platform
@@ -864,31 +875,201 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     showCallout(this.world, admin, "DOWNED " + shownName, 2, 'info');
   }
 
-  private readBanList(): string[] {
-    try {
-      const raw = this.world.persistentStorageWorld.getWorldVariable<string[] | { names?: string[] }>(GameConfig.BAN_LIST_KEY);
-      const list = Array.isArray(raw) ? raw : (raw && Array.isArray(raw.names) ? raw.names : []);
-      const out: string[] = [];
-      list.forEach(n => {
-        const s = String(n).trim().toLowerCase();
-        if (s.length > 0 && out.indexOf(s) === -1) out.push(s);
-      });
-      return out;
-    } catch { return []; }
+  private startHoldTimer(): void {
+    if (this.holdTimer !== null) this.async.clearInterval(this.holdTimer);
+    this.holdTimer = this.async.setInterval(() => this.tickHolds(), 5000);
   }
 
-  private saveBanList(list: string[]): void {
+  private tickHolds(): void {
+    if (!this.isServer()) return;
+    const released = this.pruneExpiredHolds();
+    released.forEach(name => {
+      const player = this.findPlayerByName(name);
+      if (!player) return;
+      try { this.props.lobbySpawn?.as(hz.SpawnPointGizmo)?.teleportPlayer(player); } catch {}
+      showCallout(this.world, player, "YOUR HOLD IS OVER. YOU CAN PLAY AGAIN.", 4, 'info');
+    });
+    if (released.length > 0) this.sendBanList();
     try {
-      this.world.persistentStorageWorld.setWorldVariableAcrossAllInstancesAsync<{ names: string[] }>(GameConfig.BAN_LIST_KEY, { names: list })
-        .catch(e => console.warn("[PlayerManager] Could not save ban list: " + e));
+      this.world.getPlayers().forEach(p => {
+        try {
+          if (!p || !this.isBlockedFromMatch(p)) return;
+          if (this.isNearHoldCell(p)) return;
+          this.sendBlockedPlayerToHold(p, this.blockedReason(p), false);
+        } catch {}
+      });
+    } catch {}
+  }
+
+  private readHoldList(): { name: string, kind: string, until: number }[] {
+    const out: { name: string, kind: string, until: number }[] = [];
+    const add = (name: string, kind: string, until: number) => {
+      const key = String(name).trim().toLowerCase();
+      if (!key) return;
+      const existing = out.findIndex(row => row.name === key);
+      const next = { name: key, kind: kind === 'jail' ? 'jail' : 'ban', until: until > 0 ? until : 0 };
+      if (existing === -1) out.push(next);
+      else out[existing] = next;
+    };
+    try {
+      const raw = this.world.persistentStorageWorld.getWorldVariable<any>(GameConfig.BAN_LIST_KEY);
+      if (Array.isArray(raw)) {
+        raw.forEach(n => add(String(n), 'ban', 0));
+      } else if (raw && typeof raw === 'object') {
+        if (Array.isArray(raw.names)) raw.names.forEach((n: string) => add(String(n), 'ban', 0));
+        if (Array.isArray(raw.entries)) {
+          raw.entries.forEach((row: { name?: string, kind?: string, until?: number }) => {
+            if (!row) return;
+            add(String(row.name ?? ''), String(row.kind ?? 'ban'), Number(row.until ?? 0));
+          });
+        }
+      }
+    } catch {}
+    return out;
+  }
+
+  private saveHoldList(list: { name: string, kind: string, until: number }[]): void {
+    try {
+      this.world.persistentStorageWorld.setWorldVariableAcrossAllInstancesAsync<{ entries: { name: string, kind: string, until: number }[] }>(
+        GameConfig.BAN_LIST_KEY,
+        { entries: list }
+      ).catch(e => console.warn("[PlayerManager] Could not save ban list: " + e));
     } catch (e) {
       console.warn("[PlayerManager] Could not save ban list: " + e);
     }
   }
 
+  private pruneExpiredHolds(): string[] {
+    const now = Date.now();
+    const list = this.readHoldList();
+    const keep: { name: string, kind: string, until: number }[] = [];
+    const released: string[] = [];
+    list.forEach(row => {
+      if (row.until > 0 && row.until <= now) released.push(row.name);
+      else keep.push(row);
+    });
+    if (released.length > 0) this.saveHoldList(keep);
+    return released;
+  }
+
+  private holdUntil(duration: string): number {
+    const key = (duration || 'perm').trim().toLowerCase();
+    const now = Date.now();
+    if (key === '15m') return now + 15 * 60 * 1000;
+    if (key === '30m') return now + 30 * 60 * 1000;
+    if (key === '1h') return now + 60 * 60 * 1000;
+    if (key === '3d') return now + 3 * 24 * 60 * 60 * 1000;
+    if (key === 'day') return this.nextEasternMidnight(now);
+    return 0;
+  }
+
+  private nextEasternMidnight(now: number): number {
+    const offsetHours = this.isEasternDst(now) ? -4 : -5;
+    const local = now + offsetHours * 60 * 60 * 1000;
+    const dayMs = 24 * 60 * 60 * 1000;
+    const nextLocalMidnight = Math.floor(local / dayMs) * dayMs + dayMs;
+    return nextLocalMidnight - offsetHours * 60 * 60 * 1000;
+  }
+
+  private isEasternDst(now: number): boolean {
+    const year = new Date(now).getUTCFullYear();
+    const start = this.nthSundayUtc(year, 2, 2) + 7 * 60 * 60 * 1000;
+    const end = this.nthSundayUtc(year, 10, 1) + 6 * 60 * 60 * 1000;
+    return now >= start && now < end;
+  }
+
+  private nthSundayUtc(year: number, month: number, nth: number): number {
+    const first = Date.UTC(year, month, 1);
+    const weekday = new Date(first).getUTCDay();
+    const day = 1 + ((7 - weekday) % 7) + (nth - 1) * 7;
+    return Date.UTC(year, month, day);
+  }
+
+  private holdLabel(until: number): string {
+    if (!until) return 'PERM';
+    const left = until - Date.now();
+    if (left <= 0) return '0m';
+    const mins = Math.ceil(left / 60000);
+    if (mins < 60) return mins + 'm';
+    const hours = Math.ceil(mins / 60);
+    if (hours < 48) return hours + 'h';
+    return Math.ceil(hours / 24) + 'd';
+  }
+
   private sendBanList(): void {
-    const names = this.readBanList();
-    try { this.sendLocalBroadcastEvent(Events.adminBanListState, { names }); } catch {}
+    this.pruneExpiredHolds();
+    const holds = this.readHoldList().map(row => ({
+      name: row.name,
+      kind: row.kind,
+      label: (row.kind === 'jail' ? 'JAIL ' : 'BAN ') + this.holdLabel(row.until),
+    }));
+    try { this.sendLocalBroadcastEvent(Events.adminBanListState, { holds }); } catch {}
+  }
+
+  private activeHold(player: hz.Player): { name: string, kind: string, until: number } | null {
+    try {
+      const key = player.name.get().trim().toLowerCase();
+      const now = Date.now();
+      const list = this.readHoldList();
+      for (let i = 0; i < list.length; i++) {
+        const row = list[i];
+        if (row.name !== key) continue;
+        if (row.until > 0 && row.until <= now) return null;
+        return row;
+      }
+    } catch {}
+    return null;
+  }
+
+  private blockedReason(player: hz.Player): string {
+    if (this.kickedIds.has(player.id)) return "YOU WERE KICKED FROM THE MATCH";
+    const hold = this.activeHold(player);
+    if (hold && hold.kind === 'jail') return "YOU ARE IN JAIL";
+    return "YOU ARE BANNED FROM THIS WORLD";
+  }
+
+  private holdSpawnFor(player: hz.Player): hz.Entity | undefined {
+    const hold = this.activeHold(player);
+    const jail = this.kickedIds.has(player.id) || (hold !== null && hold.kind === 'jail');
+    const first = jail ? this.props.jailSpawn : this.props.bannedSpawn;
+    const second = jail ? this.props.bannedSpawn : this.props.jailSpawn;
+    if (first) return first;
+    if (second) {
+      if (!this.warnedMissingHoldSpawn) {
+        console.warn("[PlayerManager] Hold spawn is empty. Using the other cell.");
+        this.warnedMissingHoldSpawn = true;
+      }
+      return second;
+    }
+    if (!this.warnedMissingHoldSpawn) {
+      console.warn("[PlayerManager] Assign jailSpawn and bannedSpawn. Falling back to lobby.");
+      this.warnedMissingHoldSpawn = true;
+    }
+    return this.props.lobbySpawn;
+  }
+
+  private isNearHoldCell(player: hz.Player): boolean {
+    const spawn = this.holdSpawnFor(player);
+    if (!spawn) return false;
+    try {
+      const a = player.position.get();
+      const b = spawn.position.get();
+      const dx = a.x - b.x, dy = a.y - b.y, dz = a.z - b.z;
+      return (dx * dx + dy * dy + dz * dz) <= 64;
+    } catch {
+      return false;
+    }
+  }
+
+  private holdBlockedJoiner(player: hz.Player): void {
+    const delays = [800, 2000, 4000];
+    for (let i = 0; i < delays.length; i++) {
+      this.pendingTimers.push(this.async.setTimeout(() => {
+        const live = this.livePlayer(player);
+        if (!live || !this.isBlockedFromMatch(live)) return;
+        this.sendBlockedPlayerToHold(live, this.blockedReason(live), false);
+      }, delays[i]));
+    }
   }
 
   private readModList(): string[] {
@@ -981,18 +1162,14 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
 
   private isBlockedFromMatch(player: hz.Player): boolean {
     if (this.kickedIds.has(player.id)) return true;
-    try {
-      const key = player.name.get().trim().toLowerCase();
-      return this.readBanList().indexOf(key) !== -1;
-    } catch {
-      return false;
-    }
+    return this.activeHold(player) !== null;
   }
 
-  private sendBlockedPlayerToLobby(player: hz.Player, reason: string): void {
+  private sendBlockedPlayerToHold(player: hz.Player, reason: string, announce: boolean = true): void {
     if (this.playing && alivePlayerIds.has(player.id)) this.onPlayerQuit(player);
-    try { this.props.lobbySpawn?.as(hz.SpawnPointGizmo)?.teleportPlayer(player); } catch {}
-    showCallout(this.world, player, reason, 4, 'warn');
+    const spawn = this.holdSpawnFor(player);
+    try { spawn?.as(hz.SpawnPointGizmo)?.teleportPlayer(player); } catch {}
+    if (announce) showCallout(this.world, player, reason, 4, 'warn');
   }
 
   private onAdminBanListRequest(data: { player: hz.Player }): void {
@@ -1002,7 +1179,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     this.sendBanList();
   }
 
-  private onAdminPlayerBlock(data: { actor: hz.Player, name: string, action: string }): void {
+  private onAdminPlayerBlock(data: { actor: hz.Player, name: string, action: string, duration?: string }): void {
     if (!this.isServer()) return;
     const actor = AccessControl.resolvePlayer(this.world, data.actor);
     if (!actor || !AccessControl.canRunModCommands(this.world, actor)) return;
@@ -1011,19 +1188,24 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     const shownName = (data.name ?? '').trim();
     if (!shownName) return;
 
-    if (action === 'unban') {
+    if (action === 'unban' || action === 'unjail') {
       const key = shownName.toLowerCase();
-      const list = this.readBanList();
-      const idx = list.indexOf(key);
+      const want = action === 'unjail' ? 'jail' : 'ban';
+      const list = this.readHoldList();
+      const idx = list.findIndex(row => row.name === key && row.kind === want);
       if (idx === -1) {
-        showCallout(this.world, actor, shownName + " IS NOT BANNED", 2, 'warn');
+        showCallout(this.world, actor, shownName + (want === 'jail' ? " IS NOT IN JAIL" : " IS NOT BANNED"), 2, 'warn');
       } else {
         list.splice(idx, 1);
-        this.saveBanList(list);
-        showCallout(this.world, actor, "UNBANNED " + shownName, 2, 'info');
+        this.saveHoldList(list);
+        const online = this.findPlayerByName(shownName);
+        if (online && !this.isBlockedFromMatch(online)) {
+          try { this.props.lobbySpawn?.as(hz.SpawnPointGizmo)?.teleportPlayer(online); } catch {}
+        }
+        showCallout(this.world, actor, (want === 'jail' ? "UNJAILED " : "UNBANNED ") + shownName, 2, 'info');
       }
       this.sendBanList();
-      try { this.sendLocalBroadcastEvent(Events.adminMenuResult, { player: actor, text: idx === -1 ? shownName + ' is not banned' : 'Unbanned ' + shownName }); } catch {}
+      try { this.sendLocalBroadcastEvent(Events.adminMenuResult, { player: actor, text: idx === -1 ? shownName + ' is not held' : (want === 'jail' ? 'Unjailed ' : 'Unbanned ') + shownName }); } catch {}
       return;
     }
 
@@ -1032,7 +1214,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
       return;
     }
 
-    if (action !== 'kick' && action !== 'ban') return;
+    if (action !== 'kick' && action !== 'ban' && action !== 'jail') return;
     const target = this.findPlayerByName(shownName);
     if (action === 'kick' && !target) {
       showCallout(this.world, actor, shownName + " IS NOT IN THE WORLD", 2, 'warn');
@@ -1059,21 +1241,19 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
       }
     }
 
-    if (action === 'ban') {
+    if (action === 'ban' || action === 'jail') {
       const key = shownName.toLowerCase();
-      const list = this.readBanList();
-      if (list.indexOf(key) === -1) {
-        list.push(key);
-        this.saveBanList(list);
-      }
+      const list = this.readHoldList().filter(row => row.name !== key);
+      list.push({ name: key, kind: action === 'jail' ? 'jail' : 'ban', until: this.holdUntil(data.duration || 'perm') });
+      this.saveHoldList(list);
       this.sendBanList();
     }
 
     if (target) {
       if (action === 'kick') this.kickedIds.add(target.id);
-      this.sendBlockedPlayerToLobby(target, action === 'ban' ? "YOU ARE BANNED FROM THIS WORLD" : "YOU WERE KICKED FROM THE MATCH");
+      this.sendBlockedPlayerToHold(target, this.blockedReason(target));
     }
-    const text = action === 'ban' ? 'Banned ' + shownName : 'Kicked ' + shownName;
+    const text = action === 'ban' ? 'Banned ' + shownName : (action === 'jail' ? 'Jailed ' + shownName : 'Kicked ' + shownName);
     showCallout(this.world, actor, text.toUpperCase(), 2, 'info');
     try { this.sendLocalBroadcastEvent(Events.adminMenuResult, { player: actor, text }); } catch {}
   }
@@ -1346,7 +1526,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
         const serverPlayerId = this.world.getServerPlayer().id;
         const present = this.world.getPlayers().filter(p => p.id !== serverPlayerId);
         present.forEach(p => {
-            if (this.isBlockedFromMatch(p)) this.sendBlockedPlayerToLobby(p, this.kickedIds.has(p.id) ? "YOU WERE KICKED FROM THE MATCH" : "YOU ARE BANNED FROM THIS WORLD");
+            if (this.isBlockedFromMatch(p)) this.sendBlockedPlayerToHold(p, this.blockedReason(p));
         });
         setAlivePlayers(present.filter(p => !this.isBlockedFromMatch(p)));
         alivePlayerIds.clear();
@@ -1827,7 +2007,8 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
         this.sendModList();
 
         if (this.isBlockedFromMatch(player)) {
-            this.sendBlockedPlayerToLobby(player, this.kickedIds.has(player.id) ? "YOU WERE KICKED FROM THE MATCH" : "YOU ARE BANNED FROM THIS WORLD");
+            this.sendBlockedPlayerToHold(player, this.blockedReason(player));
+            this.holdBlockedJoiner(player);
         } else if (this.playing) {
             this.holdLateJoiner(player);
             this.popup(player, "YOU JOIN NEXT WAVE", 3, 'info');

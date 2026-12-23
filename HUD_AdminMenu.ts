@@ -3,6 +3,7 @@ import * as ui from 'horizon/ui';
 
 export type AdminMenuRow = { name: string; onList: boolean; selected: boolean; isMod: boolean };
 export type AdminModRow = { name: string; saved: boolean };
+export type AdminHoldRow = { name: string; kind: string; label: string };
 export type AdminMenuTab = 'match' | 'self' | 'players' | 'jokes' | 'mods' | 'move' | 'tools';
 
 /**
@@ -20,7 +21,8 @@ export class HUD_AdminMenu {
   admin = new ui.Binding<boolean>(false);
   online = new ui.Binding<AdminMenuRow[]>([]);
   saved = new ui.Binding<string[]>([]);
-  banned = new ui.Binding<string[]>([]);
+  banned = new ui.Binding<AdminHoldRow[]>([]);
+  holdDuration = new ui.Binding<string>('15m');
   mods = new ui.Binding<AdminModRow[]>([]);
   selectedName = new ui.Binding<string>('');
   status = new ui.Binding<string>('');
@@ -266,12 +268,27 @@ export class HUD_AdminMenu {
               style: { color: '#ffe9a0', fontSize: 14, fontWeight: 'bold', marginBottom: 4 },
             }),
             ui.ScrollView({
-              style: { height: 120, marginBottom: 8 },
+              style: { height: 96, marginBottom: 8 },
               children: [
                 ui.DynamicList({
                   data: this.online,
                   renderItem: (row: AdminMenuRow) => this.playerRow(row),
                 }),
+              ],
+            }),
+            ui.Text({
+              text: this.holdDuration.derive(d => 'HOLD TIME: ' + this.durationLabel(d)),
+              style: { color: '#ffe9a0', fontSize: 12, fontWeight: 'bold', marginBottom: 4 },
+            }),
+            ui.View({
+              style: { flexDirection: 'row', flexWrap: 'wrap', marginBottom: 4 },
+              children: [
+                this.durationButton('15M', '15m'),
+                this.durationButton('30M', '30m'),
+                this.durationButton('1H', '1h'),
+                this.durationButton('DAY', 'day'),
+                this.durationButton('3D', '3d'),
+                this.durationButton('PERM', 'perm'),
               ],
             }),
             ui.View({
@@ -280,11 +297,12 @@ export class HUD_AdminMenu {
                 this.targetButton('LOBBY', 'lobby', 'rgba(103,232,255,0.18)', '#67e8ff'),
                 this.targetButton('DOWN', 'down', 'rgba(255,176,32,0.2)', '#ffb020'),
                 this.targetButton('KICK', 'kick', 'rgba(255,107,107,0.22)', '#ff6b6b'),
+                this.targetButton('JAIL', 'jail', 'rgba(255,107,107,0.22)', '#ff6b6b'),
                 this.targetButton('BAN', 'ban', 'rgba(255,107,107,0.22)', '#ff6b6b'),
               ],
             }),
             ui.Text({
-              text: 'BANNED',
+              text: 'HELD',
               style: { color: '#ffe9a0', fontSize: 13, fontWeight: 'bold', marginTop: 6, marginBottom: 4 },
             }),
             ui.Text({
@@ -296,7 +314,7 @@ export class HUD_AdminMenu {
               children: [
                 ui.DynamicList({
                   data: this.banned,
-                  renderItem: (name: string) => this.bannedRow(name),
+                  renderItem: (row: AdminHoldRow) => this.bannedRow(row),
                 }),
               ],
             }),
@@ -475,15 +493,33 @@ export class HUD_AdminMenu {
     });
   }
 
-  private bannedRow(name: string): ui.UINode {
+  private durationLabel(duration: string): string {
+    if (duration === '15m') return '15 MIN';
+    if (duration === '30m') return '30 MIN';
+    if (duration === '1h') return '1 HOUR';
+    if (duration === 'day') return 'REST OF DAY';
+    if (duration === '3d') return '3 DAYS';
+    return 'PERM';
+  }
+
+  private durationButton(label: string, duration: string): ui.UINode {
+    return ui.Pressable({
+      ...this.press((c: hz.Player) => this.parent.adminMenuSetDuration(c, duration)),
+      style: this.buttonStyle('rgba(255,176,32,0.2)'),
+      children: [ui.Text({ text: label, style: { color: '#ffb020', fontSize: 11, fontWeight: 'bold' } })],
+    });
+  }
+
+  private bannedRow(row: AdminHoldRow): ui.UINode {
+    const jail = row.kind === 'jail';
     return ui.View({
       style: this.rowStyle(),
       children: [
-        ui.Text({ text: name, style: { color: '#fff', fontSize: 13, flexGrow: 1 } }),
+        ui.Text({ text: row.name + '  ' + row.label, style: { color: '#fff', fontSize: 12, flexGrow: 1 } }),
         ui.Pressable({
-          ...this.press((c: hz.Player) => this.parent.adminMenuUnban(c, name)),
+          ...this.press((c: hz.Player) => this.parent.adminMenuRelease(c, row.name, row.kind)),
           style: this.buttonStyle('rgba(125,255,166,0.25)'),
-          children: [ui.Text({ text: 'UNBAN', style: { color: '#7dffa6', fontSize: 12, fontWeight: 'bold' } })],
+          children: [ui.Text({ text: jail ? 'UNJAIL' : 'UNBAN', style: { color: '#7dffa6', fontSize: 12, fontWeight: 'bold' } })],
         }),
       ],
     });

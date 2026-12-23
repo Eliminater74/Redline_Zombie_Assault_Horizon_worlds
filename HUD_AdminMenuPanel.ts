@@ -4,7 +4,7 @@ import { Events } from 'Events';
 import { GameConfig } from 'GameConfig';
 import { AccessControl } from 'AccessControl';
 import { showCallout } from 'Callouts';
-import { HUD_AdminMenu, AdminMenuRow, AdminMenuTab, AdminModRow } from 'HUD_AdminMenu';
+import { HUD_AdminMenu, AdminMenuRow, AdminMenuTab, AdminModRow, AdminHoldRow } from 'HUD_AdminMenu';
 
 /**
  * ADMIN MENU PANEL
@@ -36,7 +36,8 @@ class HUD_AdminMenuPanel extends ui.UIComponent<typeof HUD_AdminMenuPanel> {
   private currentWave = 1;
   private adminCounts = { active: 0, toSpawn: 0 };
   private selectedNames = new Map<number, string>();
-  private bannedNames: string[] = [];
+  private bannedNames: AdminHoldRow[] = [];
+  private holdDurations = new Map<number, string>();
   private savedModNames: string[] = [];
 
   preStart(): void {
@@ -228,6 +229,7 @@ class HUD_AdminMenuPanel extends ui.UIComponent<typeof HUD_AdminMenuPanel> {
     this.menu.debugLabel.set(this.debugOnIds.has(player.id) ? 'DEBUG ON' : 'DEBUG OFF', [player]);
     this.menu.saved.set([], [player]);
     this.menu.banned.set(this.bannedNames.slice(), [player]);
+    this.menu.holdDuration.set(this.holdDurations.get(player.id) ?? '15m', [player]);
     this.menu.online.set([], [player]);
     try {
       this.selectedNames.set(player.id, player.name.get());
@@ -253,6 +255,7 @@ class HUD_AdminMenuPanel extends ui.UIComponent<typeof HUD_AdminMenuPanel> {
     if (idx !== -1) this.openIds.splice(idx, 1);
     this.confirm.delete(player.id);
     this.selectedNames.delete(player.id);
+    this.holdDurations.delete(player.id);
     if (this.menu) {
       this.menu.visible.set(false, [player]);
       this.menu.online.set([], [player]);
@@ -300,6 +303,20 @@ class HUD_AdminMenuPanel extends ui.UIComponent<typeof HUD_AdminMenuPanel> {
     this.adminMenuAction(player, 'unban', 0, name);
   }
 
+  adminMenuRelease(player: hz.Player, name: string, kind: string): void {
+    this.adminMenuAction(player, kind === 'jail' ? 'unjail' : 'unban', 0, name);
+  }
+
+  adminMenuSetDuration(player: hz.Player, duration: string): void {
+    if (!this.pressOnce(player)) return;
+    if (!this.canUseAdminMenu(player) || !this.menu) return;
+    if (this.openIds.indexOf(player.id) === -1) return;
+    const key = (duration || '15m').trim().toLowerCase();
+    this.holdDurations.set(player.id, key);
+    this.menu.holdDuration.set(key, [player]);
+    this.menu.status.set('Hold time ' + key, [player]);
+  }
+
   adminMenuAction(player: hz.Player, action: string, targetWave: number = 0, targetName: string = ''): void {
     if (!this.pressOnce(player)) return;
     if (!this.canUseAdminMenu(player) || !this.menu) return;
@@ -321,7 +338,7 @@ class HUD_AdminMenuPanel extends ui.UIComponent<typeof HUD_AdminMenuPanel> {
 
     const needsConfirm = action === 'endGame' || action === 'resetMatch' || action === 'globalReset'
       || action === 'resetSavedWave' || action === 'resetKills' || action === 'resetHeadshots'
-      || action === 'kick' || action === 'ban' || action === 'down';
+      || action === 'kick' || action === 'ban' || action === 'jail' || action === 'unban' || action === 'unjail' || action === 'down';
     if (needsConfirm) {
       const pending = this.confirm.get(player.id);
       const now = Date.now();
@@ -336,7 +353,7 @@ class HUD_AdminMenuPanel extends ui.UIComponent<typeof HUD_AdminMenuPanel> {
 
     this.menu.status.set('Working...', [player]);
     try {
-      this.sendLocalBroadcastEvent(Events.adminMenuAction, { player, action, targetWave, targetName });
+      this.sendLocalBroadcastEvent(Events.adminMenuAction, { player, action, targetWave, targetName, duration: this.holdDurations.get(player.id) ?? '15m' });
     } catch {}
   }
 
@@ -389,8 +406,8 @@ class HUD_AdminMenuPanel extends ui.UIComponent<typeof HUD_AdminMenuPanel> {
     this.refreshOpenLists();
   }
 
-  private onBanListState(data: { names: string[] }): void {
-    this.bannedNames = Array.isArray(data.names) ? data.names.slice() : [];
+  private onBanListState(data: { holds: AdminHoldRow[] }): void {
+    this.bannedNames = Array.isArray(data.holds) ? data.holds.slice() : [];
     this.refreshOpenLists();
   }
 
@@ -469,6 +486,7 @@ class HUD_AdminMenuPanel extends ui.UIComponent<typeof HUD_AdminMenuPanel> {
     this.menu.online.set(rows, [player]);
     this.menu.saved.set(this.savedNames.slice(), [player]);
     this.menu.banned.set(this.bannedNames.slice(), [player]);
+    this.menu.holdDuration.set(this.holdDurations.get(player.id) ?? '15m', [player]);
     const modRows: AdminModRow[] = AccessControl.listedModNames().map(name => ({
       name,
       saved: this.savedModNames.indexOf(name.toLowerCase()) !== -1 && !AccessControl.isBuiltInModName(name),

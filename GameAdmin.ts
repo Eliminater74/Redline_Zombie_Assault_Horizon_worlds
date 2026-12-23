@@ -120,7 +120,7 @@ class GameAdmin extends hz.Component<typeof GameAdmin> {
   }
 
   /** HUD staff menu. Re-check access, then run the matching command. */
-  private onAdminMenuAction(data: { player: hz.Player, action: string, targetWave: number, targetName: string }): void {
+  private onAdminMenuAction(data: { player: hz.Player, action: string, targetWave: number, targetName: string, duration?: string }): void {
     if (!this.isServer()) return;
     const player = AccessControl.resolvePlayer(this.world, data.player);
     if (!player || !AccessControl.canRunModCommands(this.world, player)) {
@@ -168,8 +168,9 @@ class GameAdmin extends hz.Component<typeof GameAdmin> {
       this.sendLocalBroadcastEvent(Events.requestGameReset, { player, playerName: player.name.get() });
       return;
     }
-    if (action === 'lobby' || action === 'down' || action === 'kick' || action === 'ban' || action === 'unban') {
-      this.sendLocalBroadcastEvent(Events.adminPlayerBlock, { actor: player, name: data.targetName || '', action });
+    if (action === 'lobby' || action === 'down' || action === 'kick' || action === 'ban' || action === 'unban'
+      || action === 'jail' || action === 'unjail') {
+      this.sendLocalBroadcastEvent(Events.adminPlayerBlock, { actor: player, name: data.targetName || '', action, duration: data.duration || 'perm' });
       return;
     }
     const target = this.resolveTarget(player, data.targetName);

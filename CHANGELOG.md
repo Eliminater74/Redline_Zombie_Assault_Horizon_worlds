@@ -53,6 +53,7 @@ This release adds the match-flow and HUD work after v27.1.0: wave intro and reca
 - **Admin MOVE tab.** Admins can bring a player over, shrink or grow them, nudge them, and grab them with a right-hand ray. The grabbed player follows the admin's hand until the menu is opened again. Mods do not get this tab.
 - **Send a brought player back.** BRING HERE remembers the spot that player was standing on. SEND BACK puts them there. A second bring keeps the first saved spot. Mods do not get this tab.
 - **Admin gravity.** Admins can lower, raise, or reset gravity and jump height for any online player, including themselves. Lower gravity helps a shrunk player jump onto a safe zone. Mods do not get these buttons.
+- **Jail Time and Banned rooms.** Kick and jail send a player to Jail Time. Ban sends them to Banned. Holds can be 15 minutes, 30 minutes, 1 hour, rest of day, 3 days, or permanent. A kick ends when that player leaves. A ban or jail stays until the time is up or staff release them.
 
 ### Other
 - **Noesis HUD notes** are saved in `NOESIS_HUD.md`. The current Custom UI HUD stays in place.
@@ -66,6 +67,7 @@ This release adds the match-flow and HUD work after v27.1.0: wave intro and reca
 - Add a second Custom UI for the admin tools. Set it to Screen Overlay, Interactive, Blocking. Attach `HUD_AdminMenuPanel`. Assign that entity to HUD `adminMenuPanel` and PlayerManager `adminMenuPanel`. Match the gameplay HUD scale, currently `0.53, 0.50, 0.39`. Leave that Custom UI Width and Height at 500. The panel stays hidden until an admin or mod opens it.
 - Create a Variable Group named `WorldData` and add it to this world. Inside it, create World Persistent Variable `statsEpoch` as Number, initial value 0. Create World Persistent Variable `jokeTargetList` as Object and leave it empty. Create World Persistent Variable `banList` as Object and leave it empty. Create World Persistent Variable `modList` as Object and leave it empty. `PlayerData:statsEpoch` is a Number on each player, also start at 0.
 - Place a Raycast Gizmo for admin grab. Set Collide With to Players or Both. Assign that gizmo to GameAdmin `grabRay`. RAY PICK and RAY GRAB still try a look-cone fallback if the gizmo is empty.
+- Assign `Admin: Spawn_Jail` to PlayerManager `jailSpawn` and `Admin: Spawn_Banned` to PlayerManager `bannedSpawn`.
 
 ### In-world changelog sign
 - `Changelog.ts` lists one player note per line for v27.1.1.
