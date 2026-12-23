@@ -866,6 +866,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
 
   private readModList(): string[] {
     try {
+      // GameConfig.MOD_LIST_KEY is WorldData:modList.
       const raw = this.world.persistentStorageWorld.getWorldVariable<string[] | { names?: string[] }>(GameConfig.MOD_LIST_KEY);
       const list = Array.isArray(raw) ? raw : (raw && Array.isArray(raw.names) ? raw.names : []);
       const out: string[] = [];
