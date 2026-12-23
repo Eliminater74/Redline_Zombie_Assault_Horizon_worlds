@@ -1,9 +1,14 @@
 # Jail, kick, and ban — later work
 
-Do not start this until the hidden jail cell exists in the world.
+Do not start this until the world owner says the two rooms are ready.
 Horizon cannot force a player out of the world. Kick, ban, and jail all
 mean: take them out of play and put them somewhere they cannot bother
 the match.
+
+The world already has two hidden rooms:
+
+- **Jail Time** uses spawn `Admin: Spawn_Jail`. Kick and timed jail go here.
+- **Banned** uses spawn `Admin: Spawn_Banned`. Bans go here.
 
 Player-facing changelog and notes signs stay silent about staff tools.
 
@@ -17,13 +22,13 @@ Player-facing changelog and notes signs stay silent about staff tools.
   again. There is no unban timer. Unban is manual from the staff menu.
 - There is no jail action and no jail spawn.
 
-## World setup, after the cell is built
+## World setup
 
-- Build a jail cell that players in the match cannot see.
-- Place a Spawn Point in that cell. Name it something like `Spawn_Jail`.
-- Keep a far fallback spawn if the cell is not ready yet. Out of sight
-  is enough until the cell exists.
-- Assign the jail spawn on `PlayerManager` as `jailSpawn`.
+- Keep both rooms hidden from the match.
+- Assign `Admin: Spawn_Jail` on `PlayerManager` as `jailSpawn`.
+- Assign `Admin: Spawn_Banned` on `PlayerManager` as `bannedSpawn`.
+- If a spawn is empty, fall back to the other cell, then the lobby, and
+  warn in the console.
 - Keep `WorldData:banList` as an Object. Timed records will replace the
   bare name list. The reader should still accept the old `{ names: [] }`
   shape so current bans are not lost.
@@ -33,8 +38,8 @@ Player-facing changelog and notes signs stay silent about staff tools.
 ### Kick
 
 - Session only. Do not write a kick to the world list.
-- Pull the player out of the match and send them to the jail cell, or
-  the far fallback if the cell spawn is missing.
+- Pull the player out of the match and send them to **Jail Time**
+  (`Admin: Spawn_Jail`).
 - They can leave the world and come back. On return they wait and enter
   on the next wave, same as any other late joiner.
 - A kick does not follow them into the next visit.
@@ -42,20 +47,21 @@ Player-facing changelog and notes signs stay silent about staff tools.
 ### Ban
 
 - Permanent or timed. Write the record to the world list.
-- Send them to the jail cell now.
-- If they leave and re-enter, including the lobby, send them to the jail
-  cell again for as long as the ban is active.
+- Send them to **Banned** (`Admin: Spawn_Banned`) now.
+- If they leave and re-enter, including the lobby, send them to
+  **Banned** again for as long as the ban is active.
 - They do not join the match while banned.
 - When a timed ban expires, release them to the lobby. They can play
   after that.
 
 ### Jail
 
-- Same hold as a ban: cell now, and cell again if they re-enter while
-  the jail is active.
+- Same hold as a ban, but the player goes to **Jail Time**
+  (`Admin: Spawn_Jail`), not the Banned room.
+- Kick also uses Jail Time. Jail and kick share that room.
 - Permanent or timed, using the same duration choices as ban.
-- Jail is the in-world hold. Ban is the saved world block. Both use the
-  same cell and the same return check.
+- If they leave and re-enter while the jail is active, send them back
+  to Jail Time.
 
 ### Durations
 
@@ -73,7 +79,7 @@ expiry. Rest of day means the next midnight in the world's default
 clock zone, currently Eastern.
 
 On join, and on a short server timer, drop expired records and release
-anyone still in the cell whose time is up.
+anyone still in Jail Time or Banned whose time is up.
 
 ## Staff menu
 
@@ -93,14 +99,16 @@ Nobody moderates themselves.
 - Only act while that staff member has the menu open.
 - Persist timed records as a World Object, for example
   `{ entries: [{ name, kind, until }] }`.
-- Keep reading the old ban name list so existing bans still jail on join.
-- If `jailSpawn` is empty, fall back to the far spawn, then the lobby,
-  and warn in the console.
+- Keep reading the old ban name list so existing bans still go to
+  Banned on join.
+- If `jailSpawn` or `bannedSpawn` is empty, fall back to the other cell,
+  then the lobby, and warn in the console.
 
 ## Suggested order
 
-1. Wait until the hidden cell and jail spawn exist.
-2. Add `jailSpawn` and send kick, ban, and jail there.
+1. Wait until the owner says Jail Time and Banned are ready.
+2. Add `jailSpawn` and `bannedSpawn`. Kick and jail go to Jail Time.
+   Ban goes to Banned.
 3. Change kick so a return visit can join next wave.
 4. Store timed ban and jail records, including the old name list.
 5. Add jail, durations, remaining time, and expiry release.
