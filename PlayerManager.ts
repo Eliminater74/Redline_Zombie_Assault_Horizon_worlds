@@ -19,8 +19,12 @@ import {
 import { PersistenceManager } from 'PersistenceManager';
 import { getBossTrait } from 'BossTraits';
 import { showCallout, showCalloutEveryone, CalloutKind } from 'Callouts';
-import { AccessControl, ADMINS } from 'AccessControl';
+import { AccessControl } from 'AccessControl';
 import { bossNameForWave } from 'WaveManager';
+import { PlayerHold } from 'PlayerHold';
+import { PlayerStaff } from 'PlayerStaff';
+import { PlayerSpeed } from 'PlayerSpeed';
+import { PlayerSavedStats } from 'PlayerSavedStats';
 
 
 class PlayerManager extends hz.Component<typeof PlayerManager> {
@@ -64,16 +68,10 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
   private playerHealth = new Map<number, number>();
   // LAST STAND: players who already used their one second wind this game.
   private secondWindUsed = new Set<number>();
-  /** Session kick. Cleared when that player leaves the world. */
-  private kickedIds = new Set<number>();
-  private holdTimer: number | null = null;
-  private warnedMissingHoldSpawn = false;
-  private jailHoldSpawn: hz.Entity | undefined;
-  private bannedHoldSpawn: hz.Entity | undefined;
-  private playerKills = new Map<number, number>(); // Track kills by ID
-  private playerBestStreak = new Map<number, number>();
-  private playerWavesSurvived = new Map<number, number>();
-  private playerHeadshots = new Map<number, number>(); // Track headshots by ID
+  private savedStats = new PlayerSavedStats();
+  private hold: PlayerHold | null = null;
+  private staff: PlayerStaff | null = null;
+  private speed: PlayerSpeed | null = null;
   /** Kills and headshots in the current wave, for the clear recap. */
   private waveKills = new Map<number, number>();
   private waveHeadshots = new Map<number, number>();
@@ -83,10 +81,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
   private recapReady = false;
   /** Wave number the snapshot belongs to. Skip/reset must not feed a later recap. */
   private recapWave = 0;
-  private playerAmmo = new Map<number, number>(); // Track lifetime ammo pickups by ID
-  private countedAmmoBoxes = new Set<string>();
   private playerVisits = new Map<number, number>(); // Track visits by ID
-  private playerHighestWave = new Map<number, number>(); // Track highest wave by ID
   private processedZombieDeathSeq = new Map<string, number>();
   /** Last wave's seqs. Kept one wave so a late duplicate cannot award a second kill. */
   private previousWaveDeathSeq = new Map<string, number>();
@@ -109,8 +104,6 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
   private afkCheckTimer: number | null = null;
   private playerListTimer: number | null = null;
   private playerSnapshotTimer: number | null = null;
-  /** Players whose kills, headshots, or ammo still need a profile write. */
-  private dirtyStatIds = new Set<number>();
   private statFlushTimer: number | null = null;
 
   // COMBO SYSTEM (Restored)
@@ -120,16 +113,6 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
   // HORIZON BUG WORKAROUND: Timer/Interval race conditions — track ALL one-shot timers so
   // cleanup() can cancel them if the component is destroyed while they're still pending.
   private pendingTimers: number[] = [];
-  /** Active speed boost timers, keyed by player id. */
-  private speedTimers = new Map<number, number>();
-  /** When each player's speed boost ends (ms since epoch), so the HUD gets the real time left. */
-  private speedBoostEnds = new Map<number, number>();
-  /** Countdown before an admin speed boost, so the teleport back into the game does not wipe it. */
-  private speedArmTimers = new Map<number, number>();
-  private readonly normalMoveSpeed = 4.5;
-  private readonly boostedMoveSpeed = 8;
-  /** Length of a speed boost in seconds. Sent to the HUD for the countdown. */
-  private readonly speedBoostSeconds = 120;
 
   // JOKE TARGET
   private readonly jokeXpReward = 500;
@@ -139,11 +122,78 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
   private jokeHp = new Map<number, number>();
   /** Last shot seq seen per shooter, to drop duplicate or stale hit packets. */
   private lastJokeHitSeq = new Map<number, number>();
-  /** Mods who currently have the joke list menu open. Edits are ignored unless the id is in this set. */
-  private jokeMenuOpenIds = new Set<number>();
 
   private isServer(): boolean {
     return this.entity.owner.get().id === this.world.getServerPlayer().id;
+  }
+
+  private bindHelpers(): void {
+    const self = this;
+    this.staff = new PlayerStaff({
+      world: this.world,
+      props: this.props,
+      isServer: () => self.isServer(),
+      isPlaying: () => self.playing,
+      sendJokeListToHud: (list: string[]) => {
+        if (self.props.HUD) self.sendNetworkEvent(self.props.HUD, Events.jokeListState, { names: list });
+      },
+      sendJokeListToPanel: (list: string[]) => {
+        if (self.props.adminMenuPanel) self.sendNetworkEvent(self.props.adminMenuPanel, Events.jokeListState, { names: list });
+      },
+      sendJokeListToPlayer: (player: hz.Player, list: string[]) => {
+        self.sendNetworkEvent(player, Events.jokeListState, { names: list });
+      },
+      sendModListState: (names: string[]) => {
+        try { self.sendLocalBroadcastEvent(Events.modListState, { names }); } catch {}
+      },
+      menuResult: (player: hz.Player, text: string) => {
+        try { self.sendLocalBroadcastEvent(Events.adminMenuResult, { player, text }); } catch {}
+      },
+      pullFromMatch: (player: hz.Player) => self.onPlayerQuit(player),
+      downPlayer: (player: hz.Player) => self.killPlayer(player, true),
+    });
+    this.hold = new PlayerHold({
+      world: this.world,
+      entity: this.entity,
+      props: this.props,
+      async: this.async,
+      get pendingTimers() { return self.pendingTimers; },
+      isServer: () => self.isServer(),
+      isPlaying: () => self.playing,
+      livePlayer: (player: hz.Player) => self.livePlayer(player),
+      pullFromMatch: (player: hz.Player) => self.onPlayerQuit(player),
+      menuOpen: (id: number) => self.staffOrThrow().menuOpen(id),
+      moderate: (actor: hz.Player, action: string, name: string) => self.staffOrThrow().moderate(actor, action, name),
+      broadcastHolds: (holds: { name: string, kind: string, label: string }[]) => {
+        try { self.sendLocalBroadcastEvent(Events.adminBanListState, { holds }); } catch {}
+      },
+      menuResult: (player: hz.Player, text: string) => {
+        try { self.sendLocalBroadcastEvent(Events.adminMenuResult, { player, text }); } catch {}
+      },
+    });
+    this.speed = new PlayerSpeed({
+      world: this.world,
+      async: this.async,
+      get pendingTimers() { return self.pendingTimers; },
+      sendSpeed: (player: hz.Player, boosted: boolean, seconds: number) => {
+        self.sendNetworkEvent(player, Events.applySpeedBoost, { boosted, seconds });
+      },
+    });
+  }
+
+  private holdOrThrow(): PlayerHold {
+    if (!this.hold) this.bindHelpers();
+    return this.hold as PlayerHold;
+  }
+
+  private staffOrThrow(): PlayerStaff {
+    if (!this.staff) this.bindHelpers();
+    return this.staff as PlayerStaff;
+  }
+
+  private speedOrThrow(): PlayerSpeed {
+    if (!this.speed) this.bindHelpers();
+    return this.speed as PlayerSpeed;
   }
 
   private getPlayerHealth(player: hz.Player): number | undefined {
@@ -178,15 +228,10 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
       this.async.clearInterval(this.statFlushTimer);
       this.statFlushTimer = null;
     }
-    if (this.holdTimer !== null) {
-      this.async.clearInterval(this.holdTimer);
-      this.holdTimer = null;
-    }
+    if (this.hold) this.hold.stop();
     this.pendingTimers.forEach(t => this.async.clearTimeout(t));
     this.pendingTimers = [];
-    this.speedArmTimers.forEach(timer => this.async.clearInterval(timer));
-    this.speedArmTimers.clear();
-    this.clearAllSpeedTimers();
+    if (this.speed) this.speed.clearAll();
     clearPlayerSnapshots();
   }
 
@@ -195,6 +240,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
 
   start(): void {
     const props = this.props;
+    this.bindHelpers();
 
     // NOTE: Sound arrays (attack, death, moan) now initialized by ZombieSoundManager
 
@@ -211,11 +257,9 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
         this.startPlayerSnapshotPolling();
         this.startPlayerListBroadcast();
         this.startStatFlush();
-        this.loadModList();
-        this.async.setTimeout(() => this.sendModList(), 2000);
-        this.startHoldTimer();
-        this.findHoldSpawns();
-        this.async.setTimeout(() => this.findHoldSpawns(), 2000);
+        this.staffOrThrow().loadModList();
+        this.async.setTimeout(() => this.staffOrThrow().sendModList(), 2000);
+        this.holdOrThrow().start();
     }
     
     this.setupEvents();
@@ -229,39 +273,16 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
   }
 
   private flushDirtyStats(): void {
-    if (!this.isServer() || this.dirtyStatIds.size === 0) return;
-    const ids: number[] = [];
-    this.dirtyStatIds.forEach(id => ids.push(id));
-    this.dirtyStatIds.clear();
-    const players = this.world.getPlayers();
-    for (let i = 0; i < ids.length; i++) {
-      const player = players.find(p => p.id === ids[i]);
-      if (!player || !player.isValidReference.get()) continue;
-      this.writeStoredStats(player);
-    }
+    if (!this.isServer()) return;
+    this.savedStats.flush(this.world);
   }
 
   private writeStoredStats(player: hz.Player): void {
-    const kills = this.playerKills.get(player.id);
-    if (kills !== undefined) PersistenceManager.saveKills(this.world, player, kills);
-    const streak = this.playerBestStreak.get(player.id);
-    if (streak !== undefined) PersistenceManager.saveBestStreak(this.world, player, streak);
-    const waves = this.playerWavesSurvived.get(player.id);
-    if (waves !== undefined) PersistenceManager.saveWavesSurvived(this.world, player, waves);
-    const headshots = this.playerHeadshots.get(player.id);
-    if (headshots !== undefined) PersistenceManager.saveHeadshots(this.world, player, headshots);
-    const ammo = this.playerAmmo.get(player.id);
-    if (ammo !== undefined) {
-      const storedAmmo = PersistenceManager.readAmmo(this.world, player);
-      const keepAmmo = Math.max(ammo, storedAmmo);
-      this.playerAmmo.set(player.id, keepAmmo);
-      PersistenceManager.saveAmmo(this.world, player, keepAmmo);
-    }
-    this.dirtyStatIds.delete(player.id);
+    this.savedStats.write(this.world, player);
   }
 
   private markStatsDirty(player: hz.Player): void {
-    this.dirtyStatIds.add(player.id);
+    this.savedStats.markDirty(player);
   }
 
   private onFlushPlayerStats(data: { player: hz.Player }): void {
@@ -277,13 +298,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     const serverId = this.world.getServerPlayer().id;
     this.world.getPlayers().forEach(player => {
       if (player.id === serverId) return;
-      this.playerKills.set(player.id, 0);
-      this.playerBestStreak.set(player.id, 0);
-      this.playerWavesSurvived.set(player.id, 0);
-      this.playerHeadshots.set(player.id, 0);
-      this.playerAmmo.set(player.id, 0);
-      this.playerHighestWave.set(player.id, 0);
-      this.dirtyStatIds.delete(player.id);
+      this.savedStats.resetPlayer(player);
       this.sendPlayerStats(player);
       this.sendNetworkBroadcastEvent(Events.updateKillCount, { count: 0, player });
     });
@@ -434,12 +449,12 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
       if (!this.isServer()) return;
 
       const visits = this.playerVisits.get(player.id) ?? 1;
-      const kills = this.playerKills.get(player.id) ?? 0;
-      const headshots = this.playerHeadshots.get(player.id) ?? 0;
-      const highestWave = this.playerHighestWave.get(player.id) ?? 0;
-      const ammo = this.playerAmmo.get(player.id) ?? 0;
-      const bestStreak = this.playerBestStreak.get(player.id) ?? 0;
-      const wavesSurvived = this.playerWavesSurvived.get(player.id) ?? 0;
+      const kills = this.savedStats.kills.get(player.id) ?? 0;
+      const headshots = this.savedStats.headshots.get(player.id) ?? 0;
+      const highestWave = this.savedStats.highestWave.get(player.id) ?? 0;
+      const ammo = this.savedStats.ammo.get(player.id) ?? 0;
+      const bestStreak = this.savedStats.bestStreak.get(player.id) ?? 0;
+      const wavesSurvived = this.savedStats.wavesSurvived.get(player.id) ?? 0;
 
       // SYNC: Ensure Leaderboard reflects Persistence (Fixes blank boards after reset)
       // We use 'false' to only update if our local record is higher than the board's record
@@ -495,9 +510,9 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
 
       // 1. Increment Kill Count
       const pid = data.killer.id;
-      const currentKills = this.playerKills.get(pid) ?? 0;
+      const currentKills = this.savedStats.kills.get(pid) ?? 0;
       const newKills = currentKills + 1;
-      this.playerKills.set(pid, newKills);
+      this.savedStats.kills.set(pid, newKills);
       this.waveKills.set(pid, (this.waveKills.get(pid) ?? 0) + 1);
       
       // --- COMBO LOGIC (Restored from TEMP) ---
@@ -515,9 +530,9 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
       // Update tracking
       this.playerLastKillTime.set(pid, now);
       this.playerComboCount.set(pid, combo);
-      const best = this.playerBestStreak.get(pid) ?? 0;
+      const best = this.savedStats.bestStreak.get(pid) ?? 0;
       if (combo > best) {
-          this.playerBestStreak.set(pid, combo);
+          this.savedStats.bestStreak.set(pid, combo);
           this.markStatsDirty(data.killer);
           this.sendLocalBroadcastEvent(Events.updateLeaderboard, {
               player: data.killer,
@@ -596,13 +611,13 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
       if (!player) return;
       const boxId = (data.id ?? '').trim();
       if (boxId) {
-        if (this.countedAmmoBoxes.has(boxId)) return;
-        this.countedAmmoBoxes.add(boxId);
+        if (this.savedStats.countedAmmoBoxes.has(boxId)) return;
+        this.savedStats.countedAmmoBoxes.add(boxId);
       }
       const stored = PersistenceManager.readAmmo(this.world, player);
-      const current = Math.max(this.playerAmmo.get(player.id) ?? 0, stored);
+      const current = Math.max(this.savedStats.ammo.get(player.id) ?? 0, stored);
       const newCount = current + 1;
-      this.playerAmmo.set(player.id, newCount);
+      this.savedStats.ammo.set(player.id, newCount);
       this.markStatsDirty(player);
       this.sendLocalBroadcastEvent(Events.updateLeaderboard, {
           player,
@@ -615,9 +630,9 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
 
   private loadAmmoStat(player: hz.Player): void {
     const savedAmmo = PersistenceManager.readAmmo(this.world, player);
-    const current = this.playerAmmo.get(player.id) ?? 0;
+    const current = this.savedStats.ammo.get(player.id) ?? 0;
     const keep = Math.max(current, savedAmmo);
-    this.playerAmmo.set(player.id, keep);
+    this.savedStats.ammo.set(player.id, keep);
     if (keep > 0) {
       this.sendLocalBroadcastEvent(Events.updateLeaderboard, {
         player,
@@ -724,624 +739,56 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     this.jokeHp.delete(targetLive.id);
   }
 
-  /** Saved world joke list (lowercase, no duplicates). World variables are JSON objects. */
   private readJokeList(): string[] {
-    try {
-      const raw = this.world.persistentStorageWorld.getWorldVariable<string[] | { names?: string[] }>(GameConfig.JOKE_LIST_KEY);
-      const list = Array.isArray(raw) ? raw : (raw && Array.isArray(raw.names) ? raw.names : []);
-      const out: string[] = [];
-      list.forEach(n => {
-        const s = String(n).trim().toLowerCase();
-        if (s.length > 0 && out.indexOf(s) === -1) out.push(s);
-      });
-      return out;
-    } catch { return []; }
+    return this.staffOrThrow().readJokeList();
   }
 
-  private saveJokeList(list: string[]): void {
-    try {
-      this.world.persistentStorageWorld.setWorldVariableAcrossAllInstancesAsync<{ names: string[] }>(GameConfig.JOKE_LIST_KEY, { names: list })
-        .catch(e => console.warn("[PlayerManager] Could not save joke list: " + e));
-    } catch (e) {
-      console.warn("[PlayerManager] Could not save joke list: " + e);
-    }
-  }
-
-  /**
-   * HUD joke menu request (admins and mods only).
-   * action: 'refresh' sends the saved list, 'add' and 'remove' change it.
-   */
   private onJokeMenuOpen(data: { player: hz.Player, open: boolean }): void {
-    if (!this.isServer()) return;
-    const admin = AccessControl.resolvePlayer(this.world, data.player);
-    if (!admin) return;
-    let allowed = false;
-    try { allowed = AccessControl.canRunAdminTools(this.world, admin); } catch { allowed = false; }
-    if (!allowed) {
-      this.jokeMenuOpenIds.delete(admin.id);
-      return;
-    }
-    if (data.open) this.jokeMenuOpenIds.add(admin.id);
-    else this.jokeMenuOpenIds.delete(admin.id);
+    this.staffOrThrow().onJokeMenuOpen(data);
   }
 
   private onJokeListEdit(data: { action: string, name: string, player: hz.Player }): void {
-    if (!this.isServer()) return;
-    const admin = AccessControl.resolvePlayer(this.world, data.player);
-    if (!admin) return;
-    let allowed = false;
-    try { allowed = AccessControl.canRunAdminTools(this.world, admin); } catch { allowed = false; }
-    if (!allowed) return;
-    if (!this.jokeMenuOpenIds.has(admin.id)) return;
-
-    const action = data.action;
-    let list = this.readJokeList();
-    if (action === 'refresh') {
-      this.sendJokeList(list);
-      return;
-    }
-
-    const shownName = (data.name ?? '').trim();
-    const key = shownName.toLowerCase();
-    if (!key) return;
-
-    if (action === 'add') {
-      if (list.indexOf(key) === -1) {
-        list.push(key);
-        this.saveJokeList(list);
-        showCallout(this.world, admin, "ADDED " + shownName + " TO JOKE LIST", 3, 'info');
-      } else {
-        showCallout(this.world, admin, shownName + " IS ALREADY ON THE JOKE LIST", 2, 'warn');
-      }
-    } else if (action === 'remove') {
-      const idx = list.indexOf(key);
-      if (idx !== -1) {
-        list.splice(idx, 1);
-        this.saveJokeList(list);
-        showCallout(this.world, admin, "REMOVED " + shownName + " FROM JOKE LIST", 3, 'info');
-      } else {
-        showCallout(this.world, admin, shownName + " IS NOT ON THE JOKE LIST", 2, 'warn');
-      }
-    } else if (action === 'lobby' || action === 'down') {
-      this.moderateJokeTarget(admin, action, shownName);
-      return;
-    }
-    this.sendJokeList(list);
-  }
-
-  /** Find an online player by the name shown on the joke menu. */
-  private findPlayerByName(name: string): hz.Player | null {
-    const key = name.trim().toLowerCase();
-    if (!key) return null;
-    let serverId = -1;
-    try { serverId = this.world.getServerPlayer().id; } catch {}
-    try {
-      const players = this.world.getPlayers();
-      for (let i = 0; i < players.length; i++) {
-        const p = players[i];
-        try {
-          if (!p || p.id === serverId) continue;
-          if (p.name.get().trim().toLowerCase() === key) return p;
-        } catch {}
-      }
-    } catch {}
-    return null;
-  }
-
-  /**
-   * Joke menu LOBBY / DOWN. Mods can act on regular players.
-   * The admin can act on mods. Nobody can act on themselves or the admin.
-   */
-  private moderateJokeTarget(admin: hz.Player, action: string, shownName: string): void {
-    const target = this.findPlayerByName(shownName);
-    if (!target) {
-      showCallout(this.world, admin, shownName + " IS NOT IN THE WORLD", 2, 'warn');
-      return;
-    }
-    if (target.id === admin.id && action !== 'lobby') {
-      showCallout(this.world, admin, "YOU CANNOT MODERATE YOURSELF", 2, 'warn');
-      return;
-    }
-    let targetIsAdmin = false;
-    let targetIsMod = false;
-    try { targetIsAdmin = AccessControl.isAdmin(target); } catch {}
-    try { targetIsMod = AccessControl.isModOrHigher(target); } catch {}
-    if (targetIsAdmin) {
-      showCallout(this.world, admin, "YOU CANNOT MODERATE THE ADMIN", 2, 'warn');
-      return;
-    }
-    let actorIsAdmin = false;
-    try { actorIsAdmin = AccessControl.isAdmin(admin); } catch {}
-    if (targetIsMod && !actorIsAdmin) {
-      showCallout(this.world, admin, "ONLY THE ADMIN CAN MODERATE A MOD", 2, 'warn');
-      return;
-    }
-
-    if (action === 'lobby') {
-      if (this.playing && alivePlayerIds.has(target.id)) this.onPlayerQuit(target);
-      else {
-        try { this.props.lobbySpawn?.as(hz.SpawnPointGizmo)?.teleportPlayer(target); } catch {}
-      }
-      showCallout(this.world, admin, "SENT " + shownName + " TO LOBBY", 2, 'info');
-      showCallout(this.world, target, "A MOD SENT YOU TO LOBBY", 3, 'warn');
-      return;
-    }
-
-    if (!this.playing || !alivePlayerIds.has(target.id)) {
-      showCallout(this.world, admin, shownName + " IS NOT IN THE MATCH", 2, 'warn');
-      return;
-    }
-    this.killPlayer(target, true);
-    showCallout(this.world, admin, "DOWNED " + shownName, 2, 'info');
-  }
-
-  private startHoldTimer(): void {
-    if (this.holdTimer !== null) this.async.clearInterval(this.holdTimer);
-    this.holdTimer = this.async.setInterval(() => this.tickHolds(), 5000);
-  }
-
-  private tickHolds(): void {
-    if (!this.isServer()) return;
-    const released = this.pruneExpiredHolds();
-    released.forEach(name => {
-      const player = this.findPlayerByName(name);
-      if (!player) return;
-      try { this.props.lobbySpawn?.as(hz.SpawnPointGizmo)?.teleportPlayer(player); } catch {}
-      showCallout(this.world, player, "YOUR HOLD IS OVER. YOU CAN PLAY AGAIN.", 4, 'info');
-    });
-    if (released.length > 0) this.sendBanList();
-    try {
-      this.world.getPlayers().forEach(p => {
-        try {
-          if (!p || !this.isBlockedFromMatch(p)) return;
-          if (this.isNearHoldCell(p)) return;
-          this.sendBlockedPlayerToHold(p, this.blockedReason(p), false);
-        } catch {}
-      });
-    } catch {}
-  }
-
-  private readHoldList(): { name: string, kind: string, until: number }[] {
-    const out: { name: string, kind: string, until: number }[] = [];
-    const add = (name: string, kind: string, until: number) => {
-      const key = String(name).trim().toLowerCase();
-      if (!key) return;
-      const existing = out.findIndex(row => row.name === key);
-      const next = { name: key, kind: kind === 'jail' ? 'jail' : 'ban', until: until > 0 ? until : 0 };
-      if (existing === -1) out.push(next);
-      else out[existing] = next;
-    };
-    try {
-      const raw = this.world.persistentStorageWorld.getWorldVariable<any>(GameConfig.BAN_LIST_KEY);
-      if (Array.isArray(raw)) {
-        raw.forEach(n => add(String(n), 'ban', 0));
-      } else if (raw && typeof raw === 'object') {
-        if (Array.isArray(raw.names)) raw.names.forEach((n: string) => add(String(n), 'ban', 0));
-        if (Array.isArray(raw.entries)) {
-          raw.entries.forEach((row: { name?: string, kind?: string, until?: number }) => {
-            if (!row) return;
-            add(String(row.name ?? ''), String(row.kind ?? 'ban'), Number(row.until ?? 0));
-          });
-        }
-      }
-    } catch {}
-    return out;
-  }
-
-  private saveHoldList(list: { name: string, kind: string, until: number }[]): void {
-    try {
-      this.world.persistentStorageWorld.setWorldVariableAcrossAllInstancesAsync<{ entries: { name: string, kind: string, until: number }[] }>(
-        GameConfig.BAN_LIST_KEY,
-        { entries: list }
-      ).catch(e => console.warn("[PlayerManager] Could not save ban list: " + e));
-    } catch (e) {
-      console.warn("[PlayerManager] Could not save ban list: " + e);
-    }
-  }
-
-  private pruneExpiredHolds(): string[] {
-    const now = Date.now();
-    const list = this.readHoldList();
-    const keep: { name: string, kind: string, until: number }[] = [];
-    const released: string[] = [];
-    list.forEach(row => {
-      if (row.until > 0 && row.until <= now) released.push(row.name);
-      else keep.push(row);
-    });
-    if (released.length > 0) this.saveHoldList(keep);
-    return released;
-  }
-
-  private holdUntil(duration: string): number {
-    const key = (duration || 'perm').trim().toLowerCase();
-    const now = Date.now();
-    if (key === '15m') return now + 15 * 60 * 1000;
-    if (key === '30m') return now + 30 * 60 * 1000;
-    if (key === '1h') return now + 60 * 60 * 1000;
-    if (key === '3d') return now + 3 * 24 * 60 * 60 * 1000;
-    if (key === 'day') return this.nextEasternMidnight(now);
-    return 0;
-  }
-
-  private nextEasternMidnight(now: number): number {
-    const offsetHours = this.isEasternDst(now) ? -4 : -5;
-    const local = now + offsetHours * 60 * 60 * 1000;
-    const dayMs = 24 * 60 * 60 * 1000;
-    const nextLocalMidnight = Math.floor(local / dayMs) * dayMs + dayMs;
-    return nextLocalMidnight - offsetHours * 60 * 60 * 1000;
-  }
-
-  private isEasternDst(now: number): boolean {
-    const year = new Date(now).getUTCFullYear();
-    const start = this.nthSundayUtc(year, 2, 2) + 7 * 60 * 60 * 1000;
-    const end = this.nthSundayUtc(year, 10, 1) + 6 * 60 * 60 * 1000;
-    return now >= start && now < end;
-  }
-
-  private nthSundayUtc(year: number, month: number, nth: number): number {
-    const first = Date.UTC(year, month, 1);
-    const weekday = new Date(first).getUTCDay();
-    const day = 1 + ((7 - weekday) % 7) + (nth - 1) * 7;
-    return Date.UTC(year, month, day);
-  }
-
-  private holdLabel(until: number): string {
-    if (!until) return 'PERM';
-    const left = until - Date.now();
-    if (left <= 0) return '0m';
-    const mins = Math.ceil(left / 60000);
-    if (mins < 60) return mins + 'm';
-    const hours = Math.ceil(mins / 60);
-    if (hours < 48) return hours + 'h';
-    return Math.ceil(hours / 24) + 'd';
-  }
-
-  private sendBanList(): void {
-    this.pruneExpiredHolds();
-    const holds = this.readHoldList().map(row => ({
-      name: row.name,
-      kind: row.kind,
-      label: (row.kind === 'jail' ? 'JAIL ' : 'BAN ') + this.holdLabel(row.until),
-    }));
-    try { this.sendLocalBroadcastEvent(Events.adminBanListState, { holds }); } catch {}
-  }
-
-  private activeHold(player: hz.Player): { name: string, kind: string, until: number } | null {
-    try {
-      const key = player.name.get().trim().toLowerCase();
-      const now = Date.now();
-      const list = this.readHoldList();
-      for (let i = 0; i < list.length; i++) {
-        const row = list[i];
-        if (row.name !== key) continue;
-        if (row.until > 0 && row.until <= now) return null;
-        return row;
-      }
-    } catch {}
-    return null;
-  }
-
-  private blockedReason(player: hz.Player): string {
-    if (this.kickedIds.has(player.id)) return "YOU WERE KICKED FROM THE MATCH";
-    const hold = this.activeHold(player);
-    if (hold && hold.kind === 'jail') return "YOU ARE IN JAIL";
-    return "YOU ARE BANNED FROM THIS WORLD";
-  }
-
-  private findHoldSpawns(): void {
-    this.jailHoldSpawn = this.findNamedHoldSpawn(true);
-    this.bannedHoldSpawn = this.findNamedHoldSpawn(false);
-    if (this.jailHoldSpawn) console.log("[PlayerManager] Jail Time spawn found");
-    else console.warn("[PlayerManager] Could not find Admin: Spawn_Jail");
-    if (this.bannedHoldSpawn) console.log("[PlayerManager] Banned spawn found");
-    else console.warn("[PlayerManager] Could not find Admin: Spawn_Banned");
-  }
-
-  private findNamedHoldSpawn(jail: boolean): hz.Entity | undefined {
-    const tags = jail
-      ? ['Spawn_Jail', 'Admin: Spawn_Jail', 'jailSpawn']
-      : ['Spawn_Banned', 'Admin: Spawn_Banned', 'bannedSpawn'];
-    for (let i = 0; i < tags.length; i++) {
-      try {
-        const hits = this.world.getEntitiesWithTags([tags[i]]);
-        if (hits && hits.length > 0) return hits[0];
-      } catch {}
-    }
-    const needles = jail ? ['spawn_jail', 'jailspawn'] : ['spawn_banned', 'bannedspawn'];
-    const seen: string[] = [];
-    const seeds: (hz.Entity | undefined)[] = [
-      this.entity, this.props.lobbySpawn, this.props.deadSpawn, this.props.HUD, this.props.adminMenuPanel,
-      this.props.startButton, this.props.spawnPoint1, this.props.quitTrigger,
-    ];
-    for (let i = 0; i < seeds.length; i++) {
-      const found = this.searchHoldSpawnTree(seeds[i], needles, seen);
-      if (found) return found;
-    }
-    return undefined;
-  }
-
-  private searchHoldSpawnTree(seed: hz.Entity | undefined, needles: string[], seen: string[]): hz.Entity | undefined {
-    if (!seed) return undefined;
-    let root = seed;
-    try {
-      let parent = root.parent.get();
-      let guard = 0;
-      while (parent && guard < 32) {
-        root = parent;
-        parent = root.parent.get();
-        guard++;
-      }
-    } catch {}
-    return this.walkHoldSpawn(root, needles, seen, 0);
-  }
-
-  private walkHoldSpawn(entity: hz.Entity, needles: string[], seen: string[], depth: number): hz.Entity | undefined {
-    if (!entity || depth > 40) return undefined;
-    let id = '';
-    try { id = String(entity.id); } catch { return undefined; }
-    if (seen.indexOf(id) !== -1) return undefined;
-    seen.push(id);
-    try {
-      const name = (entity.name.get() || '').toLowerCase().replace(/\s+/g, '');
-      for (let i = 0; i < needles.length; i++) {
-        if (name.indexOf(needles[i]) !== -1) return entity;
-      }
-    } catch {}
-    try {
-      const kids = entity.children.get() || [];
-      for (let i = 0; i < kids.length; i++) {
-        const found = this.walkHoldSpawn(kids[i], needles, seen, depth + 1);
-        if (found) return found;
-      }
-    } catch {}
-    return undefined;
-  }
-
-  private holdSpawnFor(player: hz.Player): hz.Entity | undefined {
-    if (!this.jailHoldSpawn || !this.bannedHoldSpawn) this.findHoldSpawns();
-    const hold = this.activeHold(player);
-    const jail = this.kickedIds.has(player.id) || (hold !== null && hold.kind === 'jail');
-    const first = jail ? this.jailHoldSpawn : this.bannedHoldSpawn;
-    const second = jail ? this.bannedHoldSpawn : this.jailHoldSpawn;
-    if (first) return first;
-    if (second) {
-      if (!this.warnedMissingHoldSpawn) {
-        console.warn("[PlayerManager] Hold spawn is empty. Using the other cell.");
-        this.warnedMissingHoldSpawn = true;
-      }
-      return second;
-    }
-    if (!this.warnedMissingHoldSpawn) {
-      console.warn("[PlayerManager] Could not find Spawn_Jail or Spawn_Banned. Falling back to lobby.");
-      this.warnedMissingHoldSpawn = true;
-    }
-    return this.props.lobbySpawn;
-  }
-
-  private isNearHoldCell(player: hz.Player): boolean {
-    const spawn = this.holdSpawnFor(player);
-    if (!spawn) return false;
-    try {
-      const a = player.position.get();
-      const b = spawn.position.get();
-      const dx = a.x - b.x, dy = a.y - b.y, dz = a.z - b.z;
-      return (dx * dx + dy * dy + dz * dz) <= 64;
-    } catch {
-      return false;
-    }
-  }
-
-  private holdBlockedJoiner(player: hz.Player): void {
-    const delays = [800, 2000, 4000];
-    for (let i = 0; i < delays.length; i++) {
-      this.pendingTimers.push(this.async.setTimeout(() => {
-        const live = this.livePlayer(player);
-        if (!live || !this.isBlockedFromMatch(live)) return;
-        this.sendBlockedPlayerToHold(live, this.blockedReason(live), false);
-      }, delays[i]));
-    }
-  }
-
-  private readModList(): string[] {
-    try {
-      // GameConfig.MOD_LIST_KEY is WorldData:modList.
-      const raw = this.world.persistentStorageWorld.getWorldVariable<string[] | { names?: string[] }>(GameConfig.MOD_LIST_KEY);
-      const list = Array.isArray(raw) ? raw : (raw && Array.isArray(raw.names) ? raw.names : []);
-      const out: string[] = [];
-      list.forEach(n => {
-        const s = String(n).trim().toLowerCase();
-        if (s.length > 0 && out.indexOf(s) === -1) out.push(s);
-      });
-      return out;
-    } catch { return []; }
-  }
-
-  private saveModList(list: string[]): void {
-    try {
-      this.world.persistentStorageWorld.setWorldVariableAcrossAllInstancesAsync<{ names: string[] }>(GameConfig.MOD_LIST_KEY, { names: list })
-        .catch(e => console.warn("[PlayerManager] Could not save mod list: " + e));
-    } catch (e) {
-      console.warn("[PlayerManager] Could not save mod list: " + e);
-    }
-  }
-
-  private loadModList(): void {
-    const names = this.readModList();
-    AccessControl.setSavedMods(names);
-    this.sendModList(names);
+    this.staffOrThrow().onJokeListEdit(data);
   }
 
   private sendModList(names?: string[]): void {
-    const list = names ?? this.readModList();
-    AccessControl.setSavedMods(list);
-    try { this.sendLocalBroadcastEvent(Events.modListState, { names: list }); } catch {}
+    this.staffOrThrow().sendModList(names);
   }
 
   private onAdminModListRequest(data: { player: hz.Player }): void {
-    if (!this.isServer()) return;
-    const actor = AccessControl.resolvePlayer(this.world, data.player);
-    if (!actor || !AccessControl.canRunModCommands(this.world, actor)) return;
-    this.sendModList();
+    this.staffOrThrow().onModListRequest(data);
   }
 
   private onAdminModListEdit(data: { player: hz.Player, action: string, name: string }): void {
-    if (!this.isServer()) return;
-    const actor = AccessControl.resolvePlayer(this.world, data.player);
-    if (!actor || !AccessControl.canRunAdminCommands(this.world, actor)) return;
-    if (!this.jokeMenuOpenIds.has(actor.id)) return;
-    const shownName = (data.name ?? '').trim();
-    const key = shownName.toLowerCase();
-    if (!key) return;
-
-    let targetIsAdmin = ADMINS.some(u => u.trim().toLowerCase() === key);
-    try {
-      const target = this.findPlayerByName(shownName);
-      if (target && AccessControl.isAdmin(target)) targetIsAdmin = true;
-    } catch {}
-    if (targetIsAdmin) {
-      showCallout(this.world, actor, shownName + " IS ALREADY AN ADMIN", 2, 'warn');
-      try { this.sendLocalBroadcastEvent(Events.adminMenuResult, { player: actor, text: shownName + ' is already an admin' }); } catch {}
-      return;
-    }
-
-    const list = this.readModList();
-    if (data.action === 'add') {
-      if (AccessControl.isBuiltInModName(shownName) || list.indexOf(key) !== -1) {
-        showCallout(this.world, actor, shownName + " IS ALREADY A MOD", 2, 'warn');
-        try { this.sendLocalBroadcastEvent(Events.adminMenuResult, { player: actor, text: shownName + ' is already a mod' }); } catch {}
-      } else {
-        list.push(key);
-        this.saveModList(list);
-        showCallout(this.world, actor, "ADDED MOD " + shownName, 2, 'info');
-        try { this.sendLocalBroadcastEvent(Events.adminMenuResult, { player: actor, text: 'Added mod ' + shownName }); } catch {}
-      }
-    } else if (data.action === 'remove') {
-      const idx = list.indexOf(key);
-      if (idx === -1) {
-        showCallout(this.world, actor, shownName + " IS NOT A SAVED MOD", 2, 'warn');
-        try { this.sendLocalBroadcastEvent(Events.adminMenuResult, { player: actor, text: shownName + ' is not a saved mod' }); } catch {}
-      } else {
-        list.splice(idx, 1);
-        this.saveModList(list);
-        showCallout(this.world, actor, "REMOVED MOD " + shownName, 2, 'info');
-        try { this.sendLocalBroadcastEvent(Events.adminMenuResult, { player: actor, text: 'Removed mod ' + shownName }); } catch {}
-      }
-    }
-    this.sendModList(list);
+    this.staffOrThrow().onModListEdit(data);
   }
 
   private isBlockedFromMatch(player: hz.Player): boolean {
-    if (this.kickedIds.has(player.id)) return true;
-    return this.activeHold(player) !== null;
+    return this.holdOrThrow().isBlocked(player);
+  }
+
+  private blockedReason(player: hz.Player): string {
+    return this.holdOrThrow().blockedReason(player);
   }
 
   private sendBlockedPlayerToHold(player: hz.Player, reason: string, announce: boolean = true): void {
-    if (this.playing && alivePlayerIds.has(player.id)) this.onPlayerQuit(player);
-    const spawn = this.holdSpawnFor(player);
-    try { spawn?.as(hz.SpawnPointGizmo)?.teleportPlayer(player); } catch {}
-    if (announce) showCallout(this.world, player, reason, 4, 'warn');
+    this.holdOrThrow().sendToHold(player, reason, announce);
+  }
+
+  private holdBlockedJoiner(player: hz.Player): void {
+    this.holdOrThrow().holdBlockedJoiner(player);
   }
 
   private onAdminBanListRequest(data: { player: hz.Player }): void {
-    if (!this.isServer()) return;
-    const actor = AccessControl.resolvePlayer(this.world, data.player);
-    if (!actor || !AccessControl.canRunModCommands(this.world, actor)) return;
-    this.sendBanList();
+    this.holdOrThrow().onBanListRequest(data);
   }
 
   private onAdminPlayerBlock(data: { actor: hz.Player, name: string, action: string, duration?: string }): void {
-    if (!this.isServer()) return;
-    const actor = AccessControl.resolvePlayer(this.world, data.actor);
-    if (!actor || !AccessControl.canRunModCommands(this.world, actor)) return;
-    if (!this.jokeMenuOpenIds.has(actor.id)) return;
-    const action = data.action;
-    const shownName = (data.name ?? '').trim();
-    if (!shownName) return;
-
-    if (action === 'unban' || action === 'unjail') {
-      const key = shownName.toLowerCase();
-      const want = action === 'unjail' ? 'jail' : 'ban';
-      const list = this.readHoldList();
-      const idx = list.findIndex(row => row.name === key && row.kind === want);
-      if (idx === -1) {
-        showCallout(this.world, actor, shownName + (want === 'jail' ? " IS NOT IN JAIL" : " IS NOT BANNED"), 2, 'warn');
-      } else {
-        list.splice(idx, 1);
-        this.saveHoldList(list);
-        const online = this.findPlayerByName(shownName);
-        if (online && !this.isBlockedFromMatch(online)) {
-          try { this.props.lobbySpawn?.as(hz.SpawnPointGizmo)?.teleportPlayer(online); } catch {}
-        }
-        showCallout(this.world, actor, (want === 'jail' ? "UNJAILED " : "UNBANNED ") + shownName, 2, 'info');
-      }
-      this.sendBanList();
-      try { this.sendLocalBroadcastEvent(Events.adminMenuResult, { player: actor, text: idx === -1 ? shownName + ' is not held' : (want === 'jail' ? 'Unjailed ' : 'Unbanned ') + shownName }); } catch {}
-      return;
-    }
-
-    if (action === 'lobby' || action === 'down') {
-      this.moderateJokeTarget(actor, action, shownName);
-      return;
-    }
-
-    if (action !== 'kick' && action !== 'ban' && action !== 'jail') return;
-    const target = this.findPlayerByName(shownName);
-    if (action === 'kick' && !target) {
-      showCallout(this.world, actor, shownName + " IS NOT IN THE WORLD", 2, 'warn');
-      return;
-    }
-    if (target) {
-      if (target.id === actor.id) {
-        showCallout(this.world, actor, "YOU CANNOT MODERATE YOURSELF", 2, 'warn');
-        return;
-      }
-      let targetIsAdmin = false;
-      let targetIsMod = false;
-      try { targetIsAdmin = AccessControl.isAdmin(target); } catch {}
-      try { targetIsMod = AccessControl.isModOrHigher(target); } catch {}
-      if (targetIsAdmin) {
-        showCallout(this.world, actor, "YOU CANNOT MODERATE THE ADMIN", 2, 'warn');
-        return;
-      }
-      let actorIsAdmin = false;
-      try { actorIsAdmin = AccessControl.isAdmin(actor); } catch {}
-      if (targetIsMod && !actorIsAdmin) {
-        showCallout(this.world, actor, "ONLY THE ADMIN CAN MODERATE A MOD", 2, 'warn');
-        return;
-      }
-    }
-
-    if (action === 'ban' || action === 'jail') {
-      const key = shownName.toLowerCase();
-      const list = this.readHoldList().filter(row => row.name !== key);
-      list.push({ name: key, kind: action === 'jail' ? 'jail' : 'ban', until: this.holdUntil(data.duration || 'perm') });
-      this.saveHoldList(list);
-      this.sendBanList();
-    }
-
-    if (target) {
-      if (action === 'kick') this.kickedIds.add(target.id);
-      this.sendBlockedPlayerToHold(target, this.blockedReason(target));
-    }
-    const text = action === 'ban' ? 'Banned ' + shownName : (action === 'jail' ? 'Jailed ' + shownName : 'Kicked ' + shownName);
-    showCallout(this.world, actor, text.toUpperCase(), 2, 'info');
-    try { this.sendLocalBroadcastEvent(Events.adminMenuResult, { player: actor, text }); } catch {}
+    this.holdOrThrow().onPlayerBlock(data);
   }
 
-  /** Send the joke list only to the HUD and to mods who currently have the menu open. */
   private sendJokeList(list: string[]): void {
-    if (this.props.HUD) {
-      this.sendNetworkEvent(this.props.HUD, Events.jokeListState, { names: list });
-    }
-    if (this.props.adminMenuPanel) {
-      this.sendNetworkEvent(this.props.adminMenuPanel, Events.jokeListState, { names: list });
-    }
-    const players = this.world.getPlayers();
-    this.jokeMenuOpenIds.forEach(id => {
-      const player = players.find(p => p.id === id);
-      if (!player) return;
-      this.sendNetworkEvent(player, Events.jokeListState, { names: list });
-    });
+    this.staffOrThrow().sendJokeList(list);
   }
 
   /**
@@ -1395,110 +842,27 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
       if (!actor || !AccessControl.canRunAdminCommands(this.world, actor)) return;
       const player = AccessControl.resolvePlayer(this.world, data.player);
       if (!player) return;
-      if (data.immediate) {
-          this.clearSpeedArm(player.id);
-          this.startSpeedBoost(player, "SPEED  2:00");
-          this.pendingTimers.push(this.async.setTimeout(() => this.applyMoveSpeed(player, true), 2000));
-          this.pendingTimers.push(this.async.setTimeout(() => this.applyMoveSpeed(player, true), 4000));
-          return;
-      }
-      this.clearSpeedArm(player.id);
-      let left = 10;
-      showCallout(this.world, player, "SPEED IN 10", 1, 'info');
-      const timer = this.async.setInterval(() => {
-          try {
-              if (!player.isValidReference.get()) {
-                  this.clearSpeedArm(player.id);
-                  return;
-              }
-          } catch {
-              this.clearSpeedArm(player.id);
-              return;
-          }
-          left--;
-          if (left > 0) {
-              showCallout(this.world, player, "SPEED IN " + left, 1, 'info');
-              return;
-          }
-          this.clearSpeedArm(player.id);
-          this.startSpeedBoost(player, "SPEED  2:00");
-          this.pendingTimers.push(this.async.setTimeout(() => this.applyMoveSpeed(player, true), 2000));
-          this.pendingTimers.push(this.async.setTimeout(() => this.applyMoveSpeed(player, true), 4000));
-      }, 1000);
-      this.speedArmTimers.set(player.id, timer);
+      this.speedOrThrow().armAdminBoost(player, data.immediate === true);
   }
 
   private clearSpeedArm(playerId: number): void {
-      const timer = this.speedArmTimers.get(playerId);
-      if (timer === undefined) return;
-      this.async.clearInterval(timer);
-      this.speedArmTimers.delete(playerId);
+      this.speedOrThrow().clearArm(playerId);
   }
 
   private clearSpeedTimer(playerId: number): void {
-      const timer = this.speedTimers.get(playerId);
-      if (timer !== undefined) this.async.clearTimeout(timer);
-      this.speedTimers.delete(playerId);
-      this.speedBoostEnds.delete(playerId);
+      this.speedOrThrow().clearTimer(playerId);
   }
 
   private clearAllSpeedTimers(): void {
-      this.speedTimers.forEach(timer => this.async.clearTimeout(timer));
-      this.speedTimers.clear();
-      this.speedBoostEnds.clear();
+      this.speedOrThrow().clearAll();
   }
 
-  private startSpeedBoost(player: hz.Player, popup: string, durationMs: number = this.speedBoostSeconds * 1000, announce: boolean = true): void {
-      try {
-          if (!player.isValidReference.get()) return;
-      } catch { return; }
-      // Save the real end time first, so the HUD gets the full length (2:00 pickup, 3:00 boss).
-      this.speedBoostEnds.set(player.id, Date.now() + durationMs);
-      this.applyMoveSpeed(player, true);
-      const kind: CalloutKind = popup.indexOf('BOSS') === 0 ? 'boss' : 'speed';
-      if (announce) showCallout(this.world, player, popup, 3, kind);
-      console.log(`[PlayerManager] Speed boost on for ${player.name.get()}`);
-      const existing = this.speedTimers.get(player.id);
-      if (existing !== undefined) this.async.clearTimeout(existing);
-      const timer = this.async.setTimeout(() => {
-          this.speedTimers.delete(player.id);
-          this.speedBoostEnds.delete(player.id);
-          try {
-              if (player.isValidReference.get()) {
-                  this.applyMoveSpeed(player, false);
-                  showCallout(this.world, player, "Speed wore off", 2, 'info');
-              }
-          } catch {}
-      }, durationMs);
-      this.speedTimers.set(player.id, timer);
+  private startSpeedBoost(player: hz.Player, popup: string, durationMs: number = 120000, announce: boolean = true): void {
+      this.speedOrThrow().startBoost(player, popup, durationMs, announce);
   }
 
-  /** Join locks sprint at 1x. The owning client has to apply the real move speed. */
   private applyMoveSpeed(player: hz.Player, boosted: boolean): void {
-      const walk = boosted ? this.boostedMoveSpeed : this.normalMoveSpeed;
-      const sprint = boosted ? 1.8 : 1;
-      try {
-          player.locomotionSpeed.set(walk);
-          player.sprintMultiplier.set(sprint);
-      } catch (e) {
-          console.warn("[PlayerManager] Speed boost failed", e);
-      }
-      // Seconds left in this boost. The boss boost is 180s, pickups and admin are 120s.
-      // Later re-sends (admin re-apply after teleport) keep the same end time.
-      let seconds = 0;
-      if (boosted) {
-          const endsAt = this.speedBoostEnds.get(player.id);
-          const leftMs = endsAt !== undefined ? endsAt - Date.now() : this.speedBoostSeconds * 1000;
-          seconds = Math.max(1, Math.ceil(leftMs / 1000));
-      }
-      try {
-          this.sendNetworkEvent(player, Events.applySpeedBoost, {
-              boosted,
-              seconds,
-          });
-      } catch (e) {
-          console.warn("[PlayerManager] Speed boost event failed", e);
-      }
+      this.speedOrThrow().applyMoveSpeed(player, boosted);
   }
 
   onPlayerHeadshot(data: { player: hz.Player }) {
@@ -1506,9 +870,9 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
       if (!this.playing) return;
 
       const pid = data.player.id;
-      const current = this.playerHeadshots.get(pid) ?? 0;
+      const current = this.savedStats.headshots.get(pid) ?? 0;
       const newCount = current + 1;
-      this.playerHeadshots.set(pid, newCount);
+      this.savedStats.headshots.set(pid, newCount);
       this.waveHeadshots.set(pid, (this.waveHeadshots.get(pid) ?? 0) + 1);
       this.sendLocalBroadcastEvent(Events.updateLeaderboard, {
           player: data.player,
@@ -1589,7 +953,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     this.lastJokeHitSeq.clear();
     
     // Reset Kills - REMOVED for Lifetime Kills
-    // this.playerKills.clear();
+    // this.savedStats.kills.clear();
 
     if (this.isServer()) {
         // Get all real players (excluding server player)
@@ -1622,7 +986,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
             PersistenceManager.allowWaveSave(player.id);
             this.spawnPlayerAlive(player);
             // Do NOT reset HUD kills to 0, keep them as is (or refresh from map)
-            const k = this.playerKills.get(player.id) ?? 0;
+            const k = this.savedStats.kills.get(player.id) ?? 0;
             this.sendNetworkBroadcastEvent(Events.updateKillCount, { count: k, player });
             // Refresh full stats panel so ammo (and all other values) are current.
             this.sendPlayerStats(player);
@@ -1869,14 +1233,14 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
         this.writeStoredStats(player);
         
         // Update local highest wave if NEW record
-        const currentHigh = this.playerHighestWave.get(player.id) ?? 0;
+        const currentHigh = this.savedStats.highestWave.get(player.id) ?? 0;
         if (playedThisMatch.has(player.id) && this.currentWave > currentHigh) {
-            this.playerHighestWave.set(player.id, this.currentWave);
+            this.savedStats.highestWave.set(player.id, this.currentWave);
             this.sendPlayerStats(player);
         }
     });
     this.sendNetworkBroadcastEvent(Events.endGame, {});
-    this.countedAmmoBoxes.clear();
+    this.savedStats.countedAmmoBoxes.clear();
     this.clearSecondWindHud();
     this.playing = false;
     setMatchPlaying(false);
@@ -1962,7 +1326,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     if (player.id === this.world.getServerPlayer().id) return;
     PersistenceManager.resetWaveOnly(this.world, player);
     PersistenceManager.blockWaveSave(player.id);
-    this.playerHighestWave.set(player.id, 0);
+    this.savedStats.highestWave.set(player.id, 0);
     this.sendPlayerStats(player);
     console.log(`[PlayerManager] Saved wave wiped for ${player.name.get()}`);
   }
@@ -1986,8 +1350,8 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
       const player = alivePlayers[i];
       if (player.id === serverId) continue;
       if (playedThisMatch.has(player.id)) {
-        const survived = (this.playerWavesSurvived.get(player.id) ?? 0) + 1;
-        this.playerWavesSurvived.set(player.id, survived);
+        const survived = (this.savedStats.wavesSurvived.get(player.id) ?? 0) + 1;
+        this.savedStats.wavesSurvived.set(player.id, survived);
         PersistenceManager.saveWavesSurvived(this.world, player, survived);
         this.sendPlayerStats(player);
       }
@@ -2112,7 +1476,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
             // Use the full group:variable key format
             const savedKills = this.world.persistentStorage.getPlayerVariable<number>(player, this.KILLS_KEY);
             if (savedKills !== undefined && savedKills !== null) {
-                this.playerKills.set(player.id, savedKills);
+                this.savedStats.kills.set(player.id, savedKills);
                 
                 // Update HUD for this player immediately
                 this.pendingTimers.push(this.async.setTimeout(() => {
@@ -2134,7 +1498,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
         try {
             const savedStreak = this.world.persistentStorage.getPlayerVariable<number>(player, GameConfig.STREAK_KEY);
             if (savedStreak !== undefined && savedStreak !== null) {
-                this.playerBestStreak.set(player.id, savedStreak);
+                this.savedStats.bestStreak.set(player.id, savedStreak);
                 this.pendingTimers.push(this.async.setTimeout(() => {
                     this.sendLocalBroadcastEvent(Events.updateLeaderboard, {
                         player,
@@ -2148,7 +1512,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
         try {
             const savedWaves = this.world.persistentStorage.getPlayerVariable<number>(player, GameConfig.WAVES_SURVIVED_KEY);
             if (savedWaves !== undefined && savedWaves !== null) {
-                this.playerWavesSurvived.set(player.id, savedWaves);
+                this.savedStats.wavesSurvived.set(player.id, savedWaves);
             }
         } catch(e) { console.warn("Failed to load waves survived", e); }
         
@@ -2156,7 +1520,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
             // Use the full group:variable key format
             const savedHeadshots = this.world.persistentStorage.getPlayerVariable<number>(player, this.HEADSHOTS_KEY);
             if (savedHeadshots !== undefined && savedHeadshots !== null) {
-                this.playerHeadshots.set(player.id, savedHeadshots);
+                this.savedStats.headshots.set(player.id, savedHeadshots);
                 
                 // FORCE SYNC: Upload to leaderboard immediately on join
                 this.pendingTimers.push(this.async.setTimeout(() => {
@@ -2182,7 +1546,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
             // Load Highest Wave
              const savedWave = this.world.persistentStorage.getPlayerVariable<number>(player, GameConfig.WAVE_KEY);
             if (savedWave !== undefined && savedWave !== null) {
-                this.playerHighestWave.set(player.id, savedWave);
+                this.savedStats.highestWave.set(player.id, savedWave);
             }
         } catch(e) { console.warn("Failed to load wave", e); }
         
@@ -2196,7 +1560,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
 
   playerExit(player: hz.Player) {
     if (!this.isServer()) return;
-    this.kickedIds.delete(player.id);
+    this.holdOrThrow().clearKick(player.id);
     removePlayerSnapshot(player.id);
     this.clearSpeedArm(player.id);
     this.clearSpeedTimer(player.id);
@@ -2210,16 +1574,11 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     } catch(e) { console.error("Failed to save on exit", e); }
 
     this.playerHealth.delete(player.id);
-    this.playerKills.delete(player.id); // Clean up
-    this.playerBestStreak.delete(player.id);
-    this.playerWavesSurvived.delete(player.id);
-    this.playerHeadshots.delete(player.id);
-    this.playerAmmo.delete(player.id);
-    this.dirtyStatIds.delete(player.id);
+    this.savedStats.clearPlayer(player.id);
     setAlivePlayers(alivePlayers.filter(p => p.id !== player.id));
     alivePlayerIds.delete(player.id);
     this.initialPlayers = this.initialPlayers.filter(p => p.id !== player.id);
-    this.jokeMenuOpenIds.delete(player.id);
+    this.staffOrThrow().clearPlayer(player.id);
     this.clearPlayerState(player);
     this.checkForEnd();
   }
