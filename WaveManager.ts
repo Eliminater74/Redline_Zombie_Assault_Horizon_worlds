@@ -85,6 +85,9 @@ const MAX_CONCURRENT_ZOMBIES = 15;
  */
 const MAX_AMMO_ON_GROUND = 60; // REVERTED: User prefers 60 (relies on wave cleanup)
 const AMMO_WAVE_CARRYOVER = 5; // Strict limit between waves (cleanup)
+/** Ready ammo controllers kept loaded. Same fresh-controller rule as the zombie pool. */
+const AMMO_POOL_READY = 8;
+const AMMO_HIDE_POS = new hz.Vec3(0, -1500, 0);
 
 // ============================================================================
 // EXPORTED STATS (Read by Zombie.ts)
@@ -173,6 +176,10 @@ class WaveManager extends hz.Component<typeof WaveManager> {
 
   /** Ammo boxes currently on the ground. One record per spawned box, with its spawn controller. */
   private ammoDrops: { controller: hz.SpawnController | null, entities: hz.Entity[], ready: boolean, x: number, y: number, z: number }[] = [];
+  /** Fresh loaded ammo controllers waiting for the next drop. Never reused after unload. */
+  private ammoPool: hz.SpawnController[] = [];
+  /** False after game end so a late unload cannot refill the pool. */
+  private ammoPoolOpen = true;
   /** One controller per ball. Position is kept even if the root is not ready yet. */
   private speedDrops: { controller: hz.SpawnController | null, root: hz.Entity | null, x: number, y: number, z: number }[] = [];
   /** The nav mesh the zombies walk. Speed pickups are snapped onto it. */
@@ -286,6 +293,7 @@ class WaveManager extends hz.Component<typeof WaveManager> {
     if (this.props.ammo) {
       this.ammoPreloader = new hz.SpawnController(this.props.ammo, hz.Vec3.zero, hz.Quaternion.one, hz.Vec3.one);
       this.ammoPreloader.load().catch(() => {});
+      this.fillAmmoPool();
     }
   }
 
@@ -454,10 +462,54 @@ class WaveManager extends hz.Component<typeof WaveManager> {
       if (finished) return;
       finished = true;
       try { sc.dispose(); } catch (e) { /* ignore */ }
+      this.fillAmmoPool();
     };
     try {
       sc.unload().then(done).catch(done);
     } catch (e) { done(); }
+  }
+
+  private ammoDropRotation(): hz.Quaternion {
+    return hz.Quaternion.fromEuler(new hz.Vec3(90, 0, 90));
+  }
+
+  private makeAmmoController(): hz.SpawnController | null {
+    if (!this.props.ammo) return null;
+    return new hz.SpawnController(this.props.ammo, AMMO_HIDE_POS, this.ammoDropRotation(), hz.Vec3.one);
+  }
+
+  /** Keep a few fresh loaded controllers ready. Reused controllers can hang on spawn(). */
+  private fillAmmoPool(): void {
+    if (!this.isServer() || !this.ammoPoolOpen || !this.props.ammo) return;
+    while (this.ammoPool.length < AMMO_POOL_READY) {
+      const sc = this.makeAmmoController();
+      if (!sc) break;
+      this.ammoPool.push(sc);
+      sc.load().catch(() => {});
+    }
+  }
+
+  private takeAmmoController(): hz.SpawnController | null {
+    const sc = this.ammoPool.shift() ?? this.makeAmmoController();
+    this.fillAmmoPool();
+    return sc;
+  }
+
+  private clearAmmoPool(): void {
+    this.ammoPoolOpen = false;
+    this.ammoPool.forEach(sc => {
+      try { sc.dispose(); } catch (e) { /* ignore */ }
+    });
+    this.ammoPool = [];
+  }
+
+  private seatAmmoDrop(entities: hz.Entity[], pos: hz.Vec3): void {
+    const rot = this.ammoDropRotation();
+    entities.forEach(e => {
+      if (!e) return;
+      try { e.position.set(pos); } catch {}
+      try { e.rotation.set(rot); } catch {}
+    });
   }
 
   // -------------------------------------------------------------------------
@@ -690,43 +742,46 @@ class WaveManager extends hz.Component<typeof WaveManager> {
     const dropChance = Math.min(AMMO_DROP_MAX_CHANCE, ammoChance + Math.max(0, wave - 1) * AMMO_DROP_WAVE_STEP);
     if (Math.random() < dropChance && this.props.ammo) {
       const pos = zombie.position.get().add(hz.Vec3.up);
-      const rot = hz.Quaternion.fromEuler(new hz.Vec3(90, 0, 90));
-      // Skip load() — spawn() handles loading internally and the preloader already warmed the
-      // bundle cache, so this is a single async step instead of two sequential round-trips.
-      // (Matching the pattern SpawnManager uses for zombies, which has no spawn delay.)
-      const sc = new hz.SpawnController(this.props.ammo, pos, rot, hz.Vec3.one);
-      // Track the controller with the box so it can be unloaded and freed when the box is gone.
-      const drop = { controller: sc as hz.SpawnController | null, entities: [] as hz.Entity[], ready: false, x: pos.x, y: pos.y, z: pos.z };
-      this.ammoDrops.push(drop);
-      this.trimAmmoOnGround();
-      sc.spawn()
-        .then(() => {
-          let entities: hz.Entity[] = [];
-          try { entities = sc.rootEntities.get() || []; } catch { entities = []; }
-          if (!entities || entities.length === 0) {
-            console.warn("[WaveManager] ammo spawn returned no entities.");
+      const sc = this.takeAmmoController();
+      if (sc) {
+        // Track the controller with the box so it can be unloaded and freed when the box is gone.
+        const drop = { controller: sc as hz.SpawnController | null, entities: [] as hz.Entity[], ready: false, x: pos.x, y: pos.y, z: pos.z };
+        this.ammoDrops.push(drop);
+        this.trimAmmoOnGround();
+        const alreadyLoaded = (() => {
+          try { return sc.currentState.get() === hz.SpawnState.Loaded; } catch { return false; }
+        })();
+        (alreadyLoaded ? Promise.resolve() : sc.load())
+          .then(() => sc.spawn())
+          .then(() => {
+            let entities: hz.Entity[] = [];
+            try { entities = sc.rootEntities.get() || []; } catch { entities = []; }
+            if (!entities || entities.length === 0) {
+              console.warn("[WaveManager] ammo spawn returned no entities.");
+              drop.ready = true;
+              const idx = this.ammoDrops.indexOf(drop);
+              if (idx > -1) this.ammoDrops.splice(idx, 1);
+              this.releaseAmmoController(drop);
+              return;
+            }
+            this.seatAmmoDrop(entities, pos);
+            entities.forEach(e => {
+              if (e) {
+                // Toggle false→true forces a replication packet even if AmmoBox.start()
+                // already set visible=true (same-value sets are deduped by Horizon).
+                try { e.visible.set(false); e.visible.set(true); } catch {}
+                drop.entities.push(e);
+              }
+            });
+            drop.ready = true;
+          }).catch(e => {
+            console.error("[WaveManager] Failed to spawn ammo pickup:", e);
             drop.ready = true;
             const idx = this.ammoDrops.indexOf(drop);
             if (idx > -1) this.ammoDrops.splice(idx, 1);
             this.releaseAmmoController(drop);
-            return;
-          }
-          entities.forEach(e => {
-            if (e) {
-              // Toggle false→true forces a replication packet even if AmmoBox.start()
-              // already set visible=true (same-value sets are deduped by Horizon).
-              try { e.visible.set(false); e.visible.set(true); } catch {}
-              drop.entities.push(e);
-            }
           });
-          drop.ready = true;
-        }).catch(e => {
-          console.error("[WaveManager] Failed to spawn ammo pickup:", e);
-          drop.ready = true;
-          const idx = this.ammoDrops.indexOf(drop);
-          if (idx > -1) this.ammoDrops.splice(idx, 1);
-          this.releaseAmmoController(drop);
-        });
+      }
     }
 
     if (Math.random() < speedDropChance && this.props.speedDrop) {
@@ -760,6 +815,8 @@ class WaveManager extends hz.Component<typeof WaveManager> {
     health = initHealth;
     speed = initSpeed;
     this.winConditionPending = false; // Reset flag for fresh game
+    this.ammoPoolOpen = true;
+    this.fillAmmoPool();
     this.newWave();
     
     this.sendWaveToHud();
@@ -802,6 +859,7 @@ class WaveManager extends hz.Component<typeof WaveManager> {
       this.releaseAmmoController(drop);
     });
     this.ammoDrops = [];
+    this.clearAmmoPool();
     this.speedDrops.forEach(drop => this.removeSpeedDrop(drop));
     this.speedDrops = [];
   }
@@ -1234,6 +1292,7 @@ class WaveManager extends hz.Component<typeof WaveManager> {
       try { this.ammoPreloader.dispose(); } catch (e) { /* ignore */ }
       this.ammoPreloader = null;
     }
+    this.clearAmmoPool();
     // BUG FIX: Stop the spawner's watchdog interval and dispose controllers.
     // Without this, the 5s watchdog interval continues running after WaveManager is
     // destroyed, calling notifyUpdate() on a dead component and leaking controllers.
