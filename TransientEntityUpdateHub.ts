@@ -79,7 +79,7 @@ function ensureHub(): void {
 
 // HORIZON PERFORMANCE OPTIMIZATION: Shared tick hub for short-lived spawned entities.
 // This replaces many independent setInterval() loops with one shared interval across all
-// registered ammo boxes, health pickups, and floating damage entities.
+// registered ammo boxes and other short-lived spawned entities.
 export function registerTransientEntityUpdate(
   id: string,
   component: HubComponent,

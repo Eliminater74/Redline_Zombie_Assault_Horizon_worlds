@@ -350,8 +350,6 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     this.connectLocalBroadcastEvent(Events.newWave, this.newWave.bind(this));
     this.connectNetworkBroadcastEvent(Events.waveComplete, this.onWaveCleared.bind(this));
     this.connectLocalBroadcastEvent(Events.clearSavedWaves, this.onClearSavedWaves.bind(this));
-    this.connectLocalBroadcastEvent(Events.healPlayer, this.healPlayer.bind(this));
-    this.connectNetworkBroadcastEvent(Events.requestHeal, this.onRequestHeal.bind(this));
     this.connectLocalBroadcastEvent(Events.adminHeal, this.onAdminHeal.bind(this));
     
     this.connectNetworkBroadcastEvent(Events.syncState, this.onSyncState.bind(this));
@@ -1080,27 +1078,6 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     this.setPlayerHealth(player, 20);
     if (this.props.HUD) this.sendNetworkEvent(this.props.HUD, Events.viewHealth, { health: 20, player });
     showCallout(this.world, player, "HEALTH  100%", 2, 'heal');
-  }
-
-  /** Server-side heal request from a health pickup on any client. */
-  onRequestHeal(data: { amount: number; player: hz.Player }) {
-    if (!this.isServer()) return;
-    this.healPlayer(data);
-  }
-
-  healPlayer(data: { amount: number; player: hz.Player }) {
-    if (!this.isServer()) return;
-    if (!this.playing) return;
-    const player = AccessControl.resolvePlayer(this.world, data.player);
-    if (!player) return;
-    if (!alivePlayerIds.has(player.id)) return;
-    const amount = Math.max(0, Math.min(4, Math.round(data.amount ?? 0)));
-    if (amount <= 0) return;
-    const hp = this.getPlayerHealth(player);
-    if (hp === undefined || hp <= 0) return; 
-    const newHP = Math.min(20, hp + amount);
-    this.setPlayerHealth(data.player, newHP);
-    if (this.props.HUD) this.sendNetworkEvent(this.props.HUD, Events.viewHealth, { health: newHP, player });
   }
 
   hitPlayer(data: { player: hz.Player; pos: hz.Vec3; damage?: number }) {

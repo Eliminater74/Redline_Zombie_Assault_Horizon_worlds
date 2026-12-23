@@ -40,10 +40,6 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
   static propsDefinition = {
     /** The collider entity used for hit detection */
     collider: { type: hz.PropTypes.Entity },
-    /** Asset to spawn as loot when zombie dies (e.g., health pickup) */
-    healthDropAsset: { type: hz.PropTypes.Asset },
-    /** Probability (0-1) that the zombie drops loot on death */
-    dropChance: { type: hz.PropTypes.Number, default: 0.3 },
     /** Manual height offset to fix floating zombies (e.g. -0.1) */
     heightOffset: { type: hz.PropTypes.Number, default: 0 },
     /**
@@ -1156,7 +1152,7 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
 
   /**
    * Initiates zombie death sequence.
-   * Tries to spawn loot and broadcasts death event to all clients.
+   * Broadcasts the death event to all clients.
    */
   death(killer?: hz.Player): void {
     // Prevent double-death
@@ -1166,7 +1162,6 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
     this.immobileLocked = false;
     this.pushBossBar(false);
 
-    this.trySpawnLoot();
     this.sendNetworkBroadcastEvent(Events.zombieDeath, {
         zombie: this.entity,
         killer: killer,
@@ -1224,20 +1219,6 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
     // They will re-register when revived via finishReviveClient().
     // =========================================================================
     unregisterZombie(this);
-  }
-
-  /**
-   * Attempts to spawn loot (health pickup) at zombie's death position.
-   * Respects the dropChance probability setting.
-   */
-  private trySpawnLoot(): void {
-      if (this.props.healthDropAsset) {
-          if (Math.random() < this.props.dropChance) {
-              // HORIZON BUG WORKAROUND: SpawnGizmo null checks — always handle potential null result from spawnAsset.
-              this.world.spawnAsset(this.props.healthDropAsset, this.entity.position.get())
-                .catch(e => console.error("[Zombie] Failed to spawn health drop:", e));
-          }
-      }
   }
 
   // ============================================================================

@@ -344,7 +344,7 @@ See [CHANGELOG.md](CHANGELOG.md) for full version history.
 ## Gameplay
 
 - Survive escalating waves of zombies that grow faster, more aggressive, and more numerous as waves progress.
-- Collect ammo boxes and health pickups scattered across the map.
+- Collect ammo boxes dropped by zombies.
 - Defend safe zones — marked areas that zombies cannot spawn inside.
 - Earn XP for every kill, headshot, wave clear, and survival bonus — level up to show your rank.
 - Compete for high scores on six persistent leaderboards: Waves, Kills, Headshots, Level, Ammo Collected, and Best Kill Streak.
@@ -427,7 +427,7 @@ See [CHANGELOG.md](CHANGELOG.md) for full version history.
 | `HUD_Coriolis.ts` | Retired. The Noesis HUD experiment is unused. |
 | `Gun.ts` / `Knife.ts` | Weapon logic and hit detection |
 | `WeaponManager.ts` / `WeaponConfig.ts` | Weapon inventory and configuration |
-| `AmmoBox.ts` / `HealthPickup.ts` | Pickup spawning and collection |
+| `AmmoBox.ts` | Ammo pickup spawning and collection. `HealthPickup` is retired. |
 | `Portal_Entity.ts` / `Portal_Data.ts` | Teleport portal system |
 | `LeaderboardManager.ts` / `VisitorLeaderboard.ts` | Score persistence and display |
 | `PersistenceManager.ts` / `PersistenceDoctor.ts` | Persistent storage layer and repair |
