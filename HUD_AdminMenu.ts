@@ -380,6 +380,7 @@ export class HUD_AdminMenu {
               style: { color: '#fff', fontSize: 12, marginBottom: 6 },
             }),
             this.targetWideButton('BRING HERE', 'bringHere', 'rgba(103,232,255,0.18)', '#67e8ff'),
+            this.targetWideButton('SEND BACK', 'sendBack', 'rgba(125,255,166,0.2)', '#7dffa6'),
             ui.View({
               style: { flexDirection: 'row', flexWrap: 'wrap', marginBottom: 4 },
               children: [

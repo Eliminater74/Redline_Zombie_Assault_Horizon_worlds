@@ -66,13 +66,14 @@ class GameAdmin extends hz.Component<typeof GameAdmin> {
   private grabTimer: number | null = null;
   private playerGravity = new Map<number, number>();
   private playerJumpSpeed = new Map<number, number>();
+  private returnSpots = new Map<number, hz.Vec3>();
   private readonly defaultGravity = 9.81;
   private readonly minGravity = 1.5;
   private readonly maxGravity = 19.62;
   private readonly defaultJumpSpeed = 4.3;
   private readonly maxJumpSpeed = 10;
   private readonly moveActions = [
-    'bringHere', 'shrink', 'grow', 'resetSize',
+    'bringHere', 'sendBack', 'shrink', 'grow', 'resetSize',
     'nudgeUp', 'nudgeDown', 'nudgeLeft', 'nudgeRight', 'nudgeForward', 'nudgeBack',
     'grab', 'rayGrab', 'rayPick', 'dropGrab',
   ];
@@ -110,6 +111,7 @@ class GameAdmin extends hz.Component<typeof GameAdmin> {
       if (player.id === this.grabActorId || player.id === this.grabTargetId) this.stopGrab();
       this.resetAvatarScale(player);
       this.resetPlayerGravity(player);
+      this.returnSpots.delete(player.id);
     });
     this.connectLocalBroadcastEvent(Events.jokeMenuOpen, (data: { player: hz.Player, open: boolean }) => {
       if (!data || !data.open || !data.player) return;
@@ -231,6 +233,10 @@ class GameAdmin extends hz.Component<typeof GameAdmin> {
       this.bringHere(actor, target);
       return;
     }
+    if (action === 'sendBack') {
+      this.sendBack(actor, target);
+      return;
+    }
     if (action === 'shrink') { this.changeAvatarScale(actor, target, 0.5); return; }
     if (action === 'grow') { this.changeAvatarScale(actor, target, 2); return; }
     if (action === 'resetSize') { this.setAvatarScale(actor, target, 1); return; }
@@ -251,6 +257,7 @@ class GameAdmin extends hz.Component<typeof GameAdmin> {
       return;
     }
     try {
+      this.rememberReturnSpot(target);
       const pos = actor.position.get();
       const fwd = actor.forward.get();
       const dest = new hz.Vec3(pos.x + fwd.x * 1.6, pos.y, pos.z + fwd.z * 1.6);
@@ -258,6 +265,34 @@ class GameAdmin extends hz.Component<typeof GameAdmin> {
       this.report(actor, 'Brought ' + target.name.get() + ' here');
     } catch {
       this.report(actor, 'Could not bring that player');
+    }
+  }
+
+  private rememberReturnSpot(player: hz.Player): void {
+    if (this.returnSpots.has(player.id)) return;
+    try {
+      const pos = player.position.get();
+      this.returnSpots.set(player.id, new hz.Vec3(pos.x, pos.y, pos.z));
+    } catch {}
+  }
+
+  private sendBack(actor: hz.Player, target: hz.Player): void {
+    if (target.id === actor.id) {
+      this.report(actor, 'Pick another player to send back');
+      return;
+    }
+    const spot = this.returnSpots.get(target.id);
+    if (!spot) {
+      this.report(actor, 'No saved spot for ' + target.name.get());
+      return;
+    }
+    if (target.id === this.grabTargetId) this.stopGrab();
+    try {
+      this.movePlayer(target, new hz.Vec3(spot.x, spot.y, spot.z));
+      this.returnSpots.delete(target.id);
+      this.report(actor, 'Sent ' + target.name.get() + ' back');
+    } catch {
+      this.report(actor, 'Could not send that player back');
     }
   }
 

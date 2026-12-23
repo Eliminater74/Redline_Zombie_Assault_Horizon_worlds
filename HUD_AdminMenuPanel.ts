@@ -310,7 +310,7 @@ class HUD_AdminMenuPanel extends ui.UIComponent<typeof HUD_AdminMenuPanel> {
       || action === 'gravLow' || action === 'gravHigh' || action === 'gravReset'
       || action === 'boostKills' || action === 'boostHeadshots' || action === 'resetSavedWave'
       || action === 'resetKills' || action === 'resetHeadshots' || action === 'goLobby' || action === 'goGame'
-      || action === 'bringHere' || action === 'shrink' || action === 'grow' || action === 'resetSize'
+      || action === 'bringHere' || action === 'sendBack' || action === 'shrink' || action === 'grow' || action === 'resetSize'
       || action === 'nudgeUp' || action === 'nudgeDown' || action === 'nudgeLeft' || action === 'nudgeRight'
       || action === 'nudgeForward' || action === 'nudgeBack' || action === 'grab' || action === 'rayGrab'
       || action === 'rayPick' || action === 'dropGrab';
