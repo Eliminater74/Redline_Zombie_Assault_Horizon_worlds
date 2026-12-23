@@ -23,6 +23,12 @@ type ProximityState = {
   player: hz.Player;
   nextHeartbeatAt: number;
   heartbeatOn: boolean;
+  lastDistWrite: number;
+  lastAngleWrite: number;
+  lastUpWrite: number;
+  lastDownWrite: number;
+  lastLeftWrite: number;
+  lastRightWrite: number;
 };
 
 /**
@@ -81,6 +87,12 @@ export class HUD_ProximitySensor {
         player,
         nextHeartbeatAt: 0,
         heartbeatOn: false,
+        lastDistWrite: Number.NaN,
+        lastAngleWrite: Number.NaN,
+        lastUpWrite: Number.NaN,
+        lastDownWrite: Number.NaN,
+        lastLeftWrite: Number.NaN,
+        lastRightWrite: Number.NaN,
       });
     }
     const state = this.playerStates.get(player.id)!;
@@ -421,10 +433,10 @@ export class HUD_ProximitySensor {
       if (weightSum < 0.001) {
         const targetPos = state.isTrackingPlayer ? state.nearestPlayerPos : state.lastThreatPos;
         if (!targetPos || !state.isVisible) {
-          this.sensorUp.set(0.05, [player]);
-          this.sensorDown.set(0.05, [player]);
-          this.sensorLeft.set(0.05, [player]);
-          this.sensorRight.set(0.05, [player]);
+          state.lastUpWrite = this.writeIfChanged(this.sensorUp, state.lastUpWrite, 0.05, player);
+          state.lastDownWrite = this.writeIfChanged(this.sensorDown, state.lastDownWrite, 0.05, player);
+          state.lastLeftWrite = this.writeIfChanged(this.sensorLeft, state.lastLeftWrite, 0.05, player);
+          state.lastRightWrite = this.writeIfChanged(this.sensorRight, state.lastRightWrite, 0.05, player);
           return;
         }
         const dx = targetPos.x - playerPos.x;
@@ -446,7 +458,7 @@ export class HUD_ProximitySensor {
       }
 
       state.lastProximityDist = dist3d;
-      this.proximityDist.set(dist3d, [player]);
+      state.lastDistWrite = this.writeIfChanged(this.proximityDist, state.lastDistWrite, dist3d, player);
 
       const axes = this.lookAxes(player);
       if (!axes) return;
@@ -454,7 +466,12 @@ export class HUD_ProximitySensor {
       const forwardDot = dirX * axes.fx + dirZ * axes.fz;
       const rightDot = dirX * axes.rx + dirZ * axes.rz;
 
-      this.proximityAngle.set(Math.atan2(rightDot, forwardDot) * (180 / Math.PI), [player]);
+      state.lastAngleWrite = this.writeIfChanged(
+        this.proximityAngle,
+        state.lastAngleWrite,
+        Math.atan2(rightDot, forwardDot) * (180 / Math.PI),
+        player
+      );
 
       const fwd = Math.max(0, forwardDot);
       const bck = Math.max(0, -forwardDot);
@@ -472,12 +489,18 @@ export class HUD_ProximitySensor {
       };
 
       // Top is in front of the look direction. Left and right follow that same look.
-      this.sensorUp.set(getOpacity(fwd), [player]);
-      this.sensorDown.set(getOpacity(bck), [player]);
-      this.sensorRight.set(getOpacity(rgt), [player]);
-      this.sensorLeft.set(getOpacity(lft), [player]);
+      state.lastUpWrite = this.writeIfChanged(this.sensorUp, state.lastUpWrite, getOpacity(fwd), player);
+      state.lastDownWrite = this.writeIfChanged(this.sensorDown, state.lastDownWrite, getOpacity(bck), player);
+      state.lastRightWrite = this.writeIfChanged(this.sensorRight, state.lastRightWrite, getOpacity(rgt), player);
+      state.lastLeftWrite = this.writeIfChanged(this.sensorLeft, state.lastLeftWrite, getOpacity(lft), player);
 
     } catch (e) { }
+  }
+
+  private writeIfChanged(binding: ui.Binding<number>, last: number, next: number, player: hz.Player): number {
+    if (last === next || (Number.isFinite(last) && Math.abs(last - next) < 0.001)) return last;
+    binding.set(next, [player]);
+    return next;
   }
 
   private heartbeatWarned = false;
