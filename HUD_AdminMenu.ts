@@ -432,7 +432,7 @@ export class HUD_AdminMenu {
             this.actionButton('RAY GRAB', 'rayGrab', 'rgba(255,176,32,0.2)', '#ffb020', true),
             this.actionButton('DROP', 'dropGrab', 'rgba(255,107,107,0.22)', '#ff6b6b', true),
             ui.Text({
-              text: 'GRAB sticks the selected player to your right hand. RAY GRAB picks whoever you point at. Open the menu to drop.',
+              text: 'RAY PICK and RAY GRAB hide this menu so you can point at a player. GRAB sticks the selected player to your right hand. Open the menu to drop.',
               style: { color: 'rgba(255,255,255,0.55)', fontSize: 11, marginBottom: 6 },
             }),
             ui.Text({

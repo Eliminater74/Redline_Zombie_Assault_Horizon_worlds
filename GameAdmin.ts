@@ -64,6 +64,8 @@ class GameAdmin extends hz.Component<typeof GameAdmin> {
   private grabTargetId = -1;
   private grabOffset = new hz.Vec3(0, 0, 0);
   private grabTimer: number | null = null;
+  private rayAimTimers = new Map<number, number>();
+  private foundGrabRay: hz.Entity | undefined;
   private playerGravity = new Map<number, number>();
   private playerJumpSpeed = new Map<number, number>();
   private returnSpots = new Map<number, hz.Vec3>();
@@ -98,6 +100,7 @@ class GameAdmin extends hz.Component<typeof GameAdmin> {
       this.statusClearTimer = null;
     }
     this.stopGrab();
+    this.clearAllRayAims();
   }
 
   preStart() {
@@ -109,6 +112,7 @@ class GameAdmin extends hz.Component<typeof GameAdmin> {
     });
     this.connectCodeBlockEvent(this.entity, hz.CodeBlockEvents.OnPlayerExitWorld, (player) => {
       if (player.id === this.grabActorId || player.id === this.grabTargetId) this.stopGrab();
+      this.clearRayAim(player.id);
       this.resetAvatarScale(player);
       this.resetPlayerGravity(player);
       this.returnSpots.delete(player.id);
@@ -211,17 +215,7 @@ class GameAdmin extends hz.Component<typeof GameAdmin> {
       return;
     }
     if (action === 'rayPick' || action === 'rayGrab') {
-      const hit = this.raycastPlayer(actor);
-      if (!hit) {
-        this.report(actor, this.props.grabRay ? 'No player in the ray' : 'Point at a player, or assign GameAdmin grabRay');
-        return;
-      }
-      try { this.sendLocalBroadcastEvent(Events.adminMenuPicked, { player: actor, name: hit.name.get() }); } catch {}
-      if (action === 'rayPick') {
-        this.report(actor, 'Selected ' + hit.name.get());
-        return;
-      }
-      this.startGrab(actor, hit);
+      this.startRayAim(actor, action);
       return;
     }
 
@@ -357,34 +351,126 @@ class GameAdmin extends hz.Component<typeof GameAdmin> {
     } catch {}
   }
 
-  private raycastPlayer(actor: hz.Player): hz.Player | null {
-    let origin = actor.position.get();
-    let dir = actor.forward.get();
-    try {
-      origin = actor.rightHand.position.get();
-      const handFwd = actor.rightHand.forward.get();
-      const lenSq = handFwd.x * handFwd.x + handFwd.y * handFwd.y + handFwd.z * handFwd.z;
-      if (lenSq > 0.0001) dir = handFwd;
-    } catch {}
-    const dirLenSq = dir.x * dir.x + dir.y * dir.y + dir.z * dir.z;
-    if (dirLenSq > 0.0001) dir = dir.normalize();
+  private startRayAim(actor: hz.Player, action: string): void {
+    this.clearRayAim(actor.id);
+    this.report(actor, 'POINT AT A PLAYER');
+    try { showCallout(this.world, actor, 'POINT AT A PLAYER', 2, 'info'); } catch {}
+    let tries = 0;
+    const timer = this.async.setInterval(() => {
+      tries++;
+      const live = AccessControl.resolvePlayer(this.world, actor) ?? this.playerById(actor.id);
+      if (!live) {
+        this.clearRayAim(actor.id);
+        return;
+      }
+      // Skip the first ticks so the click pose is not used as the aim.
+      if (tries < 3) return;
+      const hit = this.raycastPlayer(live);
+      if (hit) {
+        this.clearRayAim(actor.id);
+        this.finishRayAim(live, action, hit);
+        return;
+      }
+      if (tries >= 12) {
+        this.clearRayAim(actor.id);
+        this.report(live, 'No player in the ray');
+      }
+    }, 250);
+    this.rayAimTimers.set(actor.id, timer);
+  }
 
-    try {
-      const ray = this.props.grabRay?.as(hz.RaycastGizmo);
-      if (ray) {
-        const hit = ray.raycast(origin, dir, { layerType: hz.LayerType.Player, maxDistance: 40, stopOnFirstHit: false });
-        if (hit && hit.targetType === hz.RaycastTargetType.Player && hit.target && hit.target.id !== actor.id) {
-          return AccessControl.resolvePlayer(this.world, hit.target);
+  private finishRayAim(actor: hz.Player, action: string, hit: hz.Player): void {
+    try { this.sendLocalBroadcastEvent(Events.adminMenuPicked, { player: actor, name: hit.name.get() }); } catch {}
+    if (action === 'rayPick') {
+      this.report(actor, 'Selected ' + hit.name.get());
+      return;
+    }
+    this.startGrab(actor, hit);
+  }
+
+  private clearRayAim(playerId: number): void {
+    const timer = this.rayAimTimers.get(playerId);
+    if (timer === undefined) return;
+    this.async.clearInterval(timer);
+    this.rayAimTimers.delete(playerId);
+  }
+
+  private clearAllRayAims(): void {
+    this.rayAimTimers.forEach(timer => this.async.clearInterval(timer));
+    this.rayAimTimers.clear();
+  }
+
+  private grabRayGizmo(): hz.RaycastGizmo | null {
+    const assigned = this.props.grabRay ?? this.foundGrabRay;
+    if (assigned) {
+      try {
+        const ray = assigned.as(hz.RaycastGizmo);
+        if (ray) return ray;
+      } catch {}
+    }
+    const tags = ['grabRay', 'GrabRay', 'AdminGrabRay'];
+    for (let i = 0; i < tags.length; i++) {
+      try {
+        const hits = this.world.getEntitiesWithTags([tags[i]]);
+        if (hits && hits.length > 0) {
+          this.foundGrabRay = hits[0];
+          const ray = hits[0].as(hz.RaycastGizmo);
+          if (ray) return ray;
+        }
+      } catch {}
+    }
+    return null;
+  }
+
+  private raycastPlayer(actor: hz.Player): hz.Player | null {
+    const rays = this.aimRays(actor);
+    const gizmo = this.grabRayGizmo();
+    for (let i = 0; i < rays.length; i++) {
+      const origin = rays[i].origin;
+      const dir = rays[i].dir;
+      if (gizmo) {
+        const layers = [hz.LayerType.Player, hz.LayerType.Both];
+        for (let j = 0; j < layers.length; j++) {
+          try {
+            const hit = gizmo.raycast(origin, dir, { layerType: layers[j], maxDistance: 40, stopOnFirstHit: false });
+            if (hit && hit.targetType === hz.RaycastTargetType.Player && hit.target && hit.target.id !== actor.id) {
+              const resolved = AccessControl.resolvePlayer(this.world, hit.target);
+              if (resolved) return resolved;
+            }
+          } catch {}
         }
       }
-    } catch {}
+      const cone = this.playerInLookCone(actor, origin, dir);
+      if (cone) return cone;
+    }
+    return null;
+  }
 
-    return this.playerInLookCone(actor, origin, dir);
+  private aimRays(actor: hz.Player): { origin: hz.Vec3, dir: hz.Vec3 }[] {
+    const rays: { origin: hz.Vec3, dir: hz.Vec3 }[] = [];
+    const add = (origin: hz.Vec3, dir: hz.Vec3) => {
+      const lenSq = dir.x * dir.x + dir.y * dir.y + dir.z * dir.z;
+      if (lenSq <= 0.0001) return;
+      rays.push({ origin, dir: dir.normalize() });
+    };
+    try {
+      add(actor.head.position.get(), actor.head.forward.get());
+    } catch {}
+    try {
+      const body = actor.position.get();
+      const hand = actor.rightHand.position.get();
+      const dx = hand.x - body.x, dy = hand.y - body.y, dz = hand.z - body.z;
+      if (dx * dx + dy * dy + dz * dz <= 9) add(hand, actor.rightHand.forward.get());
+    } catch {}
+    try {
+      add(actor.position.get(), actor.forward.get());
+    } catch {}
+    return rays;
   }
 
   private playerInLookCone(actor: hz.Player, origin: hz.Vec3, dir: hz.Vec3): hz.Player | null {
     let best: hz.Player | null = null;
-    let bestScore = 0.92;
+    let bestScore = 0.88;
     let serverId = -1;
     try { serverId = this.world.getServerPlayer().id; } catch {}
     try {
