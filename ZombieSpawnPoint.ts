@@ -39,9 +39,18 @@ class ZombieSpawnPoint extends hz.Component<typeof ZombieSpawnPoint> {
     if (!spawnLocations.includes(this.entity)) {
       spawnLocations.push(this.entity);
     }
+  }
 
-    // Repeatedly process spawn queue
+  private startQueueLoop(): void {
+    if (this.queueInterval !== null) return;
     this.queueInterval = this.async.setInterval(() => this.processQueue(), QUEUE_TICK_MS);
+  }
+
+  private stopQueueLoopIfIdle(): void {
+    if (this.zombieQueue.length > 0) return;
+    if (this.queueInterval === null) return;
+    this.async.clearInterval(this.queueInterval);
+    this.queueInterval = null;
   }
 
   // HORIZON BUG WORKAROUND: Timer/Interval race conditions after destroy — cancel all timers in cleanup().
@@ -77,6 +86,7 @@ class ZombieSpawnPoint extends hz.Component<typeof ZombieSpawnPoint> {
       // Use entity.id (bigint) for reliable identity checks.
       if (!this.zombieQueue.find(item => item.zombie.id === data.zombie.id)) {
          this.zombieQueue.push(data);
+         this.startQueueLoop();
          this.processQueue();
       }
     }
@@ -86,7 +96,10 @@ class ZombieSpawnPoint extends hz.Component<typeof ZombieSpawnPoint> {
    * Safely spawn the next zombie in the queue.
    */
   private processQueue(): void {
-    if (this.zombieQueue.length === 0) return;
+    if (this.zombieQueue.length === 0) {
+      this.stopQueueLoopIfIdle();
+      return;
+    }
 
     const now = Date.now();
     if (now - this.lastSpawnTime < MIN_SPAWN_INTERVAL_MS) return;
@@ -107,7 +120,10 @@ class ZombieSpawnPoint extends hz.Component<typeof ZombieSpawnPoint> {
     this.zombieQueue.shift();
 
     // FIX: Skip processing if zombie entity is invalid
-    if (!isValid) return;
+    if (!isValid) {
+      this.stopQueueLoopIfIdle();
+      return;
+    }
 
     try {
         // Move zombie to spawn point
@@ -148,6 +164,7 @@ class ZombieSpawnPoint extends hz.Component<typeof ZombieSpawnPoint> {
         }, 200);
         this.pendingReviveTimers.push(reviveTimer);
     } catch (e) { /* Ignore entity errors */ }
+    this.stopQueueLoopIfIdle();
   }
 
   /**
