@@ -163,6 +163,16 @@ class ZombieUpdateManager extends hz.Component<typeof ZombieUpdateManager> {
 
         isInitialized = true;
 
+        // Clients still keep the live-zombie registry for gun hits, knife hits, and phone aim.
+        // Only the server runs the AI tick.
+        let onServer = false;
+        try {
+            onServer = this.world.getLocalPlayer().id === this.world.getServerPlayer().id;
+        } catch (e) {
+            onServer = false;
+        }
+        if (!onServer) return;
+
         // Connect the SINGLE frame update hook
         // This replaces 15+ individual hooks with just one
         this.connectLocalBroadcastEvent(hz.World.onUpdate, this.onFrameUpdate.bind(this));

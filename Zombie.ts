@@ -374,6 +374,9 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
    * Splits logic into "Body" (Movement/Anim - High Freq) and "Brain" (Logic - Low Freq).
    */
   public update(): void {
+    // AI runs on the server. Clients keep the registry for hits and aim assist.
+    if (!this.isServer()) return;
+
     // 1. VALIDATION
     try {
         if (!this.entity.isValidReference.get()) {
@@ -976,8 +979,8 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
     // =========================================================================
     // OPTIMIZATION: Register with centralized update manager
     // =========================================================================
-    // This zombie will now receive update() calls from ZombieUpdateManager
-    // instead of having its own hz.World.onUpdate listener.
+    // Every machine keeps this live id for gun hits, knife hits, and phone aim.
+    // Only the server manager ticks update().
     // =========================================================================
     registerZombie(this);
   }
