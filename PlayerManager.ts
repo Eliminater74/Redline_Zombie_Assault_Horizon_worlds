@@ -105,6 +105,9 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
   private playerListTimer: number | null = null;
   private playerSnapshotTimer: number | null = null;
   private statFlushTimer: number | null = null;
+  /** Last wave/streak values already written to the boards. Kills reuse sendPlayerStats. */
+  private lastBoardWave = new Map<number, number>();
+  private lastBoardStreak = new Map<number, number>();
 
   // COMBO SYSTEM (Restored)
   private playerLastKillTime = new Map<number, number>();
@@ -208,6 +211,8 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
   private clearPlayerState(player: hz.Player): void {
     this.playerHealth.delete(player.id);
     playerHealthMap.delete(player.id);
+    this.lastBoardWave.delete(player.id);
+    this.lastBoardStreak.delete(player.id);
   }
 
   // HORIZON BUG WORKAROUND: Timer/Interval race conditions after destroy — cancel all timers in cleanup().
@@ -299,6 +304,8 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     this.world.getPlayers().forEach(player => {
       if (player.id === serverId) return;
       this.savedStats.resetPlayer(player);
+      this.lastBoardWave.delete(player.id);
+      this.lastBoardStreak.delete(player.id);
       this.sendPlayerStats(player);
     });
   }
@@ -454,16 +461,17 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
       const wavesSurvived = this.savedStats.wavesSurvived.get(player.id) ?? 0;
 
       // SYNC: Ensure Leaderboard reflects Persistence (Fixes blank boards after reset)
-      // We use 'false' to only update if our local record is higher than the board's record
-      if (highestWave > 0) {
+      // Skip the write when this player already sent the same wave or streak.
+      if (highestWave > 0 && this.lastBoardWave.get(player.id) !== highestWave) {
+          this.lastBoardWave.set(player.id, highestWave);
           this.sendLocalBroadcastEvent(Events.updateLeaderboard, {
               player,
               stat: 'wave',
               value: highestWave
           });
-          // this.world.leaderboards.setScoreForPlayer(GameConfig.LEADERBOARD_WAVE, player, highestWave, false);
       }
-      if (bestStreak > 0) {
+      if (bestStreak > 0 && this.lastBoardStreak.get(player.id) !== bestStreak) {
+          this.lastBoardStreak.set(player.id, bestStreak);
           this.sendLocalBroadcastEvent(Events.updateLeaderboard, {
               player,
               stat: 'streak',
@@ -1294,6 +1302,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     PersistenceManager.resetWaveOnly(this.world, player);
     PersistenceManager.blockWaveSave(player.id);
     this.savedStats.highestWave.set(player.id, 0);
+    this.lastBoardWave.delete(player.id);
     this.sendPlayerStats(player);
     console.log(`[PlayerManager] Saved wave wiped for ${player.name.get()}`);
   }
