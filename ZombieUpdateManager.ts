@@ -1,4 +1,5 @@
 import * as hz from 'horizon/core';
+import { Events } from 'Events';
 
 /**
  * ============================================================================
@@ -35,6 +36,8 @@ export interface IUpdatable {
     getAimPoint?(): hz.Vec3 | null;
     /** Optional check: true when the id is this zombie body or one of its colliders. */
     ownsEntity?(id: bigint): boolean;
+    /** Optional gunshot hearing. The manager fans one server shot out to live zombies. */
+    hearGunshot?(data: { pos: hz.Vec3, seq?: number }): void;
 }
 
 // ============================================================================
@@ -173,6 +176,9 @@ class ZombieUpdateManager extends hz.Component<typeof ZombieUpdateManager> {
         }
         if (!onServer) return;
 
+        // One gunshot listener for the whole pack. Each zombie used to subscribe on its own.
+        this.connectNetworkBroadcastEvent(Events.gunshot, this.onGunshot.bind(this));
+
         // Connect the SINGLE frame update hook
         // This replaces 15+ individual hooks with just one
         this.connectLocalBroadcastEvent(hz.World.onUpdate, this.onFrameUpdate.bind(this));
@@ -200,6 +206,14 @@ class ZombieUpdateManager extends hz.Component<typeof ZombieUpdateManager> {
      * The overhead of iterating a Map is negligible compared to
      * the cost of N separate event dispatches.
      */
+    private onGunshot(data: { pos: hz.Vec3, seq?: number }): void {
+        zombieRegistry.forEach((zombie) => {
+            try {
+                if (zombie.hearGunshot) zombie.hearGunshot(data);
+            } catch (e) { /* skip broken zombie */ }
+        });
+    }
+
     private onFrameUpdate(): void {
         // Collect IDs to evict after iteration (can't mutate Map during forEach)
         const toEvict: bigint[] = [];

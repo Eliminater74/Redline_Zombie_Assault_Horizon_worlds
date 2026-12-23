@@ -254,7 +254,6 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
     this.connectNetworkEvent(this.entity, Events.hitZombie, this.hitZombie.bind(this));
     this.connectNetworkBroadcastEvent(Events.zombieHitAnim, this.zombieHitAnim.bind(this));
     this.connectNetworkBroadcastEvent(Events.zombieDeath, this.zombieDeath.bind(this));
-    this.connectNetworkBroadcastEvent(Events.gunshot, this.onGunshot.bind(this));
     // AMMO SOUND AWARENESS: Ammo pickups make noise — nearby zombies investigate the position.
     this.connectLocalBroadcastEvent(Events.ammoPickedUp, this.onAmmoPickedUp.bind(this));
 
@@ -278,7 +277,7 @@ class Zombie extends hz.Component<typeof Zombie> implements IUpdatable {
   // AI: SOUND AWARENESS
   // ============================================================================
 
-  private onGunshot(data: { pos: hz.Vec3, seq?: number }): void {
+  public hearGunshot(data: { pos: hz.Vec3, seq?: number }): void {
     if (!this.alive || !this.isServer()) return;
     if (data.seq !== undefined && data.seq <= this.lastProcessedGunshotSeq) return;
     if (data.seq !== undefined) this.lastProcessedGunshotSeq = data.seq;
