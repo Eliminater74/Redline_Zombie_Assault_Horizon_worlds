@@ -67,7 +67,7 @@ This release adds the match-flow and HUD work after v27.1.0: wave intro and reca
 - Add a second Custom UI for the admin tools. Set it to Screen Overlay, Interactive, Blocking. Attach `HUD_AdminMenuPanel`. Assign that entity to HUD `adminMenuPanel` and PlayerManager `adminMenuPanel`. Match the gameplay HUD scale, currently `0.53, 0.50, 0.39`. Leave that Custom UI Width and Height at 500. The panel stays hidden until an admin or mod opens it.
 - Create a Variable Group named `WorldData` and add it to this world. Inside it, create World Persistent Variable `statsEpoch` as Number, initial value 0. Create World Persistent Variable `jokeTargetList` as Object and leave it empty. Create World Persistent Variable `banList` as Object and leave it empty. Create World Persistent Variable `modList` as Object and leave it empty. `PlayerData:statsEpoch` is a Number on each player, also start at 0.
 - Place a Raycast Gizmo for admin grab. Set Collide With to Players or Both. Assign that gizmo to GameAdmin `grabRay`. RAY PICK and RAY GRAB still try a look-cone fallback if the gizmo is empty.
-- Assign `Admin: Spawn_Jail` to PlayerManager `jailSpawn` and `Admin: Spawn_Banned` to PlayerManager `bannedSpawn`.
+- Keep the hold-room spawns named `Admin: Spawn_Jail` and `Admin: Spawn_Banned`. PlayerManager finds those gizmos by name. That script has no extra editor slots for them.
 
 ### In-world changelog sign
 - `Changelog.ts` lists one player note per line for v27.1.1.

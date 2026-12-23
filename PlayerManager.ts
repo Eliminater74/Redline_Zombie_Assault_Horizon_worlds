@@ -38,10 +38,6 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     spawnPoint10: { type: hz.PropTypes.Entity },
     deadSpawn: { type: hz.PropTypes.Entity },
     lobbySpawn: { type: hz.PropTypes.Entity }, // New Lobby Spawn
-    // Jail Time room. Kick and jail go here. Assign Admin: Spawn_Jail.
-    jailSpawn: { type: hz.PropTypes.Entity },
-    // Banned room. Bans go here. Assign Admin: Spawn_Banned.
-    bannedSpawn: { type: hz.PropTypes.Entity },
     HUD: { type: hz.PropTypes.Entity },
     // Optional. The separate Admin Menu Custom UI. The joke list is sent here too.
     adminMenuPanel: { type: hz.PropTypes.Entity },
@@ -72,6 +68,8 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
   private kickedIds = new Set<number>();
   private holdTimer: number | null = null;
   private warnedMissingHoldSpawn = false;
+  private jailHoldSpawn: hz.Entity | undefined;
+  private bannedHoldSpawn: hz.Entity | undefined;
   private playerKills = new Map<number, number>(); // Track kills by ID
   private playerBestStreak = new Map<number, number>();
   private playerWavesSurvived = new Map<number, number>();
@@ -216,6 +214,8 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
         this.loadModList();
         this.async.setTimeout(() => this.sendModList(), 2000);
         this.startHoldTimer();
+        this.findHoldSpawns();
+        this.async.setTimeout(() => this.findHoldSpawns(), 2000);
     }
     
     this.setupEvents();
@@ -1028,11 +1028,81 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     return "YOU ARE BANNED FROM THIS WORLD";
   }
 
+  private findHoldSpawns(): void {
+    this.jailHoldSpawn = this.findNamedHoldSpawn(true);
+    this.bannedHoldSpawn = this.findNamedHoldSpawn(false);
+    if (this.jailHoldSpawn) console.log("[PlayerManager] Jail Time spawn found");
+    else console.warn("[PlayerManager] Could not find Admin: Spawn_Jail");
+    if (this.bannedHoldSpawn) console.log("[PlayerManager] Banned spawn found");
+    else console.warn("[PlayerManager] Could not find Admin: Spawn_Banned");
+  }
+
+  private findNamedHoldSpawn(jail: boolean): hz.Entity | undefined {
+    const tags = jail
+      ? ['Spawn_Jail', 'Admin: Spawn_Jail', 'jailSpawn']
+      : ['Spawn_Banned', 'Admin: Spawn_Banned', 'bannedSpawn'];
+    for (let i = 0; i < tags.length; i++) {
+      try {
+        const hits = this.world.getEntitiesWithTags([tags[i]]);
+        if (hits && hits.length > 0) return hits[0];
+      } catch {}
+    }
+    const needles = jail ? ['spawn_jail', 'jailspawn'] : ['spawn_banned', 'bannedspawn'];
+    const seen: string[] = [];
+    const seeds: (hz.Entity | undefined)[] = [
+      this.entity, this.props.lobbySpawn, this.props.deadSpawn, this.props.HUD, this.props.adminMenuPanel,
+      this.props.startButton, this.props.spawnPoint1, this.props.quitTrigger,
+    ];
+    for (let i = 0; i < seeds.length; i++) {
+      const found = this.searchHoldSpawnTree(seeds[i], needles, seen);
+      if (found) return found;
+    }
+    return undefined;
+  }
+
+  private searchHoldSpawnTree(seed: hz.Entity | undefined, needles: string[], seen: string[]): hz.Entity | undefined {
+    if (!seed) return undefined;
+    let root = seed;
+    try {
+      let parent = root.parent.get();
+      let guard = 0;
+      while (parent && guard < 32) {
+        root = parent;
+        parent = root.parent.get();
+        guard++;
+      }
+    } catch {}
+    return this.walkHoldSpawn(root, needles, seen, 0);
+  }
+
+  private walkHoldSpawn(entity: hz.Entity, needles: string[], seen: string[], depth: number): hz.Entity | undefined {
+    if (!entity || depth > 40) return undefined;
+    let id = '';
+    try { id = String(entity.id); } catch { return undefined; }
+    if (seen.indexOf(id) !== -1) return undefined;
+    seen.push(id);
+    try {
+      const name = (entity.name.get() || '').toLowerCase().replace(/\s+/g, '');
+      for (let i = 0; i < needles.length; i++) {
+        if (name.indexOf(needles[i]) !== -1) return entity;
+      }
+    } catch {}
+    try {
+      const kids = entity.children.get() || [];
+      for (let i = 0; i < kids.length; i++) {
+        const found = this.walkHoldSpawn(kids[i], needles, seen, depth + 1);
+        if (found) return found;
+      }
+    } catch {}
+    return undefined;
+  }
+
   private holdSpawnFor(player: hz.Player): hz.Entity | undefined {
+    if (!this.jailHoldSpawn || !this.bannedHoldSpawn) this.findHoldSpawns();
     const hold = this.activeHold(player);
     const jail = this.kickedIds.has(player.id) || (hold !== null && hold.kind === 'jail');
-    const first = jail ? this.props.jailSpawn : this.props.bannedSpawn;
-    const second = jail ? this.props.bannedSpawn : this.props.jailSpawn;
+    const first = jail ? this.jailHoldSpawn : this.bannedHoldSpawn;
+    const second = jail ? this.bannedHoldSpawn : this.jailHoldSpawn;
     if (first) return first;
     if (second) {
       if (!this.warnedMissingHoldSpawn) {
@@ -1042,7 +1112,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
       return second;
     }
     if (!this.warnedMissingHoldSpawn) {
-      console.warn("[PlayerManager] Assign jailSpawn and bannedSpawn. Falling back to lobby.");
+      console.warn("[PlayerManager] Could not find Spawn_Jail or Spawn_Banned. Falling back to lobby.");
       this.warnedMissingHoldSpawn = true;
     }
     return this.props.lobbySpawn;

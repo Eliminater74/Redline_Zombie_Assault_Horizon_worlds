@@ -12,9 +12,10 @@ Player-facing changelog and notes signs stay silent about staff tools.
 
 ## Editor setup
 
-- Assign `Admin: Spawn_Jail` on `PlayerManager` as `jailSpawn`.
-- Assign `Admin: Spawn_Banned` on `PlayerManager` as `bannedSpawn`.
-- If a spawn is empty, the other cell is used, then the lobby.
+- Keep the spawn gizmos named `Admin: Spawn_Jail` and `Admin: Spawn_Banned`.
+  PlayerManager finds them by those names. There is no editor slot for
+  them, because that script is already at the property limit.
+- If a spawn cannot be found, the other cell is used, then the lobby.
 - Keep `WorldData:banList` as an Object. Old `{ names: [] }` bans still
   load as permanent bans.
 
