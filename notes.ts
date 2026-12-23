@@ -40,6 +40,7 @@ class Notes extends hz.Component<typeof Notes> {
     "• Waves fill in without sitting at 0 / 0. A new zombie starts walking shortly after it appears.",
     "• Your best kill streak is saved. Chain kills within 4 seconds to raise it.",
     "• The clock starts on Eastern time. Step on the lobby clock pad to change your zone.",
+    "• Ammo pickups stay on your stats and the Most Ammo leaderboard.",
     "• Gold speed balls sit just above the zombie floor. Walk into one the same way you pick up ammo.",
     "• A speed ball lasts 2 minutes. Grabbing another refreshes it. It disappears for everyone.",
     "• Build v27.1.2. TypeScript 4.7.4. These are known Horizon bugs being worked around.",

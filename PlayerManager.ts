@@ -80,6 +80,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
   /** Wave number the snapshot belongs to. Skip/reset must not feed a later recap. */
   private recapWave = 0;
   private playerAmmo = new Map<number, number>(); // Track lifetime ammo pickups by ID
+  private countedAmmoBoxes = new Set<string>();
   private playerVisits = new Map<number, number>(); // Track visits by ID
   private playerHighestWave = new Map<number, number>(); // Track highest wave by ID
   private processedZombieDeathSeq = new Map<string, number>();
@@ -239,7 +240,12 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     const headshots = this.playerHeadshots.get(player.id);
     if (headshots !== undefined) PersistenceManager.saveHeadshots(this.world, player, headshots);
     const ammo = this.playerAmmo.get(player.id);
-    if (ammo !== undefined) PersistenceManager.saveAmmo(this.world, player, ammo);
+    if (ammo !== undefined) {
+      const storedAmmo = PersistenceManager.readAmmo(this.world, player);
+      const keepAmmo = Math.max(ammo, storedAmmo);
+      this.playerAmmo.set(player.id, keepAmmo);
+      PersistenceManager.saveAmmo(this.world, player, keepAmmo);
+    }
     this.dirtyStatIds.delete(player.id);
   }
 
@@ -347,7 +353,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
     this.connectLocalBroadcastEvent(Events.globalStatsReset, this.onGlobalStatsReset.bind(this));
 
     // NEW: Listen for ammo pickups for the MostAmmo leaderboard
-    this.connectLocalBroadcastEvent(Events.ammoPickedUp, this.onAmmoPickedUp.bind(this));
+    this.connectNetworkBroadcastEvent(Events.requestAmmoPickup, this.onAmmoPickedUp.bind(this));
     this.connectLocalBroadcastEvent(Events.speedPickedUp, this.onSpeedPickedUp.bind(this));
     this.connectNetworkBroadcastEvent(Events.requestSpeedBoost, this.onSpeedPickedUp.bind(this));
     this.connectLocalBroadcastEvent(Events.adminSpeedArm, this.onAdminSpeedArm.bind(this));
@@ -573,20 +579,41 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
       }
   }
 
-  onAmmoPickedUp(data: { player: hz.Player }): void {
+  onAmmoPickedUp(data: { player: hz.Player, id?: string }): void {
       if (!this.isServer()) return;
-      const pid = data.player.id;
-      const current = this.playerAmmo.get(pid) ?? 0;
+      const player = AccessControl.resolvePlayer(this.world, data.player);
+      if (!player) return;
+      const boxId = (data.id ?? '').trim();
+      if (boxId) {
+        if (this.countedAmmoBoxes.has(boxId)) return;
+        this.countedAmmoBoxes.add(boxId);
+      }
+      const stored = PersistenceManager.readAmmo(this.world, player);
+      const current = Math.max(this.playerAmmo.get(player.id) ?? 0, stored);
       const newCount = current + 1;
-      this.playerAmmo.set(pid, newCount);
-      this.markStatsDirty(data.player);
+      this.playerAmmo.set(player.id, newCount);
+      this.markStatsDirty(player);
       this.sendLocalBroadcastEvent(Events.updateLeaderboard, {
-          player: data.player,
+          player,
           stat: 'ammo',
           value: newCount,
       });
       // Refresh this player's HUD stats panel immediately.
-      this.sendPlayerStats(data.player);
+      this.sendPlayerStats(player);
+  }
+
+  private loadAmmoStat(player: hz.Player): void {
+    const savedAmmo = PersistenceManager.readAmmo(this.world, player);
+    const current = this.playerAmmo.get(player.id) ?? 0;
+    const keep = Math.max(current, savedAmmo);
+    this.playerAmmo.set(player.id, keep);
+    if (keep > 0) {
+      this.sendLocalBroadcastEvent(Events.updateLeaderboard, {
+        player,
+        stat: 'ammo',
+        value: keep,
+      });
+    }
   }
 
   /**
@@ -1599,6 +1626,7 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
         }
     });
     this.sendNetworkBroadcastEvent(Events.endGame, {});
+    this.countedAmmoBoxes.clear();
     this.clearSecondWindHud();
     this.playing = false;
     setMatchPlaying(false);
@@ -1891,17 +1919,12 @@ class PlayerManager extends hz.Component<typeof PlayerManager> {
         } catch(e) { console.warn("Failed to load headshots", e); }
         
         try {
-            const savedAmmo = this.world.persistentStorage.getPlayerVariable<number>(player, GameConfig.AMMO_KEY);
-            if (savedAmmo !== undefined && savedAmmo !== null) {
-                this.playerAmmo.set(player.id, savedAmmo);
-                this.pendingTimers.push(this.async.setTimeout(() => {
-                    this.sendLocalBroadcastEvent(Events.updateLeaderboard, {
-                        player,
-                        stat: 'ammo',
-                        value: savedAmmo,
-                    });
-                }, 1400));
-            }
+            this.loadAmmoStat(player);
+            // Horizon can return 0 before the saved ammo total is ready. Read again.
+            this.pendingTimers.push(this.async.setTimeout(() => {
+                this.loadAmmoStat(player);
+                this.sendPlayerStats(player);
+            }, 1400));
         } catch(e) { console.warn("Failed to load ammo", e); }
 
         try {

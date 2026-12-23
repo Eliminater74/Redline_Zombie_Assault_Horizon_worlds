@@ -101,7 +101,10 @@ class AmmoBox extends hz.Component<typeof AmmoBox> {
 
     this.sendNetworkEvent(player, Events.giveAmmo, {});
 
-    // Notify server-side tracking for the ammo leaderboard.
+    // The server counts the pickup even if this box script ran on a client.
+    try {
+      this.sendNetworkBroadcastEvent(Events.requestAmmoPickup, { player, id: this.entity.id.toString() });
+    } catch {}
     if (this.isServer()) {
       this.sendLocalBroadcastEvent(Events.ammoPickedUp, { player });
     }

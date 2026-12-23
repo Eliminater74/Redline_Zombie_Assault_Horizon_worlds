@@ -23,6 +23,7 @@ A wave-based zombie survival game built in [Meta Horizon Worlds](https://www.met
 - **Gun and walking** — the gun fires only while it is held. Walking is free again.
 - **Lobby HUD** — YOUR STATS and the clock sit clear of the lobby signs.
 - **Proximity heartbeat** — the pulse plays on you and gets louder as a zombie closes in.
+- **Ammo pickups** — collected boxes stay on your stats and the Most Ammo leaderboard.
 - **Changelog and notes signs** — v27.1.2 notes play page by page, 5 notes at a time.
 
 ## What's New — v27.1.1

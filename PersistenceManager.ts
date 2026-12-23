@@ -280,11 +280,28 @@ export class PersistenceManager {
     } catch(e) {}
   }
 
+  static readAmmo(world: hz.World, player: hz.Player): number {
+    try {
+      const stored = world.persistentStorage.getPlayerVariable<number>(player, GameConfig.AMMO_KEY);
+      return typeof stored === 'number' && stored > 0 ? stored : 0;
+    } catch {
+      return 0;
+    }
+  }
+
   static saveAmmo(world: hz.World, player: hz.Player, totalAmmo: number) {
     if (!player || !player.isValidReference.get()) return;
     try {
+      const stored = this.readAmmo(world, player);
+      if (totalAmmo < stored) {
+        console.warn(`[Persistence] Kept ammo for ${player.name.get()}: stored ${stored}, refused ${totalAmmo}`);
+        if (world.leaderboards && stored > 0) {
+          world.leaderboards.setScoreForPlayer(GameConfig.LEADERBOARD_AMMO, player, stored, false);
+        }
+        return;
+      }
       if (world.leaderboards) {
-        world.leaderboards.setScoreForPlayer(GameConfig.LEADERBOARD_AMMO, player, totalAmmo, true);
+        world.leaderboards.setScoreForPlayer(GameConfig.LEADERBOARD_AMMO, player, totalAmmo, false);
       }
       world.persistentStorage.setPlayerVariable(player, GameConfig.AMMO_KEY, totalAmmo);
     } catch (e) {

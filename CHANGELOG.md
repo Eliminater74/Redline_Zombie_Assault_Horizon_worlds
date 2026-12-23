@@ -13,6 +13,7 @@ This release bumps the world after v27.1.1. Players get a small floor-plan chang
 - **Gun fire and movement.** The gameplay HUD no longer takes the trigger, so the gun only fires while it is held and walking is not taken by the overlay.
 - **Lobby HUD spacing.** YOUR STATS and the clock sit clear of the lobby signs.
 - **Proximity heartbeat.** The pulse plays on the player. Volume rises as the zombie closes in and drops as it moves away.
+- **Ammo pickups stick.** A collected box now counts on the server even if the box script ran on a client. Saved ammo and the MostAmmo board no longer drop when a join read comes back empty or low.
 
 ### In-world signs
 - `Changelog.ts` lists one player note per line for v27.1.2.

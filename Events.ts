@@ -85,6 +85,8 @@ export const Events = {
   // The player who used the admin health button. Server fills them to 100%.
   adminHeal: new hz.LocalEvent<{ player: hz.Player, actor?: hz.Player }>('adminHeal'),
   ammoPickedUp: new hz.LocalEvent<{ player: hz.Player }>('ammoPickedUp'),
+  // Client or server. The server counts the pickup for MostAmmo and saved stats.
+  requestAmmoPickup: new hz.NetworkEvent<{ player: hz.Player, id?: string }>('requestAmmoPickup'),
   speedPickedUp: new hz.LocalEvent<{ player: hz.Player }>('speedPickedUp'),
   // Client or server. The server starts the 2 minute timer.
   requestSpeedBoost: new hz.NetworkEvent<{ player: hz.Player }>('requestSpeedBoost'),

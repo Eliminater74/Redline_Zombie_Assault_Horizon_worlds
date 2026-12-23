@@ -29,6 +29,7 @@ class Changelog extends hz.Component<typeof Changelog> {
     "• The gun fires only while you hold it. Walking is free again.",
     "• YOUR STATS and the clock sit clear of the lobby signs.",
     "• A heartbeat plays when a zombie is close. It gets louder as the zombie gets nearer.",
+    "• Ammo pickups stay on your stats and the Most Ammo leaderboard.",
     "• Each wave starts with a WAVE card. Boss waves also show the name and trait.",
     "• A cleared wave shows the time, your kills, and your headshots.",
     "• Any player can step on the start pad to begin. Join during a match and you enter next wave.",

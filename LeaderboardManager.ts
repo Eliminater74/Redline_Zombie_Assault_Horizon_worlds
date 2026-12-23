@@ -76,6 +76,7 @@ class LeaderboardManager extends hz.Component<typeof LeaderboardManager> {
               break;
           case 'ammo':
               boardName = this.props.ammoLeaderboardName;
+              forceUpdate = false; // Lifetime pickups only move up, except a reset that writes 0 with force.
               break;
           case 'wave':
               boardName = this.props.waveLeaderboardName;
