@@ -64,6 +64,7 @@ export class GunController extends hz.Component<typeof GunController> {
   private shootConnected = false;
   private reloadConnected = false;
   private nextShotAllowedAt = 0;
+  private aimLocked = false;
 
   handedness = true;
   weapon!: WeaponData;
@@ -145,6 +146,7 @@ export class GunController extends hz.Component<typeof GunController> {
     this.connectNetworkEvent(this.owner, Events.giveAmmo, this.giveAmmo.bind(this));
     this.connectNetworkEvent(this.owner, Events.fillGun, this.adminBoostAmmo.bind(this));
     this.connectNetworkEvent(this.owner, Events.refillGun, this.refillAmmo.bind(this));
+    this.connectNetworkBroadcastEvent(Events.adminAiming, this.onAdminAiming.bind(this));
     this.connectNetworkEvent(this.owner, Events.applySpeedBoost, (data: { boosted: boolean, seconds?: number }) => {
       try {
         this.owner.locomotionSpeed.set(data.boosted ? 8 : 4.5);
@@ -191,7 +193,7 @@ export class GunController extends hz.Component<typeof GunController> {
       const grabbable = this.entity.as(hz.GrabbableEntity);
       const attachable = this.entity.as(hz.AttachableEntity);
       if (grabbable && attachable) {
-        grabbable.setWhoCanGrab([this.owner]);
+        grabbable.setWhoCanGrab(this.aimLocked ? [] : [this.owner]);
         attachable.attachToPlayer(this.owner, hz.AttachablePlayerAnchor.Torso);
         ok = true;
       }
@@ -254,6 +256,22 @@ export class GunController extends hz.Component<typeof GunController> {
     });
   }
 
+  private onAdminAiming(data: { playerId: number, aiming: boolean }): void {
+    if (!this.owner || data.playerId !== this.owner.id) return;
+    this.aimLocked = !!data.aiming;
+    this.applyGrabLock();
+    if (this.aimLocked && this.physicallyHeld) this.letGo();
+  }
+
+  private applyGrabLock(): void {
+    try {
+      const grabbable = this.entity.as(hz.GrabbableEntity);
+      if (!grabbable) return;
+      if (this.aimLocked) grabbable.setWhoCanGrab([]);
+      else if (this.isOwnerValid()) grabbable.setWhoCanGrab([this.owner]);
+    } catch {}
+  }
+
   // -----------------------------------
   ownership(player: hz.Player) {
     this.props.rayBullet?.owner.set(player);
@@ -267,6 +285,10 @@ export class GunController extends hz.Component<typeof GunController> {
 
   // -----------------------------------
   grab(isRight: boolean) {
+    if (this.aimLocked) {
+      this.letGo();
+      return;
+    }
     this.physicallyHeld = true;
     const attachable = this.entity.as(hz.AttachableEntity);
     if (attachable) {
@@ -330,7 +352,7 @@ export class GunController extends hz.Component<typeof GunController> {
   }
 
   triggerDown() {
-    if (!this.holding) return;
+    if (this.aimLocked || !this.holding) return;
 
     this.firing = true; // Always enable auto-fire loop
 

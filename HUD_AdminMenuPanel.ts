@@ -211,6 +211,11 @@ class HUD_AdminMenuPanel extends ui.UIComponent<typeof HUD_AdminMenuPanel> {
       try { active = this.isGesture(p); } catch { active = false; }
       const wasActive = this.gestureWasActive.get(id) ?? false;
       const lastToggle = this.lastGestureToggle.get(id) ?? 0;
+      // Aiming hides the buttons. A hand near the head must not reopen the menu.
+      if (this.aimingIds.indexOf(id) !== -1) {
+        this.gestureWasActive.set(id, active);
+        return;
+      }
       if (active && !wasActive && now - lastToggle >= 800) {
         this.lastGestureToggle.set(id, now);
         this.toggleMenu(p);
@@ -263,6 +268,7 @@ class HUD_AdminMenuPanel extends ui.UIComponent<typeof HUD_AdminMenuPanel> {
     this.applyMenuRole(player);
     this.menu.tab.set('match', [player]);
     this.menu.visible.set(true, [player]);
+    this.menu.aiming.set(false, [player]);
     this.menu.status.set('', [player]);
     this.menu.debugLabel.set(this.debugOnIds.has(player.id) ? 'DEBUG ON' : 'DEBUG OFF', [player]);
     this.menu.saved.set([], [player]);
@@ -300,8 +306,10 @@ class HUD_AdminMenuPanel extends ui.UIComponent<typeof HUD_AdminMenuPanel> {
     this.savedPage.delete(player.id);
     this.modsPage.delete(player.id);
     this.heldPage.delete(player.id);
+    this.setAimLock(player, false);
     if (this.menu) {
       this.menu.visible.set(false, [player]);
+      this.menu.aiming.set(false, [player]);
       this.menu.online.set([], [player]);
       this.menu.saved.set([], [player]);
       this.menu.banned.set([], [player]);
@@ -317,6 +325,7 @@ class HUD_AdminMenuPanel extends ui.UIComponent<typeof HUD_AdminMenuPanel> {
     if (!this.pressOnce(player)) return;
     if (!this.canUseAdminMenu(player) || !this.menu) return;
     if (this.openIds.indexOf(player.id) === -1) return;
+    if (this.aimingIds.indexOf(player.id) !== -1) return;
     if ((tab === 'tools' || tab === 'self' || tab === 'mods' || tab === 'move') && !this.isAdminPlayer(player)) return;
     this.menu.tab.set(tab, [player]);
     this.menu.status.set('', [player]);
@@ -328,6 +337,7 @@ class HUD_AdminMenuPanel extends ui.UIComponent<typeof HUD_AdminMenuPanel> {
     if (!this.pressOnce(player)) return;
     if (!this.canUseAdminMenu(player) || !this.menu) return;
     if (this.openIds.indexOf(player.id) === -1) return;
+    if (this.aimingIds.indexOf(player.id) !== -1) return;
     if (list === 'online') this.onlinePage.set(player.id, (this.onlinePage.get(player.id) ?? 0) + dir);
     else if (list === 'saved') this.savedPage.set(player.id, (this.savedPage.get(player.id) ?? 0) + dir);
     else if (list === 'mods') this.modsPage.set(player.id, (this.modsPage.get(player.id) ?? 0) + dir);
@@ -339,6 +349,7 @@ class HUD_AdminMenuPanel extends ui.UIComponent<typeof HUD_AdminMenuPanel> {
     if (!this.pressOnce(player)) return;
     if (!this.canUseAdminMenu(player) || !this.menu) return;
     if (this.openIds.indexOf(player.id) === -1) return;
+    if (this.aimingIds.indexOf(player.id) !== -1) return;
     this.selectedNames.set(player.id, name);
     this.menu.selectedName.set(name, [player]);
     this.menu.status.set('Selected ' + name, [player]);
@@ -376,6 +387,7 @@ class HUD_AdminMenuPanel extends ui.UIComponent<typeof HUD_AdminMenuPanel> {
     if (!this.pressOnce(player)) return;
     if (!this.canUseAdminMenu(player) || !this.menu) return;
     if (this.openIds.indexOf(player.id) === -1) return;
+    if (this.aimingIds.indexOf(player.id) !== -1 && action !== 'cancelAim') return;
 
     const adminOnly = action === 'endGame' || action === 'resetMatch' || action === 'globalReset'
       || action === 'skipToWave' || action === 'heal' || action === 'ammo' || action === 'speed'
@@ -385,7 +397,7 @@ class HUD_AdminMenuPanel extends ui.UIComponent<typeof HUD_AdminMenuPanel> {
       || action === 'bringHere' || action === 'sendBack' || action === 'shrink' || action === 'grow' || action === 'resetSize'
       || action === 'nudgeUp' || action === 'nudgeDown' || action === 'nudgeLeft' || action === 'nudgeRight'
       || action === 'nudgeForward' || action === 'nudgeBack' || action === 'grab' || action === 'rayGrab'
-      || action === 'rayPick' || action === 'dropGrab';
+      || action === 'rayPick' || action === 'dropGrab' || action === 'cancelAim';
     if (adminOnly && !this.isAdminPlayer(player)) {
       this.menu.status.set('ADMIN ONLY', [player]);
       return;
@@ -426,6 +438,7 @@ class HUD_AdminMenuPanel extends ui.UIComponent<typeof HUD_AdminMenuPanel> {
   jokeMenuRequest(player: hz.Player, action: string, name: string): void {
     if (!this.pressOnce(player)) return;
     if (!this.canUseAdminMenu(player)) return;
+    if (this.aimingIds.indexOf(player.id) !== -1) return;
     if (this.menu) {
       let status = 'Removing ' + name + '...';
       if (action === 'add') status = 'Adding ' + name + '...';
@@ -453,20 +466,37 @@ class HUD_AdminMenuPanel extends ui.UIComponent<typeof HUD_AdminMenuPanel> {
     this.refreshMatchLine(data.player);
   }
 
+  adminMenuCancelAim(player: hz.Player): void {
+    if (!this.canUseAdminMenu(player) || !this.menu) return;
+    if (this.openIds.indexOf(player.id) === -1) return;
+    if (this.aimingIds.indexOf(player.id) === -1) return;
+    this.adminMenuAction(player, 'cancelAim');
+  }
+
   private beginAim(player: hz.Player): void {
     if (!this.menu || this.openIds.indexOf(player.id) === -1) return;
     if (this.aimingIds.indexOf(player.id) === -1) this.aimingIds.push(player.id);
     this.menu.visible.set(false, [player]);
+    this.menu.aiming.set(true, [player]);
+    this.setAimLock(player, true);
     this.showForOpenPlayers();
   }
 
   private endAim(player: hz.Player): void {
     this.clearAim(player.id);
+    this.setAimLock(player, false);
     if (!this.menu || this.openIds.indexOf(player.id) === -1) return;
+    this.menu.aiming.set(false, [player]);
     this.menu.visible.set(true, [player]);
     this.menu.tab.set('move', [player]);
     this.refreshOnline(player);
     this.showForOpenPlayers();
+  }
+
+  private setAimLock(player: hz.Player, aiming: boolean): void {
+    try {
+      this.sendNetworkBroadcastEvent(Events.adminAiming, { playerId: player.id, aiming });
+    } catch {}
   }
 
   private clearAim(playerId: number): void {
@@ -697,7 +727,7 @@ class HUD_AdminMenuPanel extends ui.UIComponent<typeof HUD_AdminMenuPanel> {
       const p = players[i];
       try {
         if (!p || p.id === serverId) continue;
-        if (this.openIds.indexOf(p.id) !== -1 && this.aimingIds.indexOf(p.id) === -1) openPlayers.push(p);
+        if (this.openIds.indexOf(p.id) !== -1) openPlayers.push(p);
         else hiddenPlayers.push(p);
       } catch {}
     }

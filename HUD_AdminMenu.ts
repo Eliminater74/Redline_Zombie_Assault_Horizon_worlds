@@ -17,6 +17,7 @@ export type AdminMenuList = 'online' | 'saved' | 'mods' | 'held';
 export class HUD_AdminMenu {
 
   visible = new ui.Binding<boolean>(false);
+  aiming = new ui.Binding<boolean>(false);
   tab = new ui.Binding<string>('match');
   role = new ui.Binding<string>('mod');
   admin = new ui.Binding<boolean>(false);
@@ -143,6 +144,50 @@ export class HUD_AdminMenu {
   }
 
   createView(): ui.UINode {
+    return ui.View({
+      style: { width: '100%', height: '100%' },
+      children: [
+        this.aimView(),
+        this.menuView(),
+      ],
+    });
+  }
+
+  private aimView(): ui.UINode {
+    return ui.View({
+      style: {
+        position: 'absolute',
+        right: 8,
+        top: 12,
+        width: 480,
+        display: this.aiming.derive(v => v ? 'flex' : 'none'),
+        opacity: this.aiming.derive(v => v ? 1 : 0),
+        flexDirection: 'column',
+        backgroundColor: 'rgba(22,16,6,0.94)',
+        borderColor: '#67e8ff',
+        borderWidth: 2,
+        borderRadius: 12,
+        padding: 12,
+      },
+      children: [
+        ui.Text({
+          text: 'POINT AT A PLAYER',
+          style: { color: '#67e8ff', fontSize: 16, fontWeight: 'bold', marginBottom: 8 },
+        }),
+        ui.Text({
+          text: 'Look at a player and hold still. The menu stays closed until someone is picked.',
+          style: { color: '#fff', fontSize: 13, marginBottom: 10 },
+        }),
+        ui.Pressable({
+          ...this.press((c: hz.Player) => this.parent.adminMenuCancelAim(c)),
+          style: this.wideButtonStyle('rgba(255,107,107,0.22)'),
+          children: [ui.Text({ text: 'CANCEL', style: { color: '#ff6b6b', fontSize: 13, fontWeight: 'bold' } })],
+        }),
+      ],
+    });
+  }
+
+  private menuView(): ui.UINode {
     return ui.View({
       style: {
         position: 'absolute',
@@ -442,7 +487,7 @@ export class HUD_AdminMenu {
             this.actionButton('RAY GRAB', 'rayGrab', 'rgba(255,176,32,0.2)', '#ffb020', true),
             this.actionButton('DROP', 'dropGrab', 'rgba(255,107,107,0.22)', '#ff6b6b', true),
             ui.Text({
-              text: 'RAY PICK and RAY GRAB hide this menu so you can point at a player. GRAB sticks the selected player to your right hand. Open the menu to drop.',
+              text: 'RAY PICK and RAY GRAB hide the buttons so you can look at a player. CANCEL stops the aim. Open the menu to drop a grab.',
               style: { color: 'rgba(255,255,255,0.55)', fontSize: 11, marginBottom: 6 },
             }),
             ui.Text({

@@ -18,6 +18,7 @@ class Knife extends hz.Component<typeof Knife> {
   private hitCooldownTimer: number | null = null;
   private equipTimers: number[] = [];
   private released = false;
+  private aimLocked = false;
 
   preStart(): void {
     // Safety check for owner
@@ -50,10 +51,22 @@ class Knife extends hz.Component<typeof Knife> {
     // --- SAFETY FIX END ---
 
     this.ownership(this.owner);
+    this.connectNetworkBroadcastEvent(Events.adminAiming, this.onAdminAiming.bind(this));
     
     if (this.isLocal()) {
       this.tryForceHold(1);
     }
+  }
+
+  private onAdminAiming(data: { playerId: number, aiming: boolean }): void {
+    if (!this.owner || data.playerId !== this.owner.id) return;
+    this.aimLocked = !!data.aiming;
+    try {
+      const grabbable = this.entity.as(hz.GrabbableEntity);
+      if (!grabbable) return;
+      if (this.aimLocked) grabbable.setWhoCanGrab([]);
+      else grabbable.setWhoCanGrab([this.owner]);
+    } catch {}
   }
 
   // HORIZON BUG WORKAROUND: forceHold fails intermittently when the player
@@ -61,7 +74,7 @@ class Knife extends hz.Component<typeof Knife> {
   // knife grabbable. Stop once the player has let go so a retry cannot
   // yank it back into the hand.
   private tryForceHold(attempt: number): void {
-    if (!this.isLocal() || this.released || !this.owner) return;
+    if (!this.isLocal() || this.released || !this.owner || this.aimLocked) return;
     let ok = false;
     try {
       const grabbable = this.entity.as(hz.GrabbableEntity);

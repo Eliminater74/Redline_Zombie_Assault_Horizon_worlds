@@ -19,6 +19,8 @@ export const Events = {
   adminMenuResult: new hz.LocalEvent<{ player: hz.Player, text: string }>('adminMenuResult'),
   // Server-only. Ray pick tells the admin menu which player was hit.
   adminMenuPicked: new hz.LocalEvent<{ player: hz.Player, name: string }>('adminMenuPicked'),
+  // While staff are pointing at a player, that player's gun and knife stay ungrabbable.
+  adminAiming: new hz.NetworkEvent<{ playerId: number, aiming: boolean }>('adminAiming'),
   // Server-only. Admin menu DEBUG button. HUD shows or hides the spawn overlay.
   adminDebugSet: new hz.LocalEvent<{ player: hz.Player, on: boolean }>('adminDebugSet'),
   // Server-only. HUD asks to add/remove/refresh a name. PlayerManager checks the open-menu flag.
@@ -68,7 +70,7 @@ export const Events = {
     pending: number,
     toSpawn: number
   }>('updateZombieCount'),
-  
+
   // 3. LATE JOINER SYNC (Server tells new player current stats)
   syncState: new hz.NetworkEvent<{ wave: number, isPlaying: boolean }>('syncState'),
 

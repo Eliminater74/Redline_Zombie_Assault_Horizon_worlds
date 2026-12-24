@@ -77,7 +77,7 @@ class GameAdmin extends hz.Component<typeof GameAdmin> {
   private readonly moveActions = [
     'bringHere', 'sendBack', 'shrink', 'grow', 'resetSize',
     'nudgeUp', 'nudgeDown', 'nudgeLeft', 'nudgeRight', 'nudgeForward', 'nudgeBack',
-    'grab', 'rayGrab', 'rayPick', 'dropGrab',
+    'grab', 'rayGrab', 'rayPick', 'dropGrab', 'cancelAim',
   ];
 
   private isServer(): boolean {
@@ -212,6 +212,11 @@ class GameAdmin extends hz.Component<typeof GameAdmin> {
     if (action === 'dropGrab') {
       this.stopGrab();
       this.report(actor, 'Dropped');
+      return;
+    }
+    if (action === 'cancelAim') {
+      this.clearRayAim(actor.id);
+      this.report(actor, 'Aim cancelled');
       return;
     }
     if (action === 'rayPick' || action === 'rayGrab') {
@@ -356,6 +361,8 @@ class GameAdmin extends hz.Component<typeof GameAdmin> {
     this.report(actor, 'POINT AT A PLAYER');
     try { showCallout(this.world, actor, 'POINT AT A PLAYER', 2, 'info'); } catch {}
     let tries = 0;
+    let lastHitId = -1;
+    let lastHitCount = 0;
     const timer = this.async.setInterval(() => {
       tries++;
       const live = AccessControl.resolvePlayer(this.world, actor) ?? this.playerById(actor.id);
@@ -364,14 +371,23 @@ class GameAdmin extends hz.Component<typeof GameAdmin> {
         return;
       }
       // Skip the first ticks so the click pose is not used as the aim.
-      if (tries < 3) return;
+      if (tries < 4) return;
       const hit = this.raycastPlayer(live);
       if (hit) {
-        this.clearRayAim(actor.id);
-        this.finishRayAim(live, action, hit);
+        if (hit.id === lastHitId) lastHitCount++;
+        else {
+          lastHitId = hit.id;
+          lastHitCount = 1;
+        }
+        if (lastHitCount >= 2) {
+          this.clearRayAim(actor.id);
+          this.finishRayAim(live, action, hit);
+        }
         return;
       }
-      if (tries >= 12) {
+      lastHitId = -1;
+      lastHitCount = 0;
+      if (tries >= 40) {
         this.clearRayAim(actor.id);
         this.report(live, 'No player in the ray');
       }
