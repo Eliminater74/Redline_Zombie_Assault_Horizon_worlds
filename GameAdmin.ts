@@ -52,6 +52,8 @@ class GameAdmin extends hz.Component<typeof GameAdmin> {
     grantedSFX: { type: hz.PropTypes.Entity },
     // Optional Raycast Gizmo. Collide With Players or Both. Used by MOVE ray grab.
     grabRay: { type: hz.PropTypes.Entity },
+    // Optional thin beam. RAY PICK and RAY GRAB stretch it along the look so the aim is visible.
+    aimLine: { type: hz.PropTypes.Entity },
   };
 
   private isHolding = false;
@@ -66,6 +68,9 @@ class GameAdmin extends hz.Component<typeof GameAdmin> {
   private grabTimer: number | null = null;
   private rayAimTimers = new Map<number, number>();
   private foundGrabRay: hz.Entity | undefined;
+  private foundAimLine: hz.Entity | undefined;
+  private aimLineOwnerId = -1;
+  private warnedMissingAimLine = false;
   private playerGravity = new Map<number, number>();
   private playerJumpSpeed = new Map<number, number>();
   private returnSpots = new Map<number, hz.Vec3>();
@@ -88,7 +93,9 @@ class GameAdmin extends hz.Component<typeof GameAdmin> {
     }
   }
 
-  start() {}
+  start() {
+    this.hideAimLine();
+  }
 
   cleanup(): void {
     if (this.holdTimer !== null) {
@@ -101,6 +108,7 @@ class GameAdmin extends hz.Component<typeof GameAdmin> {
     }
     this.stopGrab();
     this.clearAllRayAims();
+    this.hideAimLine();
   }
 
   preStart() {
@@ -360,9 +368,14 @@ class GameAdmin extends hz.Component<typeof GameAdmin> {
     this.clearRayAim(actor.id);
     this.report(actor, 'POINT AT A PLAYER');
     try { showCallout(this.world, actor, 'POINT AT A PLAYER', 2, 'info'); } catch {}
+    if (!this.aimLineEntity() && !this.warnedMissingAimLine) {
+      this.warnedMissingAimLine = true;
+      try { showCallout(this.world, actor, 'NO AIM LINE. NAME ONE Admin: Aim_Line', 3, 'warn'); } catch {}
+    }
     let tries = 0;
     let lastHitId = -1;
     let lastHitCount = 0;
+    this.aimLineOwnerId = actor.id;
     const timer = this.async.setInterval(() => {
       tries++;
       const live = AccessControl.resolvePlayer(this.world, actor) ?? this.playerById(actor.id);
@@ -370,16 +383,17 @@ class GameAdmin extends hz.Component<typeof GameAdmin> {
         this.clearRayAim(actor.id);
         return;
       }
-      // Skip the first ticks so the click pose is not used as the aim.
-      if (tries < 4) return;
       const hit = this.raycastPlayer(live);
+      this.drawAimLine(live, hit);
+      // Skip the first ticks so the click pose is not used as the aim.
+      if (tries < 8) return;
       if (hit) {
         if (hit.id === lastHitId) lastHitCount++;
         else {
           lastHitId = hit.id;
           lastHitCount = 1;
         }
-        if (lastHitCount >= 2) {
+        if (lastHitCount >= 3) {
           this.clearRayAim(actor.id);
           this.finishRayAim(live, action, hit);
         }
@@ -387,11 +401,11 @@ class GameAdmin extends hz.Component<typeof GameAdmin> {
       }
       lastHitId = -1;
       lastHitCount = 0;
-      if (tries >= 40) {
+      if (tries >= 80) {
         this.clearRayAim(actor.id);
         this.report(live, 'No player in the ray');
       }
-    }, 250);
+    }, 100);
     this.rayAimTimers.set(actor.id, timer);
   }
 
@@ -406,14 +420,129 @@ class GameAdmin extends hz.Component<typeof GameAdmin> {
 
   private clearRayAim(playerId: number): void {
     const timer = this.rayAimTimers.get(playerId);
-    if (timer === undefined) return;
-    this.async.clearInterval(timer);
-    this.rayAimTimers.delete(playerId);
+    if (timer !== undefined) {
+      this.async.clearInterval(timer);
+      this.rayAimTimers.delete(playerId);
+    }
+    if (this.aimLineOwnerId === playerId || this.rayAimTimers.size === 0) this.hideAimLine();
   }
 
   private clearAllRayAims(): void {
     this.rayAimTimers.forEach(timer => this.async.clearInterval(timer));
     this.rayAimTimers.clear();
+    this.hideAimLine();
+  }
+
+  private aimLineEntity(): hz.Entity | null {
+    const assigned = this.props.aimLine ?? this.foundAimLine;
+    if (assigned) {
+      try { if (assigned.isValidReference.get()) return assigned; } catch { return assigned; }
+    }
+    const tags = ['aimLine', 'AdminAimLine', 'Admin: Aim_Line', 'Aim_Line'];
+    for (let i = 0; i < tags.length; i++) {
+      try {
+        const hits = this.world.getEntitiesWithTags([tags[i]]);
+        if (hits && hits.length > 0) {
+          this.foundAimLine = hits[0];
+          return hits[0];
+        }
+      } catch {}
+    }
+    const named = this.findNamedAimLine();
+    if (named) {
+      this.foundAimLine = named;
+      return named;
+    }
+    return null;
+  }
+
+  private findNamedAimLine(): hz.Entity | undefined {
+    const needles = ['aim_line', 'aimline', 'admin: aim_line'];
+    const seen: string[] = [];
+    const seeds: (hz.Entity | undefined)[] = [this.entity, this.props.grabRay, this.props.lobbySpawn, this.props.adminSpawn];
+    for (let i = 0; i < seeds.length; i++) {
+      const found = this.searchAimLineTree(seeds[i], needles, seen);
+      if (found) return found;
+    }
+    return undefined;
+  }
+
+  private searchAimLineTree(seed: hz.Entity | undefined, needles: string[], seen: string[]): hz.Entity | undefined {
+    if (!seed) return undefined;
+    let root = seed;
+    try {
+      let parent = root.parent.get();
+      let guard = 0;
+      while (parent && guard < 32) {
+        root = parent;
+        parent = root.parent.get();
+        guard++;
+      }
+    } catch {}
+    return this.walkAimLine(root, needles, seen, 0);
+  }
+
+  private walkAimLine(entity: hz.Entity, needles: string[], seen: string[], depth: number): hz.Entity | undefined {
+    if (depth > 24) return undefined;
+    let id = '';
+    try { id = String(entity.id); } catch { return undefined; }
+    if (seen.indexOf(id) !== -1) return undefined;
+    seen.push(id);
+    try {
+      const name = entity.name.get().toLowerCase();
+      for (let i = 0; i < needles.length; i++) {
+        if (name.indexOf(needles[i]) !== -1) return entity;
+      }
+    } catch {}
+    try {
+      const children = entity.children.get();
+      for (let i = 0; i < children.length; i++) {
+        const found = this.walkAimLine(children[i], needles, seen, depth + 1);
+        if (found) return found;
+      }
+    } catch {}
+    return undefined;
+  }
+
+  private drawAimLine(actor: hz.Player, hit: hz.Player | null): void {
+    const line = this.aimLineEntity();
+    if (!line) return;
+    let origin = actor.position.get();
+    let dir = actor.forward.get();
+    try {
+      origin = actor.head.position.get();
+      const headFwd = actor.head.forward.get();
+      const lenSq = headFwd.x * headFwd.x + headFwd.y * headFwd.y + headFwd.z * headFwd.z;
+      if (lenSq > 0.0001) dir = headFwd.normalize();
+    } catch {}
+    let dist = 40;
+    if (hit) {
+      try {
+        const pos = hit.position.get();
+        const dx = pos.x - origin.x;
+        const dy = (pos.y + 1.2) - origin.y;
+        const dz = pos.z - origin.z;
+        dist = Math.max(0.4, Math.sqrt(dx * dx + dy * dy + dz * dz));
+      } catch {}
+    }
+    const end = new hz.Vec3(origin.x + dir.x * dist, origin.y + dir.y * dist, origin.z + dir.z * dist);
+    try {
+      line.collidable.set(false);
+      line.visible.set(true);
+      line.position.set(hz.Vec3.lerp(origin, end, 0.5));
+      line.rotation.set(hz.Quaternion.lookRotation(dir.mul(-1)));
+      line.scale.set(new hz.Vec3(0.05, 0.05, dist / 2));
+    } catch {}
+  }
+
+  private hideAimLine(): void {
+    this.aimLineOwnerId = -1;
+    const line = this.aimLineEntity();
+    if (!line) return;
+    try {
+      line.visible.set(false);
+      line.position.set(new hz.Vec3(0, -1500, 0));
+    } catch {}
   }
 
   private grabRayGizmo(): hz.RaycastGizmo | null {

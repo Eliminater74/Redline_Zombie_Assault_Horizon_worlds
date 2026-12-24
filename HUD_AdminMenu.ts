@@ -175,7 +175,7 @@ export class HUD_AdminMenu {
           style: { color: '#67e8ff', fontSize: 16, fontWeight: 'bold', marginBottom: 8 },
         }),
         ui.Text({
-          text: 'Look at a player and hold still. The menu stays closed until someone is picked.',
+          text: 'Look at a player and hold still. The beam shows where you are pointing.',
           style: { color: '#fff', fontSize: 13, marginBottom: 10 },
         }),
         ui.Pressable({
@@ -487,7 +487,7 @@ export class HUD_AdminMenu {
             this.actionButton('RAY GRAB', 'rayGrab', 'rgba(255,176,32,0.2)', '#ffb020', true),
             this.actionButton('DROP', 'dropGrab', 'rgba(255,107,107,0.22)', '#ff6b6b', true),
             ui.Text({
-              text: 'RAY PICK and RAY GRAB hide the buttons so you can look at a player. CANCEL stops the aim. Open the menu to drop a grab.',
+              text: 'RAY PICK and RAY GRAB show a beam so you can look at a player. CANCEL stops the aim. Open the menu to drop a grab.',
               style: { color: 'rgba(255,255,255,0.55)', fontSize: 11, marginBottom: 6 },
             }),
             ui.Text({
