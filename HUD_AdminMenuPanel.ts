@@ -309,7 +309,7 @@ class HUD_AdminMenuPanel extends ui.UIComponent<typeof HUD_AdminMenuPanel> {
     if ((tab === 'tools' || tab === 'self' || tab === 'mods' || tab === 'move') && !this.isAdminPlayer(player)) return;
     this.menu.tab.set(tab, [player]);
     this.menu.status.set('', [player]);
-    if (tab === 'players' || tab === 'jokes' || tab === 'mods' || tab === 'move') this.refreshOnline(player);
+    if (tab === 'players' || tab === 'hold' || tab === 'jokes' || tab === 'mods' || tab === 'move') this.refreshOnline(player);
     if (tab === 'match') this.refreshMatchLine(player);
   }
 

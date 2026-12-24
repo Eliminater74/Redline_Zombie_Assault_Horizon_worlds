@@ -4,7 +4,7 @@ import * as ui from 'horizon/ui';
 export type AdminMenuRow = { name: string; onList: boolean; selected: boolean; isMod: boolean };
 export type AdminModRow = { name: string; saved: boolean };
 export type AdminHoldRow = { name: string; kind: string; label: string };
-export type AdminMenuTab = 'match' | 'self' | 'players' | 'jokes' | 'mods' | 'move' | 'tools';
+export type AdminMenuTab = 'match' | 'self' | 'players' | 'hold' | 'jokes' | 'mods' | 'move' | 'tools';
 
 /**
  * In-game staff menu.
@@ -157,6 +157,7 @@ export class HUD_AdminMenu {
             this.tabButton('match', 'MATCH'),
             this.tabButton('self', 'ME', true),
             this.tabButton('players', 'PLAYERS'),
+            this.tabButton('hold', 'HOLD'),
             this.tabButton('jokes', 'JOKES'),
             this.tabButton('mods', 'MODS', true),
             this.tabButton('move', 'MOVE', true),
@@ -231,23 +232,33 @@ export class HUD_AdminMenu {
               text: this.selectedName.derive(n => n ? 'SELECTED: ' + n : 'Tap a player, including yourself'),
               style: { color: '#fff', fontSize: 12, marginBottom: 6 },
             }),
+            ui.Text({
+              text: 'Tap a name. Kick, jail, and ban are on HOLD.',
+              style: { color: 'rgba(255,255,255,0.55)', fontSize: 11, marginBottom: 6 },
+            }),
+            ui.Text({
+              text: 'PLAYERS ONLINE',
+              style: { color: '#ffe9a0', fontSize: 14, fontWeight: 'bold', marginBottom: 4 },
+            }),
+            ui.ScrollView({
+              style: { height: 180, marginBottom: 8 },
+              children: [
+                ui.DynamicList({
+                  data: this.online,
+                  renderItem: (row: AdminMenuRow) => this.playerRow(row),
+                }),
+              ],
+            }),
             ui.View({
               style: {
                 display: this.admin.derive(v => v ? 'flex' : 'none'),
                 flexDirection: 'column',
-                marginBottom: 6,
+                marginTop: 4,
               },
               children: [
-                this.targetWideButton('SPEED 2:00', 'speed', 'rgba(103,232,255,0.18)', '#67e8ff'),
-                this.targetWideButton('FULL HEALTH', 'heal', 'rgba(125,255,166,0.2)', '#7dffa6'),
-                this.targetWideButton('+1000 AMMO', 'ammo', 'rgba(125,255,166,0.2)', '#7dffa6'),
-                ui.View({
-                  style: { flexDirection: 'row', flexWrap: 'wrap' },
-                  children: [
-                    this.targetButton('LOW GRAV', 'gravLow', 'rgba(103,232,255,0.18)', '#67e8ff', true),
-                    this.targetButton('HIGH GRAV', 'gravHigh', 'rgba(103,232,255,0.18)', '#67e8ff', true),
-                    this.targetButton('RESET GRAV', 'gravReset', 'rgba(255,255,255,0.12)', '#fff', true),
-                  ],
+                ui.Text({
+                  text: 'SELECTED PLAYER',
+                  style: { color: '#ffe9a0', fontSize: 12, fontWeight: 'bold', marginBottom: 4 },
                 }),
                 ui.View({
                   style: { flexDirection: 'row', flexWrap: 'wrap' },
@@ -263,18 +274,14 @@ export class HUD_AdminMenu {
                 }),
               ],
             }),
+          ],
+        }),
+        ui.View({
+          style: { display: this.tab.derive(t => t === 'hold' ? 'flex' : 'none'), flexDirection: 'column' },
+          children: [
             ui.Text({
-              text: 'PLAYERS ONLINE',
-              style: { color: '#ffe9a0', fontSize: 14, fontWeight: 'bold', marginBottom: 4 },
-            }),
-            ui.ScrollView({
-              style: { height: 96, marginBottom: 8 },
-              children: [
-                ui.DynamicList({
-                  data: this.online,
-                  renderItem: (row: AdminMenuRow) => this.playerRow(row),
-                }),
-              ],
+              text: this.selectedName.derive(n => n ? 'SELECTED: ' + n : 'Pick a player on PLAYERS first'),
+              style: { color: '#fff', fontSize: 12, marginBottom: 6 },
             }),
             ui.Text({
               text: this.holdDuration.derive(d => 'HOLD TIME: ' + this.durationLabel(d)),
