@@ -5,6 +5,7 @@ export type AdminMenuRow = { name: string; onList: boolean; selected: boolean; i
 export type AdminModRow = { name: string; saved: boolean };
 export type AdminHoldRow = { name: string; kind: string; label: string };
 export type AdminMenuTab = 'match' | 'self' | 'players' | 'hold' | 'jokes' | 'mods' | 'move' | 'tools';
+export type AdminMenuList = 'online' | 'saved' | 'mods' | 'held';
 
 /**
  * In-game staff menu.
@@ -29,6 +30,10 @@ export class HUD_AdminMenu {
   matchLine = new ui.Binding<string>('Wave 1');
   debugLabel = new ui.Binding<string>('DEBUG OFF');
   title = new ui.Binding<string>('MOD MENU');
+  onlinePage = new ui.Binding<string>('1 / 1');
+  savedPage = new ui.Binding<string>('1 / 1');
+  modsPage = new ui.Binding<string>('1 / 1');
+  heldPage = new ui.Binding<string>('1 / 1');
 
   constructor(private parent: any) {}
 
@@ -110,6 +115,28 @@ export class HUD_AdminMenu {
           ...this.press((c: hz.Player) => this.parent.adminMenuTargetAction(c, action)),
           style: this.buttonStyle(bg),
           children: [ui.Text({ text: label, style: { color, fontSize: 11, fontWeight: 'bold' } })],
+        }),
+      ],
+    });
+  }
+
+  private pageBar(list: AdminMenuList, label: ui.Binding<string>): ui.UINode {
+    return ui.View({
+      style: { flexDirection: 'row', alignItems: 'center', marginBottom: 6 },
+      children: [
+        ui.Pressable({
+          ...this.press((c: hz.Player) => this.parent.adminMenuPage(c, list, -1)),
+          style: this.buttonStyle('rgba(255,255,255,0.12)'),
+          children: [ui.Text({ text: 'PREV', style: { color: '#fff', fontSize: 11, fontWeight: 'bold' } })],
+        }),
+        ui.Text({
+          text: label,
+          style: { color: '#ffe9a0', fontSize: 12, fontWeight: 'bold', marginLeft: 8, marginRight: 8, flexGrow: 1 },
+        }),
+        ui.Pressable({
+          ...this.press((c: hz.Player) => this.parent.adminMenuPage(c, list, 1)),
+          style: this.buttonStyle('rgba(255,255,255,0.12)'),
+          children: [ui.Text({ text: 'NEXT', style: { color: '#fff', fontSize: 11, fontWeight: 'bold' } })],
         }),
       ],
     });
@@ -240,15 +267,11 @@ export class HUD_AdminMenu {
               text: 'PLAYERS ONLINE',
               style: { color: '#ffe9a0', fontSize: 14, fontWeight: 'bold', marginBottom: 4 },
             }),
-            ui.ScrollView({
-              style: { height: 180, marginBottom: 8 },
-              children: [
-                ui.DynamicList({
-                  data: this.online,
-                  renderItem: (row: AdminMenuRow) => this.playerRow(row),
-                }),
-              ],
+            ui.DynamicList({
+              data: this.online,
+              renderItem: (row: AdminMenuRow) => this.playerRow(row),
             }),
+            this.pageBar('online', this.onlinePage),
             ui.View({
               style: {
                 display: this.admin.derive(v => v ? 'flex' : 'none'),
@@ -316,15 +339,11 @@ export class HUD_AdminMenu {
               text: this.banned.derive(list => list.length === 0 ? '(none)' : ''),
               style: { color: 'rgba(255,255,255,0.5)', fontSize: 12, marginBottom: 4 },
             }),
-            ui.ScrollView({
-              style: { height: 80 },
-              children: [
-                ui.DynamicList({
-                  data: this.banned,
-                  renderItem: (row: AdminHoldRow) => this.bannedRow(row),
-                }),
-              ],
+            ui.DynamicList({
+              data: this.banned,
+              renderItem: (row: AdminHoldRow) => this.bannedRow(row),
             }),
+            this.pageBar('held', this.heldPage),
           ],
         }),
         ui.View({
@@ -334,15 +353,11 @@ export class HUD_AdminMenu {
               text: 'PLAYERS ONLINE',
               style: { color: '#ffe9a0', fontSize: 14, fontWeight: 'bold', marginBottom: 4 },
             }),
-            ui.ScrollView({
-              style: { height: 180, marginBottom: 8 },
-              children: [
-                ui.DynamicList({
-                  data: this.online,
-                  renderItem: (row: AdminMenuRow) => this.jokeOnlineRow(row),
-                }),
-              ],
+            ui.DynamicList({
+              data: this.online,
+              renderItem: (row: AdminMenuRow) => this.jokeOnlineRow(row),
             }),
+            this.pageBar('online', this.onlinePage),
             ui.Text({
               text: 'JOKE LIST',
               style: { color: '#ffe9a0', fontSize: 14, fontWeight: 'bold', marginBottom: 4 },
@@ -351,15 +366,11 @@ export class HUD_AdminMenu {
               text: this.saved.derive(list => list.length === 0 ? '(empty)' : ''),
               style: { color: 'rgba(255,255,255,0.5)', fontSize: 12, marginBottom: 4 },
             }),
-            ui.ScrollView({
-              style: { height: 120 },
-              children: [
-                ui.DynamicList({
-                  data: this.saved,
-                  renderItem: (name: string) => this.savedRow(name),
-                }),
-              ],
+            ui.DynamicList({
+              data: this.saved,
+              renderItem: (name: string) => this.savedRow(name),
             }),
+            this.pageBar('saved', this.savedPage),
           ],
         }),
         ui.View({
@@ -369,15 +380,11 @@ export class HUD_AdminMenu {
               text: 'PLAYERS ONLINE',
               style: { color: '#ffe9a0', fontSize: 14, fontWeight: 'bold', marginBottom: 4 },
             }),
-            ui.ScrollView({
-              style: { height: 140, marginBottom: 8 },
-              children: [
-                ui.DynamicList({
-                  data: this.online,
-                  renderItem: (row: AdminMenuRow) => this.modOnlineRow(row),
-                }),
-              ],
+            ui.DynamicList({
+              data: this.online,
+              renderItem: (row: AdminMenuRow) => this.modOnlineRow(row),
             }),
+            this.pageBar('online', this.onlinePage),
             ui.Text({
               text: 'MODS',
               style: { color: '#ffe9a0', fontSize: 14, fontWeight: 'bold', marginBottom: 4 },
@@ -386,15 +393,11 @@ export class HUD_AdminMenu {
               text: this.mods.derive(list => list.length === 0 ? '(none)' : ''),
               style: { color: 'rgba(255,255,255,0.5)', fontSize: 12, marginBottom: 4 },
             }),
-            ui.ScrollView({
-              style: { height: 120 },
-              children: [
-                ui.DynamicList({
-                  data: this.mods,
-                  renderItem: (row: AdminModRow) => this.modRow(row),
-                }),
-              ],
+            ui.DynamicList({
+              data: this.mods,
+              renderItem: (row: AdminModRow) => this.modRow(row),
             }),
+            this.pageBar('mods', this.modsPage),
           ],
         }),
         ui.View({
@@ -446,15 +449,11 @@ export class HUD_AdminMenu {
               text: 'PLAYERS ONLINE',
               style: { color: '#ffe9a0', fontSize: 14, fontWeight: 'bold', marginBottom: 4 },
             }),
-            ui.ScrollView({
-              style: { height: 100 },
-              children: [
-                ui.DynamicList({
-                  data: this.online,
-                  renderItem: (row: AdminMenuRow) => this.playerRow(row),
-                }),
-              ],
+            ui.DynamicList({
+              data: this.online,
+              renderItem: (row: AdminMenuRow) => this.playerRow(row),
             }),
+            this.pageBar('online', this.onlinePage),
           ],
         }),
         ui.View({
@@ -465,7 +464,7 @@ export class HUD_AdminMenu {
           children: [
             this.actionButton('GLOBAL STATS RESET', 'globalReset', 'rgba(255,107,107,0.22)', '#ff6b6b', true),
             ui.Text({
-              text: 'Dangerous buttons ask for a second tap. Scroll for more commands.',
+              text: 'Dangerous buttons ask for a second tap.',
               style: { color: 'rgba(255,255,255,0.55)', fontSize: 11, marginTop: 4 },
             }),
           ],

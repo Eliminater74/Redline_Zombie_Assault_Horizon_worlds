@@ -4,7 +4,7 @@ import { Events } from 'Events';
 import { GameConfig } from 'GameConfig';
 import { AccessControl } from 'AccessControl';
 import { showCallout } from 'Callouts';
-import { HUD_AdminMenu, AdminMenuRow, AdminMenuTab, AdminModRow, AdminHoldRow } from 'HUD_AdminMenu';
+import { HUD_AdminMenu, AdminMenuRow, AdminMenuTab, AdminModRow, AdminHoldRow, AdminMenuList } from 'HUD_AdminMenu';
 import { playerLookupMap } from 'GameState';
 
 /**
@@ -43,6 +43,12 @@ class HUD_AdminMenuPanel extends ui.UIComponent<typeof HUD_AdminMenuPanel> {
   private savedModNames: string[] = [];
   /** Players who can open the staff menu. Gesture poll only checks these ids. */
   private staffIds = new Set<number>();
+  private onlineRows = new Map<number, AdminMenuRow[]>();
+  private onlinePage = new Map<number, number>();
+  private savedPage = new Map<number, number>();
+  private modsPage = new Map<number, number>();
+  private heldPage = new Map<number, number>();
+  private readonly listPageSize = 5;
 
   preStart(): void {
     if (!this.menu) this.menu = new HUD_AdminMenu(this);
@@ -289,6 +295,11 @@ class HUD_AdminMenuPanel extends ui.UIComponent<typeof HUD_AdminMenuPanel> {
     this.confirm.delete(player.id);
     this.selectedNames.delete(player.id);
     this.holdDurations.delete(player.id);
+    this.onlineRows.delete(player.id);
+    this.onlinePage.delete(player.id);
+    this.savedPage.delete(player.id);
+    this.modsPage.delete(player.id);
+    this.heldPage.delete(player.id);
     if (this.menu) {
       this.menu.visible.set(false, [player]);
       this.menu.online.set([], [player]);
@@ -311,6 +322,17 @@ class HUD_AdminMenuPanel extends ui.UIComponent<typeof HUD_AdminMenuPanel> {
     this.menu.status.set('', [player]);
     if (tab === 'players' || tab === 'hold' || tab === 'jokes' || tab === 'mods' || tab === 'move') this.refreshOnline(player);
     if (tab === 'match') this.refreshMatchLine(player);
+  }
+
+  adminMenuPage(player: hz.Player, list: AdminMenuList, dir: number): void {
+    if (!this.pressOnce(player)) return;
+    if (!this.canUseAdminMenu(player) || !this.menu) return;
+    if (this.openIds.indexOf(player.id) === -1) return;
+    if (list === 'online') this.onlinePage.set(player.id, (this.onlinePage.get(player.id) ?? 0) + dir);
+    else if (list === 'saved') this.savedPage.set(player.id, (this.savedPage.get(player.id) ?? 0) + dir);
+    else if (list === 'mods') this.modsPage.set(player.id, (this.modsPage.get(player.id) ?? 0) + dir);
+    else this.heldPage.set(player.id, (this.heldPage.get(player.id) ?? 0) + dir);
+    this.pushPagedLists(player);
   }
 
   adminMenuSelectPlayer(player: hz.Player, name: string): void {
@@ -543,15 +565,57 @@ class HUD_AdminMenuPanel extends ui.UIComponent<typeof HUD_AdminMenuPanel> {
       });
     } catch {}
     rows.sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
-    this.menu.online.set(rows, [player]);
-    this.menu.saved.set(this.savedNames.slice(), [player]);
-    this.menu.banned.set(this.bannedNames.slice(), [player]);
+    this.onlineRows.set(player.id, rows);
     this.menu.holdDuration.set(this.holdDurations.get(player.id) ?? '15m', [player]);
+    this.pushPagedLists(player);
+  }
+
+  private pageCount(total: number): number {
+    return Math.max(1, Math.ceil(total / this.listPageSize));
+  }
+
+  private clampPage(page: number, total: number): number {
+    const last = this.pageCount(total) - 1;
+    if (page < 0) return 0;
+    if (page > last) return last;
+    return page;
+  }
+
+  private pageSlice<T>(rows: T[], page: number): T[] {
+    const start = page * this.listPageSize;
+    return rows.slice(start, start + this.listPageSize);
+  }
+
+  private pageLabel(page: number, total: number): string {
+    return (page + 1) + ' / ' + this.pageCount(total);
+  }
+
+  private pushPagedLists(player: hz.Player): void {
+    if (!this.menu) return;
+    const online = this.onlineRows.get(player.id) ?? [];
+    const onlinePage = this.clampPage(this.onlinePage.get(player.id) ?? 0, online.length);
+    this.onlinePage.set(player.id, onlinePage);
+    this.menu.online.set(this.pageSlice(online, onlinePage), [player]);
+    this.menu.onlinePage.set(this.pageLabel(onlinePage, online.length), [player]);
+
+    const savedPage = this.clampPage(this.savedPage.get(player.id) ?? 0, this.savedNames.length);
+    this.savedPage.set(player.id, savedPage);
+    this.menu.saved.set(this.pageSlice(this.savedNames, savedPage), [player]);
+    this.menu.savedPage.set(this.pageLabel(savedPage, this.savedNames.length), [player]);
+
+    const heldPage = this.clampPage(this.heldPage.get(player.id) ?? 0, this.bannedNames.length);
+    this.heldPage.set(player.id, heldPage);
+    this.menu.banned.set(this.pageSlice(this.bannedNames, heldPage), [player]);
+    this.menu.heldPage.set(this.pageLabel(heldPage, this.bannedNames.length), [player]);
+
     const modRows: AdminModRow[] = AccessControl.listedModNames().map(name => ({
       name,
       saved: this.savedModNames.indexOf(name.toLowerCase()) !== -1 && !AccessControl.isBuiltInModName(name),
     }));
-    this.menu.mods.set(modRows, [player]);
+    const modsPage = this.clampPage(this.modsPage.get(player.id) ?? 0, modRows.length);
+    this.modsPage.set(player.id, modsPage);
+    this.menu.mods.set(this.pageSlice(modRows, modsPage), [player]);
+    this.menu.modsPage.set(this.pageLabel(modsPage, modRows.length), [player]);
   }
 
   private refreshOpenLists(): void {
