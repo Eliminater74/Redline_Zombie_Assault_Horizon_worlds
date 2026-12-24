@@ -11,6 +11,11 @@ export type MovingDeck = {
 
 export const movingDecks: MovingDeck[] = [];
 
+const TICK_MS = 25;
+const MAX_DT = 0.1;
+const EASE_SECONDS = 0.55;
+const ARRIVE_EPS = 0.02;
+
 /**
  * MOVING PLATFORM
  * Moves an entity between waypoints or randomly.
@@ -27,13 +32,13 @@ class MovingPlatform extends hz.Component<typeof MovingPlatform> {
     waypoint8: { type: hz.PropTypes.Entity },
     waypoint9: { type: hz.PropTypes.Entity },
     waypoint10: { type: hz.PropTypes.Entity },
-    
+
     speed: { type: hz.PropTypes.Number, default: 2.0 },
     pauseTime: { type: hz.PropTypes.Number, default: 2.0 },
-    
+
     // Random Mode: 0 = Off, 1 = Full 3D, 2 = Flat (X/Z only)
     randomMode: { type: hz.PropTypes.Number, default: 0 },
-    randomRadius: { type: hz.PropTypes.Number, default: 15 }, 
+    randomRadius: { type: hz.PropTypes.Number, default: 15 },
     randomMinHeight: { type: hz.PropTypes.Number, default: 5 },
     randomMaxHeight: { type: hz.PropTypes.Number, default: 15 },
 
@@ -48,7 +53,9 @@ class MovingPlatform extends hz.Component<typeof MovingPlatform> {
   private updateInterval: number | null = null;
   private pauseTimer: number | null = null;
   private startPos: hz.Vec3 = hz.Vec3.zero;
-  private targetPos: hz.Vec3 | null = null; // Fix: Allow null for safety check
+  private targetPos: hz.Vec3 | null = null;
+  private currentSpeed = 0;
+  private lastTickMs = 0;
 
   preStart() {}
 
@@ -57,69 +64,82 @@ class MovingPlatform extends hz.Component<typeof MovingPlatform> {
     this.startPos = new hz.Vec3(here.x, here.y, here.z);
     this.rememberDeck(this.startPos);
 
-    // 1. Collect Valid Waypoints
     const wps = [
-        this.props.waypoint1, this.props.waypoint2, this.props.waypoint3,
-        this.props.waypoint4, this.props.waypoint5, this.props.waypoint6,
-        this.props.waypoint7, this.props.waypoint8, this.props.waypoint9, this.props.waypoint10
+      this.props.waypoint1, this.props.waypoint2, this.props.waypoint3,
+      this.props.waypoint4, this.props.waypoint5, this.props.waypoint6,
+      this.props.waypoint7, this.props.waypoint8, this.props.waypoint9, this.props.waypoint10
     ];
     this.waypoints = [];
     for (const wp of wps) {
-        if (!wp) continue;
-        // Copy. A live Vec3 from a child waypoint would move with the deck
-        // and the target would chase the platform forever.
-        const p = wp.position.get();
-        this.waypoints.push(new hz.Vec3(p.x, p.y, p.z));
+      if (!wp) continue;
+      // Copy. A live Vec3 from a child waypoint would move with the deck
+      // and the target would chase the platform forever.
+      const p = wp.position.get();
+      this.waypoints.push(new hz.Vec3(p.x, p.y, p.z));
     }
 
-    // 2. Initialize State
     if (this.waypoints.length > 0) {
-        // Stay where the world placed the platform. The first trip starts from here.
-        this.currentTargetIndex = 0;
-        this.targetPos = this.waypoints[this.currentTargetIndex];
+      this.currentTargetIndex = 0;
+      this.targetPos = this.copyPos(this.waypoints[this.currentTargetIndex]);
+    } else if (this.props.randomMode > 0) {
+      this.pickRandomTarget();
     } else {
-        // RANDOM MODE
-        if (this.props.randomMode > 0) {
-            this.pickRandomTarget();
-        } else {
-            console.log("[MovingPlatform] No waypoints & Random Mode OFF. Stay put.");
-            return; 
-        }
+      console.log("[MovingPlatform] No waypoints & Random Mode OFF. Stay put.");
+      return;
     }
 
-    // 3. Start Update Loop (20 FPS)
-    this.updateInterval = this.async.setInterval(this.onUpdate.bind(this), 50);
+    this.lastTickMs = Date.now();
+    this.updateInterval = this.async.setInterval(this.onUpdate.bind(this), TICK_MS);
   }
 
   onUpdate() {
     if (this.isPaused || !this.targetPos) return;
 
-    const currentPos = this.entity.position.get();
-    
-    // Safety check: ensure target is valid
-    // In Waypoint Mode, refresh target from array in case it changed (unlikely but safe)
+    const now = Date.now();
+    let dt = this.lastTickMs > 0 ? (now - this.lastTickMs) / 1000 : TICK_MS / 1000;
+    this.lastTickMs = now;
+    if (dt <= 0) return;
+    if (dt > MAX_DT) dt = MAX_DT;
+
     if (this.waypoints.length > 0) {
-        this.targetPos = this.waypoints[this.currentTargetIndex];
+      this.targetPos = this.copyPos(this.waypoints[this.currentTargetIndex]);
     }
 
-    // HORIZON BUG WORKAROUND: Vec3.distance()/distanceSquared() broken in HW — use manual dot product.
-    const _mpDx = this.targetPos.x - currentPos.x, _mpDy = this.targetPos.y - currentPos.y, _mpDz = this.targetPos.z - currentPos.z;
-    const dist = Math.sqrt(_mpDx * _mpDx + _mpDy * _mpDy + _mpDz * _mpDz);
-    const moveStep = this.props.speed * 0.05; // speed * deltaTime (0.05s)
+    const currentPos = this.entity.position.get();
+    const dx = this.targetPos.x - currentPos.x;
+    const dy = this.targetPos.y - currentPos.y;
+    const dz = this.targetPos.z - currentPos.z;
+    const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
 
-    if (dist <= moveStep) {
-        // ARRIVED
-        this.entity.position.set(this.targetPos);
-        this.startPause();
+    if (dist <= ARRIVE_EPS) {
+      this.arrive();
+      return;
+    }
+
+    const cruise = this.cruiseSpeed();
+    const accel = cruise / EASE_SECONDS;
+    const brakeSpeed = Math.sqrt(2 * accel * dist);
+    const wanted = Math.min(cruise, brakeSpeed);
+
+    if (this.currentSpeed < wanted) {
+      this.currentSpeed = Math.min(wanted, this.currentSpeed + accel * dt);
     } else {
-        // MOVE
-        const rawDir = this.targetPos.sub(currentPos);
-        // HORIZON BUG WORKAROUND: Guard .normalize() calls — check length > 0 before normalizing.
-        const rawDirLenSq = rawDir.x * rawDir.x + rawDir.y * rawDir.y + rawDir.z * rawDir.z;
-        const direction = rawDirLenSq > 0.0001 ? rawDir.normalize() : hz.Vec3.forward;
-        const newPos = currentPos.add(direction.mul(moveStep));
-        this.entity.position.set(newPos);
+      this.currentSpeed = Math.max(wanted, this.currentSpeed - accel * dt);
     }
+    if (this.currentSpeed < 0.05) this.currentSpeed = 0.05;
+
+    const step = Math.min(dist, this.currentSpeed * dt);
+    if (step >= dist - ARRIVE_EPS) {
+      this.arrive();
+      return;
+    }
+
+    const inv = 1 / dist;
+    this.entity.position.set(new hz.Vec3(
+      currentPos.x + dx * inv * step,
+      currentPos.y + dy * inv * step,
+      currentPos.z + dz * inv * step
+    ));
   }
 
   rememberDeck(home: hz.Vec3) {
@@ -131,52 +151,60 @@ class MovingPlatform extends hz.Component<typeof MovingPlatform> {
     movingDecks.push({ entity: this.entity, home });
   }
 
+  private arrive(): void {
+    if (this.targetPos) {
+      this.entity.position.set(this.copyPos(this.targetPos));
+    }
+    this.currentSpeed = 0;
+    this.startPause();
+  }
+
   startPause() {
     this.isPaused = true;
-    // BUG FIX: Store handle so cleanup() can cancel an in-flight pause timer.
     if (this.pauseTimer !== null) this.async.clearTimeout(this.pauseTimer);
+    const wait = Math.max(0, this.props.pauseTime) * 1000;
     this.pauseTimer = this.async.setTimeout(() => {
-        this.pauseTimer = null;
-        this.isPaused = false;
+      this.pauseTimer = null;
+      this.isPaused = false;
+      this.currentSpeed = 0;
+      this.lastTickMs = Date.now();
 
-        if (this.waypoints.length > 0) {
-            this.currentTargetIndex = (this.currentTargetIndex + 1) % this.waypoints.length;
-            this.targetPos = this.waypoints[this.currentTargetIndex];
-        } else if (this.props.randomMode > 0) {
-            this.pickRandomTarget();
-        }
-    }, this.props.pauseTime * 1000);
+      if (this.waypoints.length > 0) {
+        this.currentTargetIndex = (this.currentTargetIndex + 1) % this.waypoints.length;
+        this.targetPos = this.copyPos(this.waypoints[this.currentTargetIndex]);
+      } else if (this.props.randomMode > 0) {
+        this.pickRandomTarget();
+      }
+    }, wait);
   }
 
   pickRandomTarget() {
     const angle = Math.random() * Math.PI * 2;
-    const radius = Math.random() * this.props.randomRadius;
-    const height = this.props.randomMinHeight + 
-                   Math.random() * (this.props.randomMaxHeight - this.props.randomMinHeight);
-    
-    // Relative to START POS height or absolute?
-    // Let's keep it robust: Use absolute Y from startPos + offset?
-    // User complaint implies unexpected Y. Let's assume startPos Y is "ground".
-    // Random Mode 1: Full 3D (varies height)
-    // Random Mode 2: Flat (keeps start height)
-    const newY = (this.props.randomMode === 1) 
-        ? this.startPos.y + height 
-        : this.startPos.y;
+    const radius = Math.random() * Math.max(0, this.props.randomRadius);
+    const minH = this.props.randomMinHeight;
+    const maxH = this.props.randomMaxHeight;
+    const height = minH + Math.random() * (maxH - minH);
+    const newY = (this.props.randomMode === 1)
+      ? this.startPos.y + height
+      : this.startPos.y;
 
     this.targetPos = new hz.Vec3(
       this.startPos.x + Math.cos(angle) * radius,
       newY,
       this.startPos.z + Math.sin(angle) * radius
     );
-    
-    // If they want height variation:
-    // this.targetPos.y = this.startPos.y + height; 
-    // Commented out height variation to prevent "diving" or "flying" logic for now. 
-    // Let's stick to X/Z plane wandering for safety unless requested.
   }
 
-  // BUG FIX: Was named dispose() — Horizon calls cleanup(), not dispose().
-  // The 50ms update interval was running forever because dispose() was never invoked.
+  private cruiseSpeed(): number {
+    const speed = this.props.speed;
+    if (typeof speed !== 'number' || !(speed > 0)) return 2;
+    return speed;
+  }
+
+  private copyPos(pos: hz.Vec3): hz.Vec3 {
+    return new hz.Vec3(pos.x, pos.y, pos.z);
+  }
+
   cleanup() {
     const deckIndex = movingDecks.findIndex(deck => deck.entity.id === this.entity.id);
     if (deckIndex >= 0) movingDecks.splice(deckIndex, 1);
