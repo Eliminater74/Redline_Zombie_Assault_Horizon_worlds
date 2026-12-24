@@ -20,7 +20,7 @@ class Notes extends hz.Component<typeof Notes> {
     holdSeconds: { type: hz.PropTypes.Number, default: 8 },
   };
 
-  private readonly version = 'v27.1.3';
+  private readonly version = 'v27.1.4';
 
   /** One player note per line. The sign groups these into pages. */
   private readonly notes: string[] = [
@@ -44,7 +44,7 @@ class Notes extends hz.Component<typeof Notes> {
     "• Ammo pickups stay on your stats and the Most Ammo leaderboard.",
     "• Gold speed balls sit just above the zombie floor. Walk into one the same way you pick up ammo.",
     "• A speed ball lasts 2 minutes. Grabbing another refreshes it. It disappears for everyone.",
-    "• Build v27.1.3. TypeScript 4.7.4. These are known Horizon bugs being worked around.",
+    "• Build v27.1.4. TypeScript 4.7.4. These are known Horizon bugs being worked around.",
   ];
 
   /** How many notes fit on one page. */

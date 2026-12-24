@@ -20,8 +20,8 @@ class Changelog extends hz.Component<typeof Changelog> {
     holdSeconds: { type: hz.PropTypes.Number, default: 8 },
   };
 
-  private readonly version = 'v27.1.3';
-  private readonly date = 'December 23, 2026';
+  private readonly version = 'v27.1.4';
+  private readonly date = 'December 24, 2026';
 
   /** One user-friendly note per line. The sign groups these into pages. */
   private readonly notes: string[] = [

@@ -1,6 +1,25 @@
 # Redline: Zombie Assault — Changelog
 
-**Current world version:** v27.1.3 (December 23, 2026)
+**Current world version:** v27.1.4 (December 24, 2026)
+
+## [27.1.4] — 2026-12-24
+
+This release bumps the world after v27.1.3. Play, wave size, and ammo drops stay the same.
+
+### Staff menu
+- **HOLD tab.** Kick, jail, and ban now sit on their own HOLD page. PLAYERS starts with the name list.
+- **Paged lists.** Player, joke, mod, and held lists show five names at a time with PREV and NEXT. Nested scrolling no longer blanks the panel.
+- **Ray aim.** RAY PICK and RAY GRAB keep a POINT AT A PLAYER card up, ignore the open gesture, and lock the gun and knife until a player is picked or CANCEL is pressed.
+- **Aim beam.** A thin `Admin: Aim_Line` cube stretches along the look so staff can see who the ray is pointing at.
+
+### Editor setup
+- Place a cube named `Admin: Aim_Line`, or tag it `aimLine`. GameAdmin can also use the optional `aimLine` slot. Leave Motion on None and do not attach a script. The resting size does not matter. The script hides the cube until RAY PICK or RAY GRAB is used.
+
+### In-world signs
+- `Changelog.ts` and `notes.ts` show v27.1.4. Player signs stay free of staff tools.
+- Both signs still show 5 notes per page, hold each page for `holdSeconds` (default 8), then loop.
+
+---
 
 ## [27.1.3] — 2026-12-23
 
