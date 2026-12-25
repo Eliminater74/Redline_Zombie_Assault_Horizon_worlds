@@ -6,8 +6,8 @@ import { showCallout } from 'Callouts';
 /**
  * INVITE BOARD
  * Attach this to a Custom UI gizmo in the lobby.
- * Display mode: Spatial.
- * Input mode: Interactive.
+ * Display mode: Spatial. This editor has no Input mode row in Spatial.
+ * Leave Raycast on so the INVITE FRIENDS button can be pressed.
  *
  * The INVITE FRIENDS button opens Horizon's invite-to-world list for the
  * player who pressed it. Optional: assign a trigger in front of the board
