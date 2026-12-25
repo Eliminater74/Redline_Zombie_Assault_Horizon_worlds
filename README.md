@@ -450,6 +450,7 @@ See [CHANGELOG.md](CHANGELOG.md) for full version history.
 | `LeaderboardManager.ts` / `VisitorLeaderboard.ts` | Score persistence and display |
 | `PersistenceManager.ts` / `PersistenceDoctor.ts` | Persistent storage layer and repair |
 | `LobbySpawnGuard.ts` | Safe lobby teleport with player validity checks |
+| `InviteBoard.ts` | Lobby Custom UI board that opens Horizon's invite friends list |
 | `AccessControl.ts` / `GameAdmin.ts` | World moderation tools. `AdminPanel`, `AdminPortal`, and `KillBooster` are retired stubs. |
 | `TransientEntityUpdateHub.ts` | Centralized transient entity tick management |
 | `Events.ts` | Shared event definitions (local + network) |
