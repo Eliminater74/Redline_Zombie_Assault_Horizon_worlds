@@ -1,5 +1,7 @@
 import * as hz from 'horizon/core';
 import * as ui from 'horizon/ui';
+// Horizon hides horizon/social until the Social API is enabled on this script.
+// @ts-ignore
 import { Social } from 'horizon/social';
 import { showCallout } from 'Callouts';
 
@@ -13,7 +15,8 @@ import { showCallout } from 'Callouts';
  * player who pressed it. Optional: assign a trigger in front of the board
  * to inviteTrigger so walking in also opens that list.
  *
- * On the script, enable the Social API.
+ * On the script, enable the Social API. The invite list will not open
+ * until that module is on.
  */
 class InviteBoard extends ui.UIComponent<typeof InviteBoard> {
   static propsDefinition = {
