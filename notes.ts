@@ -20,12 +20,13 @@ class Notes extends hz.Component<typeof Notes> {
     holdSeconds: { type: hz.PropTypes.Number, default: 8 },
   };
 
-  private readonly version = 'v27.1.4';
+  private readonly version = 'v27.1.5';
 
   /** One player note per line. The sign groups these into pages. */
   private readonly notes: string[] = [
+    "• Some building designs changed. Look around if a room or path feels different.",
+    "• Moving platforms ease in and out of each stop.",
     "• Later waves should run smoother. Wave size and ammo drops stay the same.",
-    "• The floor plan changed a little. Look around if a path feels different.",
     "• When you join, you are placed on the moving lobby. The lobby keeps moving.",
     "• The gun fires only while you hold it. Walking is not taken by the HUD.",
     "• Weapons can take up to 30 seconds to spawn. Please wait.",
@@ -44,7 +45,7 @@ class Notes extends hz.Component<typeof Notes> {
     "• Ammo pickups stay on your stats and the Most Ammo leaderboard.",
     "• Gold speed balls sit just above the zombie floor. Walk into one the same way you pick up ammo.",
     "• A speed ball lasts 2 minutes. Grabbing another refreshes it. It disappears for everyone.",
-    "• Build v27.1.4. TypeScript 4.7.4. These are known Horizon bugs being worked around.",
+    "• Build v27.1.5. TypeScript 4.7.4. These are known Horizon bugs being worked around.",
   ];
 
   /** How many notes fit on one page. */

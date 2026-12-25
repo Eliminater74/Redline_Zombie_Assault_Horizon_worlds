@@ -1,6 +1,22 @@
 # Redline: Zombie Assault — Changelog
 
-**Current world version:** v27.1.4 (December 24, 2026)
+**Current world version:** v27.1.5 (December 24, 2026)
+
+## [27.1.5] — 2026-12-24
+
+This release bumps the world after v27.1.4. Play, wave size, and ammo drops stay the same. Some building designs changed, and moving platforms ease in and out of each stop.
+
+### World
+- **Building design.** Some building designs changed. Rooms, walls, or paths may sit a bit differently than before.
+
+### Movement
+- **Moving platforms.** Decks ramp up after each pause and brake into the next stop. Cruise speed, pause time, waypoints, and random mode stay the same.
+
+### In-world signs
+- `Changelog.ts` and `notes.ts` show v27.1.5. Player signs stay free of staff tools.
+- Both signs still show 5 notes per page, hold each page for `holdSeconds` (default 8), then loop.
+
+---
 
 ## [27.1.4] — 2026-12-24
 

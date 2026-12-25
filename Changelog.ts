@@ -20,14 +20,15 @@ class Changelog extends hz.Component<typeof Changelog> {
     holdSeconds: { type: hz.PropTypes.Number, default: 8 },
   };
 
-  private readonly version = 'v27.1.4';
+  private readonly version = 'v27.1.5';
   private readonly date = 'December 24, 2026';
 
   /** One user-friendly note per line. The sign groups these into pages. */
   private readonly notes: string[] = [
+    "• Some building designs changed. Look around if a room or path feels different.",
+    "• Moving platforms ease in and out of each stop.",
     "• Later waves should run smoother. Wave size and ammo drops stay the same.",
     "• The proximity radar still points at nearby zombies and pulses the same way.",
-    "• The floor plan changed a little. Look around if a path feels different.",
     "• The gun fires only while you hold it. Walking is free again.",
     "• YOUR STATS and the clock sit clear of the lobby signs.",
     "• A heartbeat plays when a zombie is close. It gets louder as the zombie gets nearer.",
